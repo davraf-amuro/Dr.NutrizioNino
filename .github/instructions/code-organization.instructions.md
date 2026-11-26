@@ -133,6 +133,7 @@ Se la risposta è "perché si fa così" → non applicarlo.
 | **Decorator** | Aggiungere comportamento senza modificare la classe (es. caching, logging). |
 | **Observer/Event** | Disaccoppiamento produttore/consumatore (es. evento "ordine creato"). |
 | **Pipeline** | Trasformazioni sequenziali su un input (validazione, trasformazione). |
+| **Produttore/consumatore con coda bounded** | Acquisizione da una sorgente (API, casella di posta, file, tabella, broker) ed elaborazione per elemento. Chi acquisisce non elabora: i due lati comunicano solo da una coda FIFO a capienza fissa, con contropressione, e il parallelismo si regola separatamente (di solito pochi produttori, N worker). Mai "leggi ed elabora" nello stesso ciclo parallelo: il parallelismo dell'elaborazione colpirebbe la sorgente. |
 
 ---
 
@@ -155,7 +156,7 @@ Ogni funzione o metodo deve avere un commento breve (una riga) che descriva **a 
 **Scope obbligatorio**: tutte le funzioni e metodi, pubblici e privati con logica non banale.  
 **Esclusi**: getter/setter banali, wrapper di una riga, override con comportamento ovvio.
 
-> Per progetti con istruzioni modulari (es. `minimal-api-architecture`), la regola 13 di quell'istruzione definisce lo scope specifico dei commenti obbligatori.
+> Se `.ai/dr-guidelines-packages.json` elenca `dr-minimalapi`, lo scope specifico dei commenti obbligatori per gli endpoint è definito in `minimal-api-architecture.instructions.md` (regola sui commenti); altrimenti vale lo scope qui sopra. Dichiara quale delle due fonti hai applicato.
 
 ```csharp
 // ✅ C# — XML doc comment visibile in IntelliSense
@@ -233,4 +234,4 @@ const products = await productRepo.findActive();
 
 ---
 
-*Istruzione v1.3 - Code Organization - 2026-07-22 — claude-opus-4-8*
+*Istruzione v1.5 - Code Organization - 2026-10-20 — claude-opus-5-5 — rimando condizionale a `dr-minimalapi` per lo scope dei commenti*

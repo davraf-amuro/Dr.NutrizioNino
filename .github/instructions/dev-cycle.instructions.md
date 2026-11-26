@@ -4,7 +4,7 @@ applyTo: "**"
 
 # Dev Cycle — Ciclo Obbligatorio per Task AI
 
-Regole trasversali valide per qualsiasi task di sviluppo. Le istruzioni modulari specifiche (es. `minimal-api-architecture`, `database-provider`) si sovrappongono a queste senza sostituirle.
+Regole trasversali valide per qualsiasi task di sviluppo. Le istruzioni modulari dei pacchetti di dominio installati (elencati in `.ai/dr-guidelines-packages.json`) si sovrappongono a queste senza sostituirle.
 
 ---
 
@@ -36,11 +36,12 @@ Se il task richiede più file, elencali in ordine prima di iniziare.
 
 ---
 
-## Fase 2: ESEGUI un'operazione alla volta
+## Fase 2: ESEGUI un'operazione alla volta per agente
 
-- Una modifica per turno
-- Non modificare più file contemporaneamente senza averli dichiarati in Fase 1
+- Un intento per passo: una modifica alla volta, verificata prima della successiva
+- Più file nello stesso passo solo se dichiarati in Fase 1 (letture e ricerche indipendenti possono andare in parallelo)
 - Segui l'ordine dichiarato — non saltare passaggi
+- Piano con fasi assegnate a più agenti: ogni agente esegue le sue fasi una alla volta; quali fasi vanno in parallelo e come si integrano lo stabilisce `plan-tracking.instructions.md`, sezione "Esecuzione con più agenti"
 
 ---
 
@@ -51,7 +52,7 @@ Pattern **Reason → Act → Observe** per ogni step:
 ```
 Reason  → "Devo fare X perché Y. Il prossimo passo è Z."
 Act     → [esegui la modifica]
-Observe → "Rileggo il file modificato. Il contenuto corrisponde? Sì/No."
+Observe → "Rileggo la parte modificata (o mi baso sulla conferma esatta del tool di modifica). Corrisponde? Sì/No."
           → Sì: "✓ [file] verificato. Prossimo passo: ..."
           → No: [correggi e ripeti Observe]
 ```
@@ -108,4 +109,4 @@ Se ti accorgi di aver proceduto senza verificare il file precedente:
 → Fermati. Dichiara: "Ho saltato la verifica di [file]. Torno indietro."
 → Rileggi il file saltato → verifica → poi riprendi da dove eri.
 
-*Template v1.1 - Token-optimized for AI agents* - Last Update 2026-06-10 — claude-sonnet-4-6
+*Istruzione v1.3 - Dev Cycle - 2026-10-29 — claude-sonnet-5-5 — Fase 2: un'operazione alla volta per agente, rimando all'esecuzione con più agenti*

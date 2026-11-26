@@ -17,7 +17,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Api.Integra
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{C5C570BE-A925-4163-9639-A91B66980EC6}"
 	ProjectSection(SolutionItems) = preProject
-		..\davraf-guidelines\your-solution-root\.github\copilot-instructions.md = ..\davraf-guidelines\your-solution-root\.github\copilot-instructions.md
+		.github\copilot-instructions.md = .github\copilot-instructions.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "instructions", "instructions", "{0ED1C3D5-417C-48C2-8B5D-9DA3A0777287}"
@@ -29,7 +29,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "propts", "propts", "{42A54EA2-39EA-40AB-84FD-4A5B00140783}"
 	ProjectSection(SolutionItems) = preProject
 		.github\prompts\card-project-generator.prompt.md = .github\prompts\card-project-generator.prompt.md
-		.github\prompts\enpoints-analyzer.prompt.md = .github\prompts\enpoints-analyzer.prompt.md
+		.github\prompts\endpoints-analyzer.prompt.md = .github\prompts\endpoints-analyzer.prompt.md
 		.github\prompts\readme-generator.prompt.md = .github\prompts\readme-generator.prompt.md
 	EndProjectSection
 EndProject

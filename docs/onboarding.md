@@ -77,7 +77,7 @@ npm run dev
 
 Frontend su `http://localhost:5173`. La base URL dell'API si configura in `.env.development` tramite `VITE_API_BASE_URL`.
 
-**Avvio da VS Code:** `.vscode/launch.json` e `.vscode/tasks.json` sono versionati nel repository. I profili possono essere rigenerati con la skill `/CreateLaunchProfiles`.
+**Avvio da VS Code:** `.vscode/launch.json` e `.vscode/tasks.json` sono versionati nel repository. I profili possono essere rigenerati con la skill `/dr-create-launch-profiles`.
 
 ## 4. Struttura del codice
 
@@ -92,8 +92,8 @@ Dr.NutrizioNino/
 ├── docs/                           # Documentazione generata
 ├── schema-migrations/              # Script SQL di evoluzione schema
 ├── tools/dr-mcp-dbschema/          # MCP server per la lettura dello schema DB
-├── davraf-guidelines/              # Submodule linee guida
-└── .ai/plans/                      # Piani di lavoro persistiti
+├── .claude/skills/                 # Skill dr-* (installate dai pacchetti dr-guidelines) + nutrizionista
+└── .ai/                            # Piani di lavoro, manifest pacchetti dr-*
 ```
 
 **Backend — `src/Dr.NutrizioNino.Api/`**
@@ -155,12 +155,12 @@ Prima di allineare il codice alle istruzioni o viceversa, concorda la direzione:
 | Attività | Come si fa |
 |----------|-----------|
 | Branch di lavoro | Si parte da `dev`. `master` è il branch principale |
-| Promozione | Skill `/promote-to <target-branch>` — esegue commit, push e apre la PR |
+| Promozione | Skill `/dr-promote-to <target-branch>` — esegue commit, push e apre la PR |
 | Lint .NET (gate di push) | `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes` |
 | Lint frontend (gate di push) | `npm run lint` da `src/Dr.NutrizioNino.WebVue` |
 | Type-check frontend | `npm run type-check` |
 | Test di integrazione | `dotnet test src/Testing/Dr.NutrizioNino.Api.Test/Dr.NutrizioNino.Api.IntegrationTest.csproj` |
-| Aggiornamento linee guida | Skill `/get-latest` — aggiorna il submodule `davraf-guidelines` e propaga i file |
+| Aggiornamento linee guida | Skill `/dr-get-latest` — riesegue con `-Update` l'installer di ogni pacchetto dr-* elencato in `.ai/dr-guidelines-packages.json` |
 
 > Regola assoluta: nessun `git push` senza lint pulito. Exit code diverso da zero blocca la push.
 
@@ -195,4 +195,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v2.1 — 2026-11-26 — claude-opus-5-5*
