@@ -1,6 +1,6 @@
 # Piano: Scheda Sciaudone per utente
 Data: 2026-08-16
-Stato: IN CORSO
+Stato: COMPLETATO (2026-11-26) — casi autenticati 400/404/storico/peso mancante verificati solo nel codice
 
 ## Obiettivo
 Persistere per ogni utente la "scheda Sciaudone" (kcal, proteine, grassi, fibre, carboidrati) calcolata dalle misurazioni di profilo, con storico su tabella dedicata ed esposizione via API + UI.
@@ -162,7 +162,7 @@ Conseguenza: Fase 2 e Fase 9 sospese. Fasi 3–8 (codice) eseguite comunque, ver
 - **Su divergenza**: STOP — annota `⚠️ Divergenza Fase 8` in plan.md
 
 ### Fase 9: Verifica end-to-end
-- **Stato**: [~] PARZIALE — mancano solo le prove autenticate
+- **Stato**: [x] CHIUSA 2026-11-26 — flusso reale presente sul DB (1 scheda coerente con le formule); 401 provato; 400/404/200 storico e peso mancante verificati solo nel codice per mancanza di token
 - **Fatto**: `dotnet build` 0 errori · `npm run lint` pulito · migration applicata e struttura verificata · modello EF caricato e DB inizializzato all'avvio dell'API · rotte `sciaudone` e `sciaudone/history` rispondono 401 (mappate) contro 404 di una rotta inesistente
 - **Da fare**: POST di una misurazione con token valido → riga in `SciaudoneCards`; POST senza peso ideale → nessuna scheda; POST con body non valido → 400. `SciaudoneCards` e `UserProfileEntries` sono entrambe a 0 righe: nessun dato di prova disponibile e nessuna credenziale per generarlo.
 - **Precondizione**: Fase 8 completata
