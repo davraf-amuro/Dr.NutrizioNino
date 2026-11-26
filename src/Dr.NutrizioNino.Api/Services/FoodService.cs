@@ -110,7 +110,7 @@ public class FoodService(DrRepository drRepository)
             Id = Guid.NewGuid(),
             Name = foodInfo.Name,
             Quantity = foodInfo.Quantity,
-            Barcode = null,
+            Barcode = foodInfo.Barcode,
             BrandId = foodInfo.BrandId,
             UnitOfMeasureId = foodInfo.UnitOfMeasureId,
             OwnerId = ownerId

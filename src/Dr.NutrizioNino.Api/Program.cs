@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Dr.NutrizioNino.Api.Endpoints;
 using Dr.NutrizioNino.Api.Infrastructure;
+using Dr.NutrizioNino.Api.Mcp;
 using Dr.NutrizioNino.Api.Middleware;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
@@ -12,6 +13,7 @@ using Dr.NutrizioNino.Api.Transformers;
 using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
 using Dr.NutrizioNino.Models.Dto.Auth;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -98,6 +100,8 @@ try
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
     })
+    // Schema dedicato all'endpoint MCP locale (header X-Api-Key), separato dal JWT degli utenti.
+    .AddScheme<AuthenticationSchemeOptions, McpApiKeyAuthenticationHandler>(McpApiKeyAuthenticationHandler.SchemeName, null)
     .AddJwtBearer(opt =>
     {
         opt.TokenValidationParameters = new TokenValidationParameters
@@ -114,7 +118,20 @@ try
     builder.Services.AddAuthorization(opt =>
     {
         opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+        opt.AddPolicy(McpApiKeyAuthenticationHandler.PolicyName, p => p
+            .AddAuthenticationSchemes(McpApiKeyAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser());
     });
+
+    // Server MCP locale: alimenti dalle foto delle etichette. Senza Mcp:ApiKey l'endpoint rifiuta tutto.
+    builder.Services.AddOptions<McpOptions>()
+        .Bind(builder.Configuration.GetSection(McpOptions.SectionName))
+        .Validate(o => !o.IsEnabled || o.ApiKey!.Length >= McpOptions.MinApiKeyLength,
+            $"Mcp:ApiKey must be at least {McpOptions.MinApiKeyLength} characters.")
+        .ValidateOnStart();
+    builder.Services.AddMcpServer(options => options.ServerInstructions = NutrizioNinoTools.ServerInstructions)
+        .WithHttpTransport(options => options.Stateless = true)
+        .WithTools<NutrizioNinoTools>();
 
     builder.Services.AddScoped<DrRepository>();
     builder.Services.AddScoped<BrandService>();
@@ -131,10 +148,12 @@ try
     builder.Services.AddScoped<DailySimulationService>();
     builder.Services.AddScoped<DailySimulationSectionService>();
     builder.Services.AddScoped<NutritionalTargetService>();
+    builder.Services.AddScoped<FoodDraftService>();
 
     // Validatori degli input esterni
     builder.Services.AddScoped<IValidator<CompareRecipesRequest>, CompareRecipesRequestValidator>();
     builder.Services.AddScoped<IValidator<AddProfileEntryRequest>, AddProfileEntryRequestValidator>();
+    builder.Services.AddScoped<IValidator<FoodDraft>, FoodDraftValidator>();
 
     builder.Services.AddHttpClient();
     builder.Services.AddHttpClient("ollama", (sp, client) =>
@@ -176,6 +195,14 @@ try
         options.AddSlidingWindowLimiter("food-search", opt =>
         {
             opt.PermitLimit = 30;
+            opt.Window = TimeSpan.FromMinutes(1);
+            opt.SegmentsPerWindow = 3;
+            opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+            opt.QueueLimit = 0;
+        });
+        options.AddSlidingWindowLimiter("mcp", opt =>
+        {
+            opt.PermitLimit = 60;
             opt.Window = TimeSpan.FromMinutes(1);
             opt.SegmentsPerWindow = 3;
             opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
@@ -246,6 +273,11 @@ try
     app.MapNutrientAliasEndpoints(versionSet);
     app.MapUserPreferencesEndpoints(versionSet);
     app.MapHealthEndpoints(versionSet);
+
+    // Endpoint MCP: raggiungibile solo da 127.0.0.1 (porta pubblicata in docker-compose), chiave X-Api-Key.
+    app.MapMcp("/mcp")
+        .RequireAuthorization(McpApiKeyAuthenticationHandler.PolicyName)
+        .RequireRateLimiting("mcp");
 
     // SEED: garantisce che i ruoli esistano al primo avvio.
     // Resiliente: se il DB non è raggiungibile, l'API parte comunque in stato degradato.
