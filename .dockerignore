@@ -28,3 +28,6 @@ README.md
 !.git/config
 !.git/packed-refs
 !.git/refs/heads/**
+# Segreti locali: non devono entrare nel contesto di build né nell'immagine
+**/appsettings.local.json
+**/.env.*

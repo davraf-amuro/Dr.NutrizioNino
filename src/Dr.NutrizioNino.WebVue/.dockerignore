@@ -1,0 +1,7 @@
+# Contesto di build del container dr-nutrizionino-fe
+node_modules
+dist
+.env.development
+.env.local
+.env.*.local
+*.log

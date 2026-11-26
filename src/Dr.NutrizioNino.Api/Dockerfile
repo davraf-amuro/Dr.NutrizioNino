@@ -9,6 +9,9 @@ EXPOSE 8081
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+# Prima solo i file che servono al restore (SDK, proprietà comuni, csproj): resta in cache finché non cambiano
+COPY ["global.json", "Directory.Build.props", "./"]
+COPY ["Dr.NutrizioNino.Models/Dr.NutrizioNino.Models.csproj", "Dr.NutrizioNino.Models/"]
 COPY ["src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj", "src/Dr.NutrizioNino.Api/"]
 RUN dotnet restore "./src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj"
 COPY . .

@@ -1,0 +1,63 @@
+# Dr.NutrizioNino — API e frontend in Docker, schema "spectre" del PC di sviluppo.
+# Segreti in .env (non committato): copia .env.example e compilalo.
+# Avvio:   docker compose up -d --build
+# Accesso: http://nutrizionino.spectre.local (nginx-proxy su spectre-net → container fe → /api/ verso api)
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/Dr.NutrizioNino.Api/Dockerfile
+    image: dr-nutrizionino-api:latest
+    container_name: dr-nutrizionino-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Vince su env_file: in container l'ambiente è sempre Production (niente Scalar/OpenAPI).
+      - ASPNETCORE_ENVIRONMENT=Production
+      # Serilog legge la configurazione: appsettings.local.json non entra nell'immagine, quindi la sink va qui.
+      - Serilog__Using__0=Serilog.Sinks.Console
+      - Serilog__MinimumLevel__Default=Information
+      - Serilog__MinimumLevel__Override__Microsoft=Warning
+      - Serilog__MinimumLevel__Override__System=Warning
+      - Serilog__WriteTo__0__Name=Console
+      # Same-origin tramite il container fe: CORS non coinvolto, ma la lista non resta quella di sviluppo.
+      - AllowedOrigins__0=http://nutrizionino.spectre.local
+    # Nessuna porta pubblicata: il browser passa da nginx-proxy → fe → api su spectre-net.
+    networks:
+      - spectre-net
+    extra_hosts:
+      # SQL Server gira sull'host Windows.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # L'immagine aspnet non ha curl né wget: richiesta HTTP a /api/v1/status con il solo bash (/dev/tcp).
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /api/v1/status HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          read -r status <&3 &&
+          [[ $$status == *" 200 "* ]]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  fe:
+    build: ./src/Dr.NutrizioNino.WebVue
+    image: dr-nutrizionino-fe:latest
+    container_name: dr-nutrizionino-fe
+    restart: unless-stopped
+    environment:
+      - NUTRIZIONINO_API_URL=http://dr-nutrizionino-api:8080
+    # Nessuna porta pubblicata: lo raggiunge nginx-proxy su spectre-net (nutrizionino.spectre.local).
+    networks:
+      - spectre-net
+    depends_on:
+      - api
+
+networks:
+  spectre-net:
+    external: true
