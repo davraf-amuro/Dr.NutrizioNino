@@ -21,6 +21,8 @@ public static class FoodDraftCalculator
         public const string Protein = "Proteine";
         public const string Salt = "Sale";
         public const string Sodium = "Sodio";
+        public const string Polyols = "Polioli";
+        public const string Alcohol = "Alcol";
     }
 
     /// <summary>Quantità di riferimento dell'alimento: i valori si salvano per 100 g/ml.</summary>
@@ -32,11 +34,13 @@ public static class FoodDraftCalculator
     /// <summary>Decimali di Foods_Nutrients.Quantity.</summary>
     public const int StoredDecimals = 3;
 
-    // Fattori di Atwater (kcal per grammo) e rapporto sale/sodio del Reg. UE 1169/2011.
+    // Coefficienti energetici del Reg. UE 1169/2011 all. XIV (kcal per grammo) e rapporto sale/sodio.
     private const decimal KcalPerGramProtein = 4m;
     private const decimal KcalPerGramCarbohydrate = 4m;
     private const decimal KcalPerGramFat = 9m;
     private const decimal KcalPerGramFibre = 2m;
+    private const decimal KcalPerGramPolyols = 2.4m;
+    private const decimal KcalPerGramAlcohol = 7m;
     private const decimal SaltPerSodium = 2.5m;
     private const decimal MilligramsPerGram = 1000m;
 
@@ -94,6 +98,8 @@ public static class FoodDraftCalculator
         var salt = Get(NutrientNames.Salt);
         var sodium = Get(NutrientNames.Sodium);
         var energy = Get(NutrientNames.Energy);
+        var polyols = Get(NutrientNames.Polyols);
+        var alcohol = Get(NutrientNames.Alcohol);
 
         if (saturated > fat)
         {
@@ -107,19 +113,23 @@ public static class FoodDraftCalculator
 
         if (referenceUnit == FoodReferenceUnit.Grams)
         {
-            var macroSum = (fat ?? 0) + (carbs ?? 0) + (protein ?? 0) + (fibre ?? 0) + (salt ?? 0);
+            var macroSum = (fat ?? 0) + (carbs ?? 0) + (protein ?? 0) + (fibre ?? 0) + (salt ?? 0) + (alcohol ?? 0);
             if (macroSum > ReferenceQuantity + MacroSumTolerance)
             {
-                warnings.Add($"La somma di grassi, carboidrati, proteine, fibre e sale è {macroSum:0.##} g su 100 g: probabile valore per porzione o letto male.");
+                warnings.Add($"La somma di grassi, carboidrati, proteine, fibre, sale e alcol è {macroSum:0.##} g su 100 g: probabile valore per porzione o letto male.");
             }
         }
 
-        if (energy is { } kcal && (fat.HasValue || carbs.HasValue || protein.HasValue))
+        if (energy is { } kcal && (fat.HasValue || carbs.HasValue || protein.HasValue || alcohol.HasValue))
         {
+            // In etichetta UE i carboidrati comprendono i polioli, che però valgono 2,4 kcal/g invece di 4.
+            var polyolGrams = Math.Min(polyols ?? 0, carbs ?? polyols ?? 0);
             var expected = (protein ?? 0) * KcalPerGramProtein
-                + (carbs ?? 0) * KcalPerGramCarbohydrate
+                + ((carbs ?? 0) - polyolGrams) * KcalPerGramCarbohydrate
+                + polyolGrams * KcalPerGramPolyols
                 + (fat ?? 0) * KcalPerGramFat
-                + (fibre ?? 0) * KcalPerGramFibre;
+                + (fibre ?? 0) * KcalPerGramFibre
+                + (alcohol ?? 0) * KcalPerGramAlcohol;
             var tolerance = Math.Max(EnergyToleranceKcal, kcal * EnergyToleranceRatio);
             if (Math.Abs(kcal - expected) > tolerance)
             {

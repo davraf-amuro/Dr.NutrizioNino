@@ -67,6 +67,41 @@ public class FoodDraftCalculatorTest
     }
 
     [Fact]
+    public void CheckCoherence_ProteinBarWithPolyols_UsesPolyolEnergyFactor()
+    {
+        // Barretta: 45 g carboidrati di cui 40 g polioli → 4·30 + 4·5 + 2,4·40 + 9·10 + 2·5 = 336 kcal
+        var bar = new Dictionary<string, decimal>
+        {
+            [Names.Energy] = 336m,
+            [Names.Fat] = 10m,
+            [Names.Carbohydrates] = 45m,
+            [Names.Polyols] = 40m,
+            [Names.Fibre] = 5m,
+            [Names.Protein] = 30m,
+        };
+
+        Assert.DoesNotContain(FoodDraftCalculator.CheckCoherence(bar, FoodReferenceUnit.Grams), w => w.Contains("Energia"));
+
+        bar.Remove(Names.Polyols);
+        Assert.Contains(FoodDraftCalculator.CheckCoherence(bar, FoodReferenceUnit.Grams), w => w.Contains("Energia"));
+    }
+
+    [Fact]
+    public void CheckCoherence_BeerWithAlcohol_UsesAlcoholEnergyFactor()
+    {
+        // Birra: 7·4 + 4·3,5 + 4·0,5 = 44 kcal
+        var beer = new Dictionary<string, decimal>
+        {
+            [Names.Energy] = 43m,
+            [Names.Carbohydrates] = 3.5m,
+            [Names.Protein] = 0.5m,
+            [Names.Alcohol] = 4m,
+        };
+
+        Assert.Empty(FoodDraftCalculator.CheckCoherence(beer, FoodReferenceUnit.Milliliters));
+    }
+
+    [Fact]
     public void CheckCoherence_SaltSodiumMismatchAndSubtotals_Warn()
     {
         var values = new Dictionary<string, decimal>

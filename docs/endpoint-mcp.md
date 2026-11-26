@@ -34,10 +34,10 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 
 ### Avvisi di coerenza (non bloccanti)
 
-- Energia dichiarata lontana da 4·P + 4·C + 9·G + 2·Fibre (oltre ±15% o ±20 kcal): tipico kJ scambiato per kcal.
+- Energia dichiarata lontana da quella calcolata con i coefficienti del Reg. UE 1169/2011 all. XIV (oltre ±15% o ±20 kcal): 4·P + 4·(C − polioli) + 2,4·polioli + 9·G + 2·fibre + 7·alcol. In etichetta i polioli sono compresi nei carboidrati. Caso tipico: kJ scambiati per kcal.
 - Sale lontano da sodio × 2,5.
 - Saturi > grassi, zuccheri > carboidrati.
-- Somma di grassi, carboidrati, proteine, fibre e sale oltre 100 g (solo per gli alimenti in grammi).
+- Somma di grassi, carboidrati, proteine, fibre, sale e alcol oltre 100 g (solo per gli alimenti in grammi).
 - Valori marcati `uncertain` e conversione da porzione.
 
 ### Regole di salvataggio
@@ -69,4 +69,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.0 — 2026-11-26 — claude-opus-5-5*
+*Revisione v1.1 — 2026-11-26 — claude-opus-5-5 — coefficienti energetici di polioli e alcol (catalogo nutrienti a 45 voci)*
