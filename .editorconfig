@@ -103,6 +103,14 @@ dotnet_style_prefer_is_null_check_over_reference_equality_method = true:warning
 
 [*.cs]
 
+# Asp.Versioning 10.2: AV0029/AV0030 suggeriscono AddApiVersioning().AddOpenApi() e
+# MapOpenApi().WithDocumentPerVersion() del pacchetto Asp.Versioning.OpenApi. La 10.2.3 richiede
+# Microsoft.OpenApi [2.7.5, 3.0.0), mentre Microsoft.AspNetCore.OpenApi 11 richiede [3.11.0, 4.0.0):
+# incompatibili. Declassati a suggestion finché non esce Asp.Versioning.OpenApi per .NET 11;
+# a quel punto applicare il suggerimento e togliere queste due righe. (2026-11-26)
+dotnet_diagnostic.AV0029.severity = suggestion
+dotnet_diagnostic.AV0030.severity = suggestion
+
 # var preferences
 csharp_style_var_for_built_in_types = true:suggestion
 csharp_style_var_when_type_is_apparent = true:suggestion
