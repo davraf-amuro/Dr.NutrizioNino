@@ -113,7 +113,7 @@ Route `/recipes/compare` protetta + voce di menu "Confronto ricette"; `activeKey
 - [ ] `POST /api/v1/recipes/compare` risponde 200 con 2 e con 3 ricette
 - [ ] Risponde 400 con 1 item, 4 item, `recipeId` duplicati, `quantityGrams <= 0` o `> 10000`
 - [ ] Risponde 404 quando un `recipeId` non esiste
-- [ ] Risponde 401 senza token
+- [x] Risponde 401 senza token — ✓ verifica 2026-11-26: `curl -sk -X POST https://localhost:7048/api/v1/recipes/compare -d '{"items":[]}'` → HTTP 401
 - [ ] Dopo una chiamata a `compare`, `WeightGrams` e `Recipes_Nutrients.Quantity` sono invariati sul DB
 - [ ] La tabella FE mostra una riga per nutriente e una colonna per ricetta, con cella vuota (non `0`) dove il nutriente manca
 - [ ] Il massimo di riga è distinguibile senza fare affidamento sul solo colore

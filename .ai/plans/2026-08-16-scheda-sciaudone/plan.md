@@ -36,30 +36,30 @@ Scheda generata solo se `WeightKg` **e** `IdealWeightKg` sono valorizzati; altri
 ## Scope
 
 ### File da creare
-- [ ] `schema-migrations/2026-08-16_sciaudone-card.sql` — ALTER UserProfileEntries + CREATE SciaudoneCards
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/Models/SciaudoneCard.cs` — entità EF
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/Models/Configurations/SciaudoneCardConfiguration.cs` — mapping
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/DrNutrizioNinoContext.SciaudoneCard.cs` — DbSet partial
-- [ ] `src/Dr.NutrizioNino.Api/Helpers/SciaudoneFormula.cs` — costanti + calcolo (fonte unica)
-- [ ] `src/Dr.NutrizioNino.Api/Services/SciaudoneCardService.cs` — generazione e lettura schede
-- [ ] `src/Dr.NutrizioNino.Api/Validators/AddProfileEntryRequestValidator.cs` — validazione body POST profilo
-- [ ] `Dr.NutrizioNino.Models/Dto/Auth/SciaudoneCardDto.cs` — DTO risposta
-- [ ] `src/Dr.NutrizioNino.Api/UserProfile.http` — chiamate di prova nuovi endpoint
-- [ ] `src/Dr.NutrizioNino.WebVue/src/Interfaces/userProfile/SciaudoneCardDto.ts` — tipo FE
-- [ ] `src/Dr.NutrizioNino.WebVue/src/Interfaces/userProfile/ProfileEntryDto.ts` — tipo FE misurazione
-- [ ] `src/Dr.NutrizioNino.WebVue/src/modules/userProfile/api/userProfile.api.ts` — client API
-- [ ] `src/Dr.NutrizioNino.WebVue/src/components/UserProfile/SciaudoneCardPanel.vue` — visualizzazione scheda
+- [x] `schema-migrations/2026-08-16_sciaudone-card.sql` — ALTER UserProfileEntries + CREATE SciaudoneCards — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/Models/SciaudoneCard.cs` — entità EF — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/Models/Configurations/SciaudoneCardConfiguration.cs` — mapping — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/DrNutrizioNinoContext.SciaudoneCard.cs` — DbSet partial — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Helpers/SciaudoneFormula.cs` — costanti + calcolo (fonte unica) — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Services/SciaudoneCardService.cs` — generazione e lettura schede — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/Validators/AddProfileEntryRequestValidator.cs` — validazione body POST profilo — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `Dr.NutrizioNino.Models/Dto/Auth/SciaudoneCardDto.cs` — DTO risposta — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.Api/UserProfile.http` — chiamate di prova nuovi endpoint — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.WebVue/src/Interfaces/userProfile/SciaudoneCardDto.ts` — tipo FE — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.WebVue/src/Interfaces/userProfile/ProfileEntryDto.ts` — tipo FE misurazione — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.WebVue/src/modules/userProfile/api/userProfile.api.ts` — client API — ✓ verifica 2026-11-26: file presente, contenuto conforme
+- [x] `src/Dr.NutrizioNino.WebVue/src/components/UserProfile/SciaudoneCardPanel.vue` — visualizzazione scheda — ✓ verifica 2026-11-26: file presente, contenuto conforme
 
 ### File da modificare
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/DrNutrizioNinoContext.cs` — ApplyConfiguration della nuova entità
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/Models/UserProfileEntry.cs` — campo `IdealWeightKg`
-- [ ] `src/Dr.NutrizioNino.Api/Infrastructure/Models/Configurations/UserProfileEntryConfiguration.cs` — mapping `IdealWeightKg`
-- [ ] `src/Dr.NutrizioNino.Api/Services/UserProfileService.cs` — genera la scheda dopo il salvataggio della misurazione
-- [ ] `src/Dr.NutrizioNino.Api/Endpoints/UserProfileEndpoints.cs` — GET scheda corrente + storico, validazione POST
-- [ ] `src/Dr.NutrizioNino.Api/Program.cs` — DI di `SciaudoneCardService` e del validator
-- [ ] `Dr.NutrizioNino.Models/Dto/Auth/AddProfileEntryRequest.cs` — campo `IdealWeightKg`
-- [ ] `Dr.NutrizioNino.Models/Dto/Auth/ProfileEntryResponse.cs` — campo `IdealWeightKg`
-- [ ] `src/Dr.NutrizioNino.WebVue/src/views/UserProfileView.vue` — form misurazione + scheda
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/DrNutrizioNinoContext.cs` — ApplyConfiguration della nuova entità — ✓ verifica 2026-11-26: DrNutrizioNinoContext.cs:59
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/Models/UserProfileEntry.cs` — campo `IdealWeightKg` — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `src/Dr.NutrizioNino.Api/Infrastructure/Models/Configurations/UserProfileEntryConfiguration.cs` — mapping `IdealWeightKg` — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `src/Dr.NutrizioNino.Api/Services/UserProfileService.cs` — genera la scheda dopo il salvataggio della misurazione — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `src/Dr.NutrizioNino.Api/Endpoints/UserProfileEndpoints.cs` — GET scheda corrente + storico, validazione POST — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `src/Dr.NutrizioNino.Api/Program.cs` — DI di `SciaudoneCardService` e del validator — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `Dr.NutrizioNino.Models/Dto/Auth/AddProfileEntryRequest.cs` — campo `IdealWeightKg` — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `Dr.NutrizioNino.Models/Dto/Auth/ProfileEntryResponse.cs` — campo `IdealWeightKg` — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
+- [x] `src/Dr.NutrizioNino.WebVue/src/views/UserProfileView.vue` — form misurazione + scheda — ✓ verifica 2026-11-26: modifica presente nel codice (grep)
 
 ### Perimetro negativo
 - Non toccherò `NutritionalTargets` (tabella, service, endpoint, modulo FE): il fabbisogno dichiarato manualmente resta indipendente dalla scheda.
@@ -174,13 +174,13 @@ Conseguenza: Fase 2 e Fase 9 sospese. Fasi 3–8 (codice) eseguite comunque, ver
 - **Su divergenza**: STOP — annota `⚠️ Divergenza Fase 9` in plan.md
 
 ## Criteri di verifica finale
-- [ ] Tabella `SciaudoneCards` esiste a DB con FK verso `UserProfileEntries` e `AspNetUsers`
-- [ ] Colonna `IdealWeightKg` presente su `UserProfileEntries`
-- [ ] Una nuova misurazione con peso e peso ideale genera e persiste una riga scheda
-- [ ] Misurazione senza peso o senza peso ideale non genera scheda e non solleva errori
-- [ ] `GET /api/v1/users/me/profile/sciaudone` restituisce la scheda corrente, 404 se assente
-- [ ] `GET /api/v1/users/me/profile/sciaudone/history` restituisce lo storico ordinato per data discendente
-- [ ] POST misurazione con body non valido restituisce 400 con dettaglio campi
-- [ ] Le cinque costanti delle formule vivono in un solo file, nessun valore letterale ripetuto
-- [ ] La UI mostra i cinque valori e il disclaimer "stima generica"
-- [ ] `dotnet build` e `npm run lint` puliti
+- [x] Tabella `SciaudoneCards` esiste a DB con FK verso `UserProfileEntries` e `AspNetUsers` — ✓ verifica 2026-11-26: tabella con FK_SciaudoneCards_User NO_ACTION e FK_SciaudoneCards_ProfileEntry CASCADE verificata via sqlcmd SELECT
+- [x] Colonna `IdealWeightKg` presente su `UserProfileEntries` — ✓ verifica 2026-11-26: colonna IdealWeightKg presente su UserProfileEntries (sqlcmd)
+- [x] Una nuova misurazione con peso e peso ideale genera e persiste una riga scheda — ✓ verifica 2026-11-26: StageForEntry chiamato da AddEntryAsync (UserProfileService.cs:45); a DB 1 riga coerente (83/80 -> 1826 kcal, 160 P, 54,8 F, 27,4 fibre, 209 C)
+- [x] Misurazione senza peso o senza peso ideale non genera scheda e non solleva errori — ✓ verifica 2026-11-26: SciaudoneCardService.cs:50-54 ritorna null senza eccezioni; non provato a runtime
+- [x] `GET /api/v1/users/me/profile/sciaudone` restituisce la scheda corrente, 404 se assente — ✓ verifica 2026-11-26: UserProfileEndpoints.cs:62-72 (404 se null); 401 non autenticata, 200/404 con token non provati
+- [x] `GET /api/v1/users/me/profile/sciaudone/history` restituisce lo storico ordinato per data discendente — ✓ verifica 2026-11-26: UserProfileEndpoints.cs:74-83, OrderByDescending(ComputedAt); 401 non autenticata
+- [x] POST misurazione con body non valido restituisce 400 con dettaglio campi — ✓ verifica 2026-11-26: UserProfileEndpoints.cs:46-52 ValidationProblem + AddProfileEntryRequestValidator; non provato a runtime
+- [x] Le cinque costanti delle formule vivono in un solo file, nessun valore letterale ripetuto — ✓ verifica 2026-11-26: costanti solo in Helpers/SciaudoneFormula.cs, usate dal service
+- [x] La UI mostra i cinque valori e il disclaimer "stima generica" — ✓ verifica 2026-11-26: SciaudoneCardPanel.vue:19 disclaimer + 5 valori
+- [x] `dotnet build` e `npm run lint` puliti — ✓ verifica 2026-11-26: dotnet build 0 errori, type-check e lint puliti

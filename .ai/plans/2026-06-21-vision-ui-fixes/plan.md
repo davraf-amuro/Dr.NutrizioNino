@@ -45,9 +45,9 @@ Correggere 4 problemi del componente Vision Extraction + aggiungere `IValidator<
 - Rimuovi: push in `extractionConversions` (la conversione non viene più applicata)
 
 ### Fase 4 — FE: Pulsante "Carica" da file system
-- [ ] `FoodDetail.vue` — aggiungi `<input type="file" accept="image/*">` nascosto
-- [ ] `FoodDetail.vue` — aggiungi pulsante "📂 Carica" dopo "Incolla"
-- [ ] `FoodDetail.vue` — aggiungi ref `fileInput` + metodo `onFileSelected`
+- [x] `FoodDetail.vue` — aggiungi `<input type="file" accept="image/*">` nascosto — ✓ verifica 2026-11-26: input file nascosto presente (ref fileInputRef)
+- [x] `FoodDetail.vue` — aggiungi pulsante "📂 Carica" dopo "Incolla" — ✓ verifica 2026-11-26: presente come "📁 Carica file"
+- [x] `FoodDetail.vue` — aggiungi ref `fileInput` + metodo `onFileSelected` — ✓ verifica 2026-11-26: fileInputRef + onFileSelected presenti
 - [ ] Estrai funzione condivisa `loadImageFromFile(file: File)` riusando logica FileReader da `triggerImagePaste:430-437`
 
 ### Fase 5 — FE: Label "Incolla" + aria-label
@@ -57,7 +57,7 @@ Correggere 4 problemi del componente Vision Extraction + aggiungere `IValidator<
 
 ### Fase 6 — BE Bonus: IValidator<T> su ExtractNutrientsRequest
 - [ ] Sposta `ExtractNutrientsRequest` da private record in `FoodVisionMapping.cs` a `Dr.NutrizioNino.Models/Dto/ExtractNutrientsRequest.cs` (public record)
-- [ ] Crea `src/Dr.NutrizioNino.Api/Validators/IValidator.cs` (base interface + ValidationResult)
+- [x] Crea `src/Dr.NutrizioNino.Api/Validators/IValidator.cs` (base interface + ValidationResult) — ✓ verifica 2026-11-26: IValidator.cs esiste in Validators/ (creato da altri piani)
 - [ ] Crea `src/Dr.NutrizioNino.Api/Validators/ExtractNutrientsRequestValidator.cs`
   - `Base64Image`: required, non empty
   - `ProviderKey`: required, non empty
@@ -70,7 +70,7 @@ Correggere 4 problemi del componente Vision Extraction + aggiungere `IValidator<
 - [ ] Compilazione .NET senza errori (`dotnet build`)
 - [ ] "Sale 15 mg" importato come `quantity=15, unit=mg` senza conversione visibile
 - [ ] Click su anteprima immagine apre lightbox Naive UI (nessuna finestra vuota)
-- [ ] Pulsante "Carica" apre dialog file e avvia estrazione
+- [x] Pulsante "Carica" apre dialog file e avvia estrazione — ✓ verifica 2026-11-26: onFileSelected chiama handleImageExtraction
 - [ ] Pulsante si chiama "📋 Incolla" con aria-label
 - [ ] POST `extract-nutrients` con body vuoto → 400 ValidationProblem (non 400 BadRequest manuale)
 - [ ] Lint .NET: `dotnet format --verify-no-changes`
