@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   NConfigProvider,
@@ -14,15 +14,27 @@ import {
   type MenuOption
 } from 'naive-ui'
 import { useAuth } from '@/modules/auth/composables/useAuth'
+import { useOpenIssueCounts } from '@/modules/foodIssues/composables/useOpenIssueCounts'
 import { useTheme } from '@/modules/auth/composables/useTheme'
 
 const route = useRoute()
 const router = useRouter()
 const { isAdmin, user } = useAuth()
 const { resolvedTheme } = useTheme()
+const { totalOpen, loadOpenCounts } = useOpenIssueCounts()
+
+// Contatore dei problemi aperti nel menu, solo per l'admin; ricaricato a ogni cambio pagina
+watch(
+  () => [isAdmin.value, route.path] as const,
+  ([admin]) => {
+    if (admin) void loadOpenCounts()
+  },
+  { immediate: true }
+)
 
 const menuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [
+    { label: 'Diario', key: '/diary' },
     { label: 'Alimenti', key: '/foods' },
     { label: 'Ricette', key: '/recipes' },
     { label: 'Confronto ricette', key: '/recipes/compare' },
@@ -41,6 +53,10 @@ const menuOptions = computed<MenuOption[]>(() => {
     }
   ]
   if (isAdmin.value) {
+    items.push({
+      label: totalOpen.value > 0 ? `Problemi (${totalOpen.value})` : 'Problemi',
+      key: '/food-issues'
+    })
     items.push({ label: 'Utenti', key: '/admin/users' })
   }
   return items
@@ -55,6 +71,8 @@ const activeKey = computed(() => {
   if (route.path.startsWith('/supermarkets')) return '/supermarkets'
   if (route.path.startsWith('/categories')) return '/categories'
   if (route.path.startsWith('/daily-simulations')) return '/daily-simulations'
+  if (route.path.startsWith('/diary')) return '/diary'
+  if (route.path.startsWith('/food-issues')) return '/food-issues'
   if (route.path.startsWith('/admin')) return '/admin/users'
   return '/foods'
 })
