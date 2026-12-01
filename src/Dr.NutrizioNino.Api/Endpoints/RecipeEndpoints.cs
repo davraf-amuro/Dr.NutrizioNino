@@ -194,6 +194,7 @@ public static class RecipeEndpoints
 
             return Results.Ok();
         })
+            .RequireAuthorization()
             .WithName("RecalculateRecipe")
             .WithSummary("Recalculate recipe nutrition")
             .WithDescription("Recalculates calories and nutrients for the specified recipe from its current ingredients. Clears IsNutritionStale.")
@@ -205,6 +206,7 @@ public static class RecipeEndpoints
             var count = await service.RecalculateAllStaleRecipesAsync(ct);
             return Results.Ok(new { recalculated = count });
         })
+            .RequireAuthorization()
             .WithName("RecalculateAllStaleRecipes")
             .WithSummary("Recalculate all stale recipes")
             .WithDescription("Recalculates all recipes with IsNutritionStale = true. Returns the count of updated recipes.")
@@ -245,6 +247,7 @@ public static class RecipeEndpoints
 
             return Results.Ok();
         })
+            .RequireAuthorization()
             .WithName("UpdateRecipeWeight")
             .WithSummary("Update recipe weight")
             .WithDescription("Updates the recipe weight. By default applies proportional rescaling (O(1), no ingredient access). Pass recalculate=true to fully recalculate nutrients from ingredients instead.")

@@ -20,20 +20,12 @@ public static class SupermarketsEndpoints
         group.MapGet("", async (SupermarketService service, CancellationToken ct) =>
         {
             var result = await service.GetSupermarketsAsync(ct);
-            return result.Count > 0
-                ? Results.Ok(result)
-                : TypedResults.Problem(new ProblemDetails
-                {
-                    Title = "Data Not Found",
-                    Status = StatusCodes.Status404NotFound,
-                    Detail = "No supermarkets found."
-                });
+            return Results.Ok(result);
         })
             .WithName("GetSupermarkets")
             .WithSummary("Get all supermarkets")
-            .WithDescription("Returns all available supermarkets.")
-            .Produces<IList<SupermarketDto>>(StatusCodes.Status200OK)
-            .ProducesDefaultProblem(StatusCodes.Status404NotFound);
+            .WithDescription("Returns all available supermarkets (an empty list when there are none).")
+            .Produces<IList<SupermarketDto>>(StatusCodes.Status200OK);
 
         group.MapGet("{id}", async (SupermarketService service, Guid id, CancellationToken ct) =>
         {
@@ -68,6 +60,7 @@ public static class SupermarketsEndpoints
             var result = await service.CreateSupermarketAsync(dto, ct);
             return Results.Ok(result);
         })
+            .RequireAuthorization()
             .WithName("CreateSupermarket")
             .WithSummary("Create a new supermarket")
             .WithDescription("Creates a new supermarket and returns the created entity.")
@@ -117,6 +110,7 @@ public static class SupermarketsEndpoints
 
                 return await next(context);
             })
+            .RequireAuthorization()
             .WithName("UpdateSupermarket")
             .WithSummary("Update an existing supermarket")
             .WithDescription("Updates an existing supermarket by identifier.")
@@ -152,6 +146,7 @@ public static class SupermarketsEndpoints
                     Detail = "Supermarket not found for delete."
                 });
         })
+            .RequireAuthorization()
             .WithName("DeleteSupermarket")
             .WithSummary("Delete a supermarket")
             .WithDescription("Deletes an existing supermarket by identifier.")
