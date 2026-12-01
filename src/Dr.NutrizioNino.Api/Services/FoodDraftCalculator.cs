@@ -25,6 +25,18 @@ public static class FoodDraftCalculator
         public const string Alcohol = "Alcol";
     }
 
+    /// <summary>I 7 nutrienti obbligatori della tabella UE (Reg. 1169/2011): get_food li mostra sempre, anche a 0.</summary>
+    public static readonly IReadOnlyList<string> MandatoryNutrientNames =
+    [
+        NutrientNames.Energy,
+        NutrientNames.Fat,
+        NutrientNames.SaturatedFat,
+        NutrientNames.Carbohydrates,
+        NutrientNames.Sugars,
+        NutrientNames.Protein,
+        NutrientNames.Salt,
+    ];
+
     /// <summary>Quantità di riferimento dell'alimento: i valori si salvano per 100 g/ml.</summary>
     public const decimal ReferenceQuantity = 100m;
 
@@ -83,10 +95,13 @@ public static class FoodDraftCalculator
     public static decimal RoundForStorage(decimal value) =>
         Math.Round(value, StoredDecimals, MidpointRounding.AwayFromZero);
 
-    /// <summary>Controlli di plausibilità sui valori per 100 (in unità di catalogo). Restituisce avvisi, non errori.</summary>
-    public static IList<string> CheckCoherence(IReadOnlyDictionary<string, decimal> per100ByName, string referenceUnit)
+    /// <summary>
+    /// Controlli di plausibilità sui valori per 100 (in unità di catalogo). Restituisce avvisi, non errori,
+    /// ciascuno con il codice stabile di <see cref="FoodIssueCodes"/> e il testo per l'utente.
+    /// </summary>
+    public static IList<FoodWarning> CheckCoherence(IReadOnlyDictionary<string, decimal> per100ByName, string referenceUnit)
     {
-        var warnings = new List<string>();
+        var warnings = new List<FoodWarning>();
         decimal? Get(string name) => per100ByName.TryGetValue(name, out var v) ? v : null;
 
         var fat = Get(NutrientNames.Fat);
@@ -103,12 +118,18 @@ public static class FoodDraftCalculator
 
         if (saturated > fat)
         {
-            warnings.Add($"Grassi saturi ({saturated:0.###} g) maggiori dei grassi totali ({fat:0.###} g).");
+            warnings.Add(new FoodWarning(
+                FoodIssueCodes.SaturatedGreaterThanFat,
+                null,
+                $"Grassi saturi ({saturated:0.###} g) maggiori dei grassi totali ({fat:0.###} g)."));
         }
 
         if (sugars > carbs)
         {
-            warnings.Add($"Zuccheri ({sugars:0.###} g) maggiori dei carboidrati totali ({carbs:0.###} g).");
+            warnings.Add(new FoodWarning(
+                FoodIssueCodes.SugarsGreaterThanCarbohydrates,
+                null,
+                $"Zuccheri ({sugars:0.###} g) maggiori dei carboidrati totali ({carbs:0.###} g)."));
         }
 
         if (referenceUnit == FoodReferenceUnit.Grams)
@@ -116,7 +137,10 @@ public static class FoodDraftCalculator
             var macroSum = (fat ?? 0) + (carbs ?? 0) + (protein ?? 0) + (fibre ?? 0) + (salt ?? 0) + (alcohol ?? 0);
             if (macroSum > ReferenceQuantity + MacroSumTolerance)
             {
-                warnings.Add($"La somma di grassi, carboidrati, proteine, fibre, sale e alcol è {macroSum:0.##} g su 100 g: probabile valore per porzione o letto male.");
+                warnings.Add(new FoodWarning(
+                    FoodIssueCodes.MacroSumOver100,
+                    null,
+                    $"La somma di grassi, carboidrati, proteine, fibre, sale e alcol è {macroSum:0.##} g su 100 g: probabile valore per porzione o letto male."));
             }
         }
 
@@ -133,7 +157,10 @@ public static class FoodDraftCalculator
             var tolerance = Math.Max(EnergyToleranceKcal, kcal * EnergyToleranceRatio);
             if (Math.Abs(kcal - expected) > tolerance)
             {
-                warnings.Add($"Energia dichiarata {kcal:0.#} kcal, calcolata dai macro {expected:0.#} kcal: verifica kcal/kJ e i macro.");
+                warnings.Add(new FoodWarning(
+                    FoodIssueCodes.EnergyMismatch,
+                    null,
+                    $"Energia dichiarata {kcal:0.#} kcal, calcolata dai macro {expected:0.#} kcal: verifica kcal/kJ e i macro."));
             }
         }
 
@@ -143,7 +170,10 @@ public static class FoodDraftCalculator
             var tolerance = Math.Max(SaltToleranceGrams, saltGrams * SaltToleranceRatio);
             if (Math.Abs(saltGrams - expectedSalt) > tolerance)
             {
-                warnings.Add($"Sale {saltGrams:0.###} g non coerente col sodio {sodiumMg:0.#} mg (atteso {expectedSalt:0.###} g = sodio × 2,5).");
+                warnings.Add(new FoodWarning(
+                    FoodIssueCodes.SaltSodiumMismatch,
+                    null,
+                    $"Sale {saltGrams:0.###} g non coerente col sodio {sodiumMg:0.#} mg (atteso {expectedSalt:0.###} g = sodio × 2,5)."));
             }
         }
 

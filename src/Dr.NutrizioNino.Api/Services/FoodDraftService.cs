@@ -6,6 +6,7 @@ using Dr.NutrizioNino.Api.Infrastructure.Models;
 using Dr.NutrizioNino.Api.Mcp;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Models.Dto;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Dr.NutrizioNino.Api.Services;
@@ -20,6 +21,7 @@ public partial class FoodDraftService(
     BrandService brands,
     CategoryService categories,
     SupermarketService supermarkets,
+    FoodIssueService issues,
     UnitsOfMeasureService units,
     UnitConversionService conversions,
     DrRepository repository,
@@ -31,13 +33,16 @@ public partial class FoodDraftService(
     private const string MillilitersAbbreviation = "ml";
     private const int MaxBrandNameLength = 50;
 
+    // Supermarkets.Name è nvarchar(50).
+    private const int MaxSupermarketNameLength = 50;
+
     private sealed record DraftContext(
         IList<UnitOfMeasureDto> Units,
         Dictionary<string, NutrientAlias> Aliases,
         IList<CategoryDto> Categories,
         IList<SupermarketDto> Supermarkets);
 
-    private sealed record BuiltDraft(FoodInfo Food, FoodDraftPreview Preview);
+    private sealed record BuiltDraft(FoodInfo Food, FoodDraftPreview Preview, IReadOnlyList<DraftWarning> Warnings);
 
     public async Task<FoodCatalogs> GetCatalogsAsync(CancellationToken ct)
     {
@@ -61,8 +66,10 @@ public partial class FoodDraftService(
 
     public async Task<FoodDraftPreview> GetFoodAsync(Guid foodId, CancellationToken ct)
     {
-        var built = await BuildAsync(new FoodDraft(), foodId, ct).ConfigureAwait(false);
-        return built.Preview;
+        // Anche i nutrienti obbligatori a 0 vengono mostrati: "non dichiarato" e "assente" si leggono come 0.
+        var built = await BuildAsync(new FoodDraft(), foodId, ct, showMandatoryZeros: true).ConfigureAwait(false);
+        var open = await issues.GetOpenSummariesAsync(foodId, ct).ConfigureAwait(false);
+        return built.Preview with { OpenIssues = open };
     }
 
     public async Task<FoodDraftPreview> PreviewAsync(FoodDraft draft, Guid? foodId, CancellationToken ct)
@@ -70,26 +77,30 @@ public partial class FoodDraftService(
         var built = await BuildAsync(draft, foodId, ct).ConfigureAwait(false);
         var name = built.Food.Name;
 
-        var warnings = built.Preview.Warnings.ToList();
+        var structured = built.Preview.Issues!.ToList();
         if (await foods.IsFoodNameTakenAsync(name, foodId, ct).ConfigureAwait(false))
         {
-            warnings.Insert(0, $"Esiste già un alimento chiamato \"{name}\": cambia nome oppure aggiorna quello esistente con update_food.");
+            structured.Insert(0, new FoodWarning(
+                FoodIssueCodes.DuplicateName,
+                null,
+                $"Esiste già un alimento chiamato \"{name}\": cambia nome oppure aggiorna quello esistente con update_food."));
         }
 
         var similar = (await foods.FindSimilarNamesAsync(name, ct).ConfigureAwait(false))
             .Where(s => s.Id != foodId)
             .ToList();
 
-        logger.LogInformation("Food draft previewed: {FoodName} (FoodId {FoodId}, {WarningCount} warnings)", name, foodId, warnings.Count);
+        logger.LogInformation("Food draft previewed: {FoodName} (FoodId {FoodId}, {WarningCount} warnings)", name, foodId, structured.Count);
         return built.Preview with
         {
-            Warnings = warnings,
+            Warnings = structured.Select(w => w.Message).ToList(),
+            Issues = structured,
             SimilarFoods = similar,
             ConfirmationToken = FoodDraftCalculator.ComputeToken(built.Food, foodId, TokenKey()),
         };
     }
 
-    public async Task<FoodSaveResult> CreateAsync(FoodDraft draft, string confirmationToken, CancellationToken ct)
+    public async Task<FoodSaveResult> CreateAsync(FoodDraft draft, string confirmationToken, Guid? batchId, CancellationToken ct)
     {
         var built = await BuildAsync(draft, null, ct).ConfigureAwait(false);
         EnsureConfirmed(built.Food, null, confirmationToken);
@@ -101,11 +112,13 @@ public partial class FoodDraftService(
         }
 
         var id = await foods.InsertFullFoodAsync(built.Food, mcpOptions.Value.OwnerId, ct).ConfigureAwait(false);
-        logger.LogInformation("Food created via MCP: {FoodName} (FoodId {FoodId})", name, id);
-        return new FoodSaveResult(id, name, "Food created. It is visible in the web app under Alimenti.");
+        logger.LogInformation("Food created via MCP: {FoodName} (FoodId {FoodId}, BatchId {BatchId})", name, id, batchId);
+
+        var (saved, message) = await SaveIssuesAsync(id, built, batchId, closeMissing: false, "Food created. It is visible in the web app under Alimenti.", ct).ConfigureAwait(false);
+        return new FoodSaveResult(id, name, message, saved);
     }
 
-    public async Task<FoodSaveResult> UpdateAsync(Guid foodId, FoodDraft draft, string confirmationToken, CancellationToken ct)
+    public async Task<FoodSaveResult> UpdateAsync(Guid foodId, FoodDraft draft, string confirmationToken, Guid? batchId, CancellationToken ct)
     {
         var ownerId = await foods.GetOwnerIdAsync(foodId, ct).ConfigureAwait(false);
         if (ownerId.HasValue && ownerId != mcpOptions.Value.OwnerId)
@@ -127,8 +140,60 @@ public partial class FoodDraftService(
             throw new FoodDraftException($"Food {foodId} not found.");
         }
 
-        logger.LogInformation("Food updated via MCP: {FoodName} (FoodId {FoodId})", name, foodId);
-        return new FoodSaveResult(foodId, name, "Food updated.");
+        logger.LogInformation("Food updated via MCP: {FoodName} (FoodId {FoodId}, BatchId {BatchId})", name, foodId, batchId);
+
+        var (saved, message) = await SaveIssuesAsync(foodId, built, batchId, closeMissing: true, "Food updated.", ct).ConfigureAwait(false);
+        return new FoodSaveResult(foodId, name, message, saved);
+    }
+
+    public async Task<QuickSupermarketResult> QuickAddSupermarketAsync(string name, CancellationToken ct)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is 0 or > MaxSupermarketNameLength)
+        {
+            throw new FoodDraftException($"Supermarket name must be 1-{MaxSupermarketNameLength} characters.");
+        }
+
+        // Il confronto lo fa il DB (collation CI_AI): "Pam", "PAM" e "pàm" sono lo stesso negozio.
+        var existing = await supermarkets.FindSupermarketByNameAsync(trimmed, ct).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return new QuickSupermarketResult(existing.Id, existing.Name, Created: false);
+        }
+
+        var created = await supermarkets.CreateSupermarketAsync(new CreateSupermarketDto(trimmed), ct).ConfigureAwait(false);
+        logger.LogInformation("Supermarket created via MCP: {SupermarketName} (SupermarketId {SupermarketId})", created.Name, created.Id);
+        return new QuickSupermarketResult(created.Id, created.Name, Created: true);
+    }
+
+    /// <summary>Registra un problema visto solo sulla foto (valore illeggibile, negozio mancante...). Non blocca nulla.</summary>
+    public async Task<FoodIssueReportResult> ReportFoodIssueAsync(ReportFoodIssueRequest request, CancellationToken ct)
+    {
+        Guid? nutrientId = null;
+        if (!string.IsNullOrWhiteSpace(request.Nutrient))
+        {
+            var template = await foods.GetFullFoodAsync(null, ct).ConfigureAwait(false)
+                ?? throw new FoodDraftException("Nutrient catalog not available.");
+            var aliases = await repository.GetAllAliasesAsync(ct).ConfigureAwait(false);
+            var row = ResolveNutrient(request.Nutrient, template.Nutrients, aliases)
+                ?? throw new FoodDraftException($"Unknown nutrient '{request.Nutrient}'. Check names with get_catalogs.");
+            nutrientId = row.NutrientId;
+        }
+
+        return await issues
+            .ReportAsync(request.FoodId, request.Code.Trim(), request.Message.Trim(), request.Severity, nutrientId, request.BatchId, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Elenco dei problemi per i tool MCP.</summary>
+    public async Task<IList<FoodIssueDto>> ListFoodIssuesAsync(Guid? foodId, Guid? batchId, string status, CancellationToken ct)
+    {
+        if (!FoodIssueStatusFilter.IsValid(status))
+        {
+            throw new FoodDraftException($"status must be '{FoodIssueStatusFilter.Open}', '{FoodIssueStatusFilter.Resolved}' or '{FoodIssueStatusFilter.All}'.");
+        }
+
+        return await issues.ListForMcpAsync(status, batchId, foodId, ct).ConfigureAwait(false);
     }
 
     public async Task<QuickBrandResult> QuickAddBrandAsync(string name, CancellationToken ct)
@@ -151,13 +216,33 @@ public partial class FoodDraftService(
         return new QuickBrandResult(created.Id, created.Name, Created: true);
     }
 
-    private async Task<BuiltDraft> BuildAsync(FoodDraft draft, Guid? foodId, CancellationToken ct)
+    /// <summary>
+    /// Salva i warning del salvataggio come problemi dell'alimento. Il salvataggio dell'alimento è già avvenuto:
+    /// se i problemi non si scrivono lo dice il messaggio, senza far ripetere un create che troverebbe il nome occupato.
+    /// </summary>
+    private async Task<(IList<FoodIssueSummary> Saved, string Message)> SaveIssuesAsync(
+        Guid foodId, BuiltDraft built, Guid? batchId, bool closeMissing, string message, CancellationToken ct)
+    {
+        try
+        {
+            var saved = await issues.SyncFromDraftAsync(foodId, built.Warnings, batchId, closeMissing, ct).ConfigureAwait(false);
+            return (saved, message);
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogError(ex, "Food saved but issues could not be stored (FoodId {FoodId})", foodId);
+            var unsaved = built.Warnings.Select(w => new FoodIssueSummary(w.Warning.Code, w.Warning.Message)).ToList();
+            return (unsaved, message + " The food was saved, but its warnings could not be stored as issues.");
+        }
+    }
+
+    private async Task<BuiltDraft> BuildAsync(FoodDraft draft, Guid? foodId, CancellationToken ct, bool showMandatoryZeros = false)
     {
         var current = await foods.GetFullFoodAsync(foodId, ct).ConfigureAwait(false)
             ?? throw new FoodDraftException($"Food {foodId} not found.");
         var context = await LoadContextAsync(ct).ConfigureAwait(false);
         var errors = new List<string>();
-        var warnings = new List<string>();
+        var warnings = new List<DraftWarning>();
         var nutrientsGiven = draft.Nutrients is { Count: > 0 };
 
         var name = draft.Name?.Trim() ?? current.Name;
@@ -270,23 +355,41 @@ public partial class FoodDraftService(
             .OrderBy(r => r.PositionOrder)
             .ToList();
 
+        // Le righe elencate: con showMandatoryZeros anche i 7 nutrienti obbligatori UE a 0. I controlli di
+        // coerenza restano sui soli valori presenti (`shown`): uno zero "non dichiarato" non è un dato.
+        var listed = showMandatoryZeros
+            ? rows
+                .Where(r => r.Quantity != 0
+                    || fromLabel.ContainsKey(r.NutrientId)
+                    || (r.Name is not null && FoodDraftCalculator.MandatoryNutrientNames.Contains(r.Name, StringComparer.OrdinalIgnoreCase)))
+                .OrderBy(r => r.PositionOrder)
+                .ToList()
+            : shown;
+
         var per100ByName = shown
             .Where(r => r.Name is not null)
             .ToDictionary(r => r.Name!, r => r.Quantity, StringComparer.OrdinalIgnoreCase);
         var referenceLabel = UnitAbbreviation(context, unitId) == MillilitersAbbreviation ? FoodReferenceUnit.Milliliters : FoodReferenceUnit.Grams;
-        warnings.AddRange(FoodDraftCalculator.CheckCoherence(per100ByName, referenceLabel));
+        warnings.AddRange(FoodDraftCalculator.CheckCoherence(per100ByName, referenceLabel).Select(w => new DraftWarning(w, null)));
 
         if (draft.Basis == NutrientBasis.PerServing && nutrientsGiven)
         {
-            warnings.Add($"Valori convertiti dalla porzione di {draft.ServingSize:0.##} {referenceLabel} a 100 {referenceLabel}.");
+            warnings.Add(new DraftWarning(
+                new FoodWarning(
+                    FoodIssueCodes.ServingConverted,
+                    null,
+                    $"Valori convertiti dalla porzione di {draft.ServingSize:0.##} {referenceLabel} a 100 {referenceLabel}."),
+                null));
         }
 
         warnings.AddRange(shown
             .Where(r => fromLabel.TryGetValue(r.NutrientId, out var info) && info.Uncertain)
-            .Select(r => $"Valore incerto da verificare: {r.Name}."));
+            .Select(r => new DraftWarning(
+                new FoodWarning(FoodIssueCodes.UncertainValue, r.Name, $"Valore incerto da verificare: {r.Name}."),
+                r.NutrientId)));
 
         var food = new FoodInfo(foodId ?? Guid.Empty, name, quantity, barcode, brandId, unitId, rows, supermarketIds, categoryIds);
-        var lines = shown
+        var lines = listed
             .Select(r => new FoodDraftNutrientLine(
                 r.Name ?? string.Empty,
                 r.Quantity,
@@ -295,11 +398,13 @@ public partial class FoodDraftService(
                 fromLabel.TryGetValue(r.NutrientId, out var flag) && flag.Uncertain))
             .ToList();
 
+        var structured = warnings.Select(w => w.Warning).ToList();
         var preview = new FoodDraftPreview(
             foodId, name, $"{quantity:0.##} {referenceLabel}", brandName, barcode,
-            categoryNames, supermarketNames, lines, warnings, [], ConfirmationToken: null);
+            categoryNames, supermarketNames, lines, structured.Select(w => w.Message).ToList(), [], ConfirmationToken: null,
+            Issues: structured);
 
-        return new BuiltDraft(food, preview);
+        return new BuiltDraft(food, preview, warnings);
     }
 
     private async Task<DraftContext> LoadContextAsync(CancellationToken ct)

@@ -79,10 +79,12 @@ public sealed record FoodDraftPreview(
     IList<FoodDraftNutrientLine> Nutrients,
     IList<string> Warnings,
     IList<FoodSuggestionDto> SimilarFoods,
-    string? ConfirmationToken);
+    string? ConfirmationToken,
+    IList<FoodWarning>? Issues = null,
+    IList<FoodIssueSummary>? OpenIssues = null);
 
 /// <summary>Esito di un salvataggio via MCP.</summary>
-public sealed record FoodSaveResult(Guid FoodId, string Name, string Message);
+public sealed record FoodSaveResult(Guid FoodId, string Name, string Message, IList<FoodIssueSummary> Issues);
 
 /// <summary>Nutriente del catalogo con unità di salvataggio e alias da etichetta.</summary>
 public sealed record CatalogNutrient(Guid Id, string Name, string Unit, IList<string> Aliases);
@@ -100,3 +102,6 @@ public sealed record QuickBrandResult(Guid Id, string Name, bool Created);
 
 /// <summary>Errore di dominio della bozza: il messaggio è destinato al modello e all'utente.</summary>
 public sealed class FoodDraftException(string message) : Exception(message);
+
+/// <summary>Esito di quick_add_supermarket.</summary>
+public sealed record QuickSupermarketResult(Guid Id, string Name, bool Created);

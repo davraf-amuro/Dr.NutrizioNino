@@ -68,4 +68,14 @@ public partial class DrRepository
             .AsNoTracking()
             .AnyAsync(s => s.Name.ToLower() == name.ToLower() && (!excludeId.HasValue || s.Id != excludeId.Value), ct)
             .ConfigureAwait(false);
+
+    /// <summary>
+    /// Supermercato con questo nome. La colonna ha collation Latin1_General_CI_AI: il confronto in SQL ignora
+    /// maiuscole e accenti, quindi "eurospin" e "EUROSPIN" trovano lo stesso record.
+    /// </summary>
+    public async Task<Supermarket?> FindSupermarketByNameAsync(string name, CancellationToken ct = default) =>
+        await drContext.Supermarkets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Name == name, ct)
+            .ConfigureAwait(false);
 }
