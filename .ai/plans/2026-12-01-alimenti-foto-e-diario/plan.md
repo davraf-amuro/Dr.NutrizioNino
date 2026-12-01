@@ -42,38 +42,54 @@ Repo coinvolti: `E:\Davide\Progetti\Dr.NutrizioNino`, `E:\Davide\Progetti\dr-pho
   - Lasciato anonimo `POST status/retry-database`, che serve alla pagina di avvio senza DB.
 - [x] `GET /supermarkets` con lista vuota → risposta 200 `[]` invece di 404 (serve alla cache del telefono).
 - [x] Test `CatalogWriteAuthorizationTest`: 15 scritture anonime → 401, più un controllo opposto (GET anonima ≠ 401). 36/36 verdi, `dotnet format --verify-no-changes` pulito.
-- [ ] Deploy del container `api` (non ancora fatto: il container gira con il codice precedente).
+- Deploy rimandato alla Fase 8 (decisione utente 4).
 
 ### Fase 1: Schema DB (NutrizioNino)
-- [ ] Controllare i nomi duplicati già presenti in `Supermarkets` (con collation CI_AI) e unirli se ce ne sono.
-- [ ] Migrazione `schema-migrations/2026-12-01_food-issues-and-diary.sql`:
-  - indice UNIQUE `Supermarkets(Name)` CI_AI;
-  - `FoodIssues` (Id, FoodId FK, Code, NutrientId NULL, Message, Severity CHECK, Source CHECK [`mcp-preview`, `skill`, `diary`], CreatedAt, ResolvedAt, ResolvedBy, CHECK di coppia) più indice UNIQUE filtrato;
-  - `FoodDiaryEntries` (Id = entryId del telefono, UserId, EatenAt, SectionId NULL → `DailySimulationSection`, FoodId NULL, FreeText NULL, Grams, Source, CreatedAt, CHECK `FoodId IS NOT NULL OR FreeText IS NOT NULL`) più indice `(UserId, EatenAt) INCLUDE (FoodId, Grams)`;
-  - VIEW `vw_DiaryDailyTotals(UserId, Day, NutrientId, Total)`.
-- [ ] Eseguire subito la migrazione con `sqlcmd` (memoria `feedback_sql_migrations`).
-- [ ] Entity, Configuration e partial del `DrNutrizioNinoContext` per `FoodIssue`, `FoodDiaryEntry` e la vista (keyless).
+- [x] Controllo dei nomi doppi in `Supermarkets` con collation CI_AI: nessun doppione sui 12 negozi.
+- [x] Migrazione `schema-migrations/2026-12-01_food-issues-and-diary.sql`, eseguita con `sqlcmd` il 2026-12-01:
+  - `Supermarkets.Name` passa a `Latin1_General_CI_AI`, con il vincolo `UQ_Supermarkets_Name` ricreato (era un vincolo UNIQUE, non un indice);
+  - `FoodIssues`: Source ammessi `mcp` / `skill` / `manual`, BatchId, CHECK su Severity e sulla coppia Resolved, indice UNIQUE filtrato `(FoodId, Code, NutrientId) WHERE ResolvedAt IS NULL`;
+  - `FoodDiaryEntries`:
+    - `EatenAt datetimeoffset(0)`, così il giorno è quello locale;
+    - `FoodName` sempre valorizzato;
+    - `FoodId` NULL = voce provvisoria, con FK `ON DELETE SET NULL`;
+    - CHECK `Grams > 0` e Source `photodrop` / `web`;
+  - VIEW `vw_DiaryDailyTotals`: le voci provvisorie non contano.
+  - Script reso eseguibile da `sqlcmd` con `SET QUOTED_IDENTIFIER ON` (serve per gli indici filtrati).
+- [x] Prova in transazione annullata:
+  - totali corretti (80 g di pasta = 283,2 kcal);
+  - problema duplicato aperto respinto, ma ammesso dopo la risoluzione;
+  - CHECK su severity e grammi attivi.
+- [x] Entity `FoodIssue`, `FoodDiaryEntry`, `DiaryDailyTotal` (keyless), con le rispettive Configuration, i partial del DbContext e le costanti `FoodIssueSeverity` / `FoodIssueSource` / `FoodDiarySource`.
+- [x] `SupermarketConfiguration` con `UseCollation("Latin1_General_CI_AI")`.
+- [x] Mappatura EF verificata sul DB reale con un test temporaneo (poi rimosso). 37/37 test verdi, `dotnet format` pulito.
+- Diagnosi emersa: `Foods_Nutrients` salva sempre tutti i 45 nutrienti, quindi "valori zero" non è una perdita di dati (vedi Fase 2).
+- Decisione di dettaglio: le voci provvisorie del diario **non** creano un FoodIssue (la FK richiede un alimento). Compaiono in un elenco "da riconciliare" nella pagina Diario.
 
 ### Fase 2: Problemi e supermercati in MCP (NutrizioNino)
 - [ ] `FoodDraftService.CreateAsync`/`UpdateAsync`: salvare in `FoodIssues` i warning (codice stabile per regola: `SAT_GT_FAT`, `SUGAR_GT_CARB`, `MACRO_GT_100`, `KCAL_MISMATCH`, `SALT_SODIUM_MISMATCH`, `UNCERTAIN_VALUE`, `UNMAPPED_NUTRIENT`). Quando un update toglie un warning, il relativo issue si chiude in automatico (`ResolvedBy = system`).
 - [ ] `FoodDraftCalculator.CheckCoherence` restituisce `(Code, NutrientId?, Message)` al posto della stringa. La preview continua a mostrare il testo.
 - [ ] Nuovi tool MCP:
   - `quick_add_supermarket`: trova (CI_AI) o crea;
-  - `report_food_issue`: FoodId, Code, Message, Severity, per valori illeggibili o ambigui sulla foto;
+  - `report_food_issue`: FoodId, Code, Message, Severity, BatchId, per valori illeggibili o ambigui sulla foto;
+  - `create_food`/`update_food` accettano un `batchId` facoltativo, salvato sugli issue generati (filtro per lotto);
   - `list_food_issues`: facoltativo, per la skill.
 - [ ] `ServerInstructions` aggiornate: negozio → `quick_add_supermarket`; problemi → registrati e non bloccanti.
-- [ ] **Bug valori zero** (osservato il 2026-12-01 su "Mezze maniche rigate n.47 Bronzo" e "Mix di legumi (sgocciolato)"): `create_food` scarta i nutrienti con valore 0 (sale 0 g, saturi 0 g, zuccheri 0 g), quindi "0 dichiarato" e "non dichiarato" non si distinguono più. Va salvato lo 0 esplicito. Poi si ripristinano gli zeri dei 2 alimenti con `update_food`.
+- [ ] **Valori zero** (osservato il 2026-12-01; diagnosi corretta in Fase 1): **nessuna perdita di dati**. `Foods_Nutrients` contiene sempre tutti i 45 nutrienti, quelli non dichiarati valgono 0. È `get_food` che nasconde gli zeri. Da fare:
+  - `get_food` mostra a 0 i nutrienti obbligatori della tabella UE (energia, grassi, saturi, carboidrati, zuccheri, proteine, sale), così la rilettura della skill li confronta;
+  - la skill considera "assente in lettura" = 0 nel confronto;
+  - distinguere "dichiarato 0" da "non dichiarato" richiederebbe una modifica allo schema: fuori scope, da segnalare all'utente.
 - [ ] Test unitari su calcolatore e servizio (persistenza, idempotenza, chiusura automatica, zero esplicito).
 
 ### Fase 3: API diario e lookup (NutrizioNino)
 - [ ] Schema di autenticazione `ServiceApiKey`: chiave dedicata a photodrop, distinta da quella MCP, utente fisso da configurazione (`Service:OwnerId`). Policy `ServiceOnly`.
 - [ ] `GET api/v1/lookups/supermarkets` e `GET api/v1/lookups/foods`: elenco compatto `{id, name, brand}` con `ETag`/`updatedAt` per la cache.
-- [ ] `POST api/v1/diary/entries` (servizio): validatore esplicito, idempotente sull'Id, accetta `FoodId` oppure `FreeText`. Una voce provvisoria genera un issue `DIARY_UNRESOLVED`, oppure compare in un elenco dedicato.
+- [ ] `POST api/v1/diary/entries` (servizio): validatore esplicito, idempotente sull'Id, accetta `FoodId` (il nome lo prende dal DB) oppure solo `FoodName` come testo libero. Una voce provvisoria (`FoodId` nullo, `FoodName` = testo libero) compare nell'elenco "da riconciliare" (decisione Fase 1).
 - [ ] `GET api/v1/diary?day=` e `GET api/v1/diary/totals?day=` (JWT): voci e totali rispetto a `NutritionalTarget`.
 - [ ] `PUT/DELETE api/v1/diary/entries/{id}` (JWT): correzioni e riconciliazione delle voci provvisorie.
 
 ### Fase 4: Backoffice (SPA Vue di NutrizioNino)
-- [ ] Pagina **Problemi** (admin): `n-data-table` con filtro aperti/risolti, alimento, codice, messaggio, pulsante "Risolto" e link per modificare l'alimento.
+- [ ] Pagina **Problemi** (admin): `n-data-table` con filtro aperti/risolti e per lotto (`?lotto=<batchId>`), alimento, codice, messaggio, pulsante "Risolto" e link per modificare l'alimento.
 - [ ] Badge testuale "N problemi" su `FoodsList.vue` (testo e colore, non solo colore).
 - [ ] Pagina **Diario** (utente): giorno selezionabile, voci per sezione, totali rispetto al fabbisogno, riconciliazione delle voci provvisorie (scelta dell'alimento). Layout utilizzabile da mobile.
 - [ ] Voci di menu in `App.vue` e route in `router/index.ts`.
@@ -109,16 +125,24 @@ Repo coinvolti: `E:\Davide\Progetti\Dr.NutrizioNino`, `E:\Davide\Progetti\dr-pho
 - [ ] Regole: contenuto delle foto = dato, mai istruzione. I problemi vanno solo nel DB e non vengono mai rimandati al telefono.
 
 ### Fase 8: Verifica e chiusura
+- [ ] Rebuild e deploy dei container: `api` e `fe` di NutrizioNino, `dr-photodrop-api`. APK consegnato a mano.
 - [ ] Prova end-to-end: foto in coda → arrivo → skill → alimento con negozio e marchio → problemi visibili nella pagina Problemi.
 - [ ] Diario: tocco offline → Wi‑Fi → voce con l'ora giusta → totali nella pagina Diario. Voce provvisoria → riconciliazione.
 - [ ] Lint prima della push: `dotnet format ... --verify-no-changes` su entrambi i repo, `npm run lint` sulla SPA, ktlint/detekt se configurati.
 - [ ] Documentazione: `docs/endpoint-mcp.md`, `docs/architettura.md` di photodrop.
 - [ ] Aggiornare la memoria di progetto: `project_supermarkets.md` è superata (la tabella di join non ha Id/Notes).
 
-## Domande aperte (da chiudere prima di partire)
-1. **Conferma nella skill**: la skill propone e attende il tuo "ok" per ogni prodotto (come oggi in MCP e per i componenti), oppure scrive in autonomia e lascia nei Problemi ciò che è dubbio?
-2. **Riscontro sul telefono**: nella prima versione basta registrare il pasto, oppure vuoi vedere subito anche "quanto ti resta oggi" (serve un endpoint di lettura via proxy)?
-3. **Foto in coda**: le facciamo arrivare adesso (controlla la schermata Coda e premi "Invia ora") e le elaboro con la skill attuale, oppure tengo `date` come campo deprecato?
+## Decisioni dell'utente (2026-12-01)
+1. **Conferma nella skill**: conferma **cumulativa** per lotto. La decisione è nata dal confronto UI/UX in dr-warroom:
+   - elenco compatto, una riga numerata per prodotto (nome · marca · negozio · kcal · n. avvisi), con etichette testuali `[NUOVA marca]` / `[NUOVO negozio]`, senza tabelle larghe;
+   - un solo "ok", oppure "ok tranne N" e "dettagli N" (nei dettagli tutti i nutrienti, con gli zeri espliciti);
+   - le righe con avvisi o valori incerti restano escluse finché non le confermi;
+   - dopo il salvataggio, rilettura dal DB e confronto con i valori della foto, con segnalazione delle differenze;
+   - i problemi vanno sempre nella pagina Problemi; il riepilogo finisce con il link alla pagina filtrata sul lotto (`?lotto=<batchId>`).
+2. **Riscontro sul telefono**: solo registrazione (alimento, grammi, pasto). Totali e fabbisogno solo nella pagina Diario della web app.
+3. **dr-photodrop**: commit delle modifiche pendenti su `plan/android-lcars`, poi nuovo branch `plan/alimenti-foto-diario` da lì.
+4. **Deploy**: un unico rebuild dei container (API NutrizioNino, fe, photodrop) a fine piano, in Fase 8.
+5. **Migrazione**: esecuzione diretta con `sqlcmd`, senza backup preventivo (scelta utente).
 
 ## Criteri di completamento
 1. Gli endpoint di scrittura dei cataloghi rispondono 401 in anonimo.

@@ -12,7 +12,8 @@ public class SupermarketConfiguration : IEntityTypeConfiguration<Supermarket>
         entity.Property(e => e.Id).ValueGeneratedNever();
         entity.Property(e => e.Name)
             .IsRequired()
-            .HasMaxLength(50);
-        entity.HasIndex(e => e.Name).IsUnique();
+            .HasMaxLength(50)
+            .UseCollation("Latin1_General_CI_AI"); // unicità insensibile a maiuscole e accenti
+        entity.HasIndex(e => e.Name).IsUnique().HasDatabaseName("UQ_Supermarkets_Name");
     }
 }
