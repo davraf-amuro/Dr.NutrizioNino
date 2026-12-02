@@ -28,6 +28,8 @@ const props = defineProps<{ recipes: FoodDashboardDto[] }>()
 const emit = defineEmits<{
   delete: [recipe: FoodDashboardDto]
   detail: [recipe: FoodDashboardDto]
+  edit: [recipe: FoodDashboardDto]
+  clone: [recipe: FoodDashboardDto]
 }>()
 
 const { searchQuery, filteredData } = useTableSearch(() => props.recipes, 'name')
@@ -47,11 +49,15 @@ const columns: DataTableColumns<FoodDashboardDto> = [
   {
     title: 'Azioni',
     key: 'actions',
-    width: 180,
+    width: 320,
     render: (row) =>
       h(NSpace, { size: 'small' }, {
         default: () => [
           h(NButton, { size: 'small', secondary: true, onClick: () => emit('detail', row) }, { default: () => 'Dettaglio' }),
+          row.isOwner
+            ? h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => emit('edit', row) }, { default: () => 'Modifica' })
+            : null,
+          h(NButton, { size: 'small', onClick: () => emit('clone', row) }, { default: () => 'Clona' }),
           h(NButton, { size: 'small', type: 'error', tertiary: true, onClick: () => emit('delete', row) }, { default: () => 'Elimina' })
         ]
       })

@@ -28,6 +28,16 @@ export const deleteRecipe = async (id: string): Promise<void> => {
   await apiClient.delete(`/recipes/${id}`)
 }
 
+export const updateRecipe = async (id: string, dto: CreateRecipeRequest): Promise<RecipeDetailDto> => {
+  const response = await apiClient.put<RecipeDetailDto>(`/recipes/${id}`, dto)
+  return response.data
+}
+
+export const cloneRecipe = async (id: string): Promise<RecipeDetailDto> => {
+  const response = await apiClient.post<RecipeDetailDto>(`/recipes/${id}/clone`)
+  return response.data
+}
+
 export const compareRecipes = async (request: CompareRecipesRequest): Promise<RecipeComparisonDto> => {
   const response = await apiClient.post<RecipeComparisonDto>('/recipes/compare', request)
   return response.data

@@ -174,6 +174,7 @@ try
     builder.Services.AddScoped<IValidator<DiaryEntryRequest>, DiaryEntryRequestValidator>();
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
+    builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();
 
     builder.Services.AddHttpClient();
     builder.Services.AddHttpClient("ollama", (sp, client) =>

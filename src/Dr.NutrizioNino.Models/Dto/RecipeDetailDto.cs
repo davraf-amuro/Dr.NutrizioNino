@@ -19,7 +19,8 @@ public record RecipeDetailDto(
     string Name,
     decimal WeightGrams,
     IList<RecipeDetailIngredientDto> Ingredients,
-    IList<RecipeDetailNutrientDto> Nutrients
+    IList<RecipeDetailNutrientDto> Nutrients,
+    int UsageCount = 0
 );
 
 public record RescaleRecipeRequest(decimal WeightGrams, bool Recalculate = false);

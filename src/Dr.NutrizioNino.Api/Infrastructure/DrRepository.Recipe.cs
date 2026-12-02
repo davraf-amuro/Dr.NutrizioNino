@@ -48,6 +48,8 @@ public partial class DrRepository
             return null;
         }
 
+        var usageCount = await CountRecipeUsagesAsync(id, ct).ConfigureAwait(false);
+
         return new RecipeDetailDto(
             recipe.Id,
             recipe.Name,
@@ -58,8 +60,64 @@ public partial class DrRepository
             recipe.RecipeNutrients
                 .OrderBy(rn => rn.Nutrient.PositionOrder)
                 .Select(rn => new RecipeDetailNutrientDto(rn.NutrientId, rn.Nutrient.Name, rn.Nutrient.PositionOrder, rn.UnitOfMeasureId, rn.Quantity))
-                .ToList()
+                .ToList(),
+            usageCount
         );
+    }
+
+    /// <summary>
+    /// Numero di simulazioni giornaliere che contengono la ricetta (indice IX_DailySimulationEntries_Source).
+    /// Le simulazioni copiano nome e nutrienti: il conteggio serve solo all'avviso in modifica.
+    /// </summary>
+    public async Task<int> CountRecipeUsagesAsync(Guid recipeId, CancellationToken ct = default) =>
+        await drContext.DailySimulationEntries!
+            .AsNoTracking()
+            .Where(e => e.SourceType == DailySimulationSourceType.Recipe && e.SourceId == recipeId)
+            .Select(e => e.SimulationId)
+            .Distinct()
+            .CountAsync(ct)
+            .ConfigureAwait(false);
+
+    /// <summary>True se un'altra ricetta (diversa da <paramref name="excludeId"/>) ha già questo nome, senza distinguere maiuscole.</summary>
+    public async Task<bool> IsRecipeNameTakenByOtherAsync(string name, Guid excludeId, CancellationToken ct = default) =>
+        await drContext.Recipes
+            .AnyAsync(r => r.Id != excludeId && r.Name.ToLower() == name.ToLower(), ct)
+            .ConfigureAwait(false);
+
+    /// <summary>
+    /// Sostituisce nome, ingredienti e nutrienti della ricetta in un'unica transazione; azzera il flag stale.
+    /// Restituisce false se la ricetta non esiste.
+    /// </summary>
+    public async Task<bool> UpdateRecipeAsync(Guid recipeId, string name, decimal weightGrams, IList<RecipeIngredient> ingredients, IList<RecipeNutrient> nutrients, CancellationToken ct = default)
+    {
+        var record = await drContext.Recipes
+            .Include(r => r.RecipeIngredients)
+            .Include(r => r.RecipeNutrients)
+            .FirstOrDefaultAsync(r => r.Id == recipeId, ct)
+            .ConfigureAwait(false);
+
+        if (record is null)
+        {
+            return false;
+        }
+
+        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        record.Name = name;
+        record.WeightGrams = weightGrams;
+        record.IsNutritionStale = false;
+        record.NutrientsCalculatedAt = DateTime.UtcNow;
+
+        drContext.RecipeIngredients.RemoveRange(record.RecipeIngredients);
+        drContext.RecipeNutrients.RemoveRange(record.RecipeNutrients);
+        await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        drContext.RecipeIngredients.AddRange(ingredients);
+        drContext.RecipeNutrients.AddRange(nutrients);
+        await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Carica la ricetta con i soli ingredienti, usata per il ricalcolo.</summary>

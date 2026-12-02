@@ -1,6 +1,12 @@
 <template>
   <n-space vertical size="medium">
-    <n-h3 style="margin: 0">Nuova ricetta</n-h3>
+    <n-h3 style="margin: 0">{{ isEdit ? 'Modifica ricetta' : 'Nuova ricetta' }}</n-h3>
+
+    <div v-if="usageCount > 0" role="status">
+      <n-alert type="info" :show-icon="true" :bordered="false">
+        Usata in {{ usageCount }} {{ usageCount === 1 ? 'simulazione' : 'simulazioni' }}: {{ usageCount === 1 ? 'resta invariata' : 'restano invariate' }}.
+      </n-alert>
+    </div>
 
     <n-spin :show="isLoading">
       <n-form :model="form" label-placement="left" label-width="120" label-align="right">
@@ -32,15 +38,15 @@
         :loading="isLoading"
         :disabled="!canSave"
         @click="handleSave"
-      >Salva ricetta</n-button>
+      >{{ isEdit ? 'Salva modifiche' : 'Salva ricetta' }}</n-button>
     </n-space>
   </n-space>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
-  NButton, NDivider, NForm, NFormItem, NH3, NInput, NSpace, NSpin
+  NAlert, NButton, NDivider, NForm, NFormItem, NH3, NInput, NSpace, NSpin
 } from 'naive-ui'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
@@ -49,10 +55,13 @@ import { useRecipeCalculator, type RecipeIngredient } from '@/core/composables/u
 import RecipeIngredientList from './RecipeIngredientList.vue'
 import RecipeNutritionPreview from './RecipeNutritionPreview.vue'
 import type { CreateRecipeRequest } from '@/modules/recipes/api/recipes.api'
+import type { RecipeDetailDto } from '@/Interfaces/recipes/RecipeDetailDto'
 
 const props = defineProps<{
   availableFoods: FoodDashboardDto[]
   isLoading?: boolean
+  /** Ricetta da modificare: se presente il form parte precompilato. */
+  initialRecipe?: RecipeDetailDto | null
 }>()
 
 const emit = defineEmits<{
@@ -66,17 +75,34 @@ const foodCache = new Map<string, FoodDto>()
 
 const { nutrients } = useRecipeCalculator(ingredients)
 
+const isEdit = computed(() => !!props.initialRecipe)
+const usageCount = computed(() => props.initialRecipe?.usageCount ?? 0)
+
+const loadFood = async (foodId: string): Promise<FoodDto> => {
+  let food = foodCache.get(foodId)
+  if (!food) {
+    food = await getFoodById(foodId)
+    foodCache.set(foodId, food)
+  }
+  return food
+}
+
+onMounted(async () => {
+  const recipe = props.initialRecipe
+  if (!recipe) return
+  form.value.name = recipe.name
+  // Alimenti caricati in parallelo: servono i nutrienti per l'anteprima
+  const foods = await Promise.all(recipe.ingredients.map((i) => loadFood(i.foodId)))
+  ingredients.value = recipe.ingredients.map((i, index) => ({ food: foods[index]!, quantityGrams: i.quantityGrams }))
+})
+
 const canSave = computed(
   () => form.value.name.trim().length >= 3 && ingredients.value.length > 0
 )
 
 const onAddFood = async (foodId: string) => {
   if (ingredients.value.some((i) => i.food.id === foodId)) return
-  let food = foodCache.get(foodId)
-  if (!food) {
-    food = await getFoodById(foodId)
-    foodCache.set(foodId, food)
-  }
+  const food = await loadFood(foodId)
   ingredients.value.push({ food, quantityGrams: 100 })
 }
 
