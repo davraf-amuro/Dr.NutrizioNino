@@ -1,7 +1,7 @@
 namespace Dr.NutrizioNino.Api.Helpers;
 
 /// <summary>
-/// Fonte unica delle formule della scheda Sciaudone (TODO/20260816-02.md).
+/// Fonte unica delle formule della scheda Sciaudone (briefs/20260816-02.md).
 /// Calcolo puro e senza stato: nessun accesso a DB, nessuna dipendenza.
 /// </summary>
 public static class SciaudoneFormula

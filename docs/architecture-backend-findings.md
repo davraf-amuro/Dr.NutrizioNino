@@ -28,8 +28,8 @@ Rimangono aperti: uniformità `CancellationToken`, logging con redaction, integr
 | Configurazioni EF | `src/Dr.NutrizioNino.Api/Infrastructure/Models/Configurations/` |
 | Middleware | `Middleware/HttpContextLogger.cs`, `Middleware/ValidatorMiddleware.cs` |
 | OpenAPI | `src/Dr.NutrizioNino.Api/Transformers/` |
-| DTO condivisi | `Dr.NutrizioNino.Models/Dto/` — progetto separato |
-| Test backend | `src/Testing/Dr.NutrizioNino.Api.Test/` |
+| DTO condivisi | `src/Dr.NutrizioNino.Models/Dto/` — progetto separato |
+| Test backend | `test/Dr.NutrizioNino.Api.IntegrationTest/` |
 | Migrazioni SQL | `schema-migrations/` — file `.sql` con script UP e commenti DOWN |
 
 ---

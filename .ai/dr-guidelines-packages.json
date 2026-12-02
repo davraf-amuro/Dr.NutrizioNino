@@ -2,28 +2,28 @@
   "installed": [
     {
       "package": "dr-guidelines",
-      "installedAt": "2026-11-26",
-      "commit": "9fd1110d1e26b3e0a26161e5ef45237f99e74d21"
+      "installedAt": "2026-12-01",
+      "commit": "bb521dffa75bc7156a6b32644cac85afb2b92537"
     },
     {
       "package": "dr-dotnet-backend",
-      "installedAt": "2026-11-26",
-      "commit": "4475089f0440fd9768633504ff379467926a0edf"
+      "installedAt": "2026-12-01",
+      "commit": "2d3e5cae4dbd8e65b4f9e70b69b29dbd5bdc403c"
     },
     {
       "package": "dr-minimalapi",
-      "installedAt": "2026-11-26",
-      "commit": "910b829a16cd13d6b883742026df4a3f1bc12669"
+      "installedAt": "2026-12-01",
+      "commit": "96bc4ed0aaecbe5168a78104a204943f8e88be4f"
     },
     {
       "package": "dr-efdb",
-      "installedAt": "2026-11-26",
-      "commit": "f294e7a48839291d401786eb7d7a0a60a0ac6feb"
+      "installedAt": "2026-12-01",
+      "commit": "becbfd96e0efd91925da15672e5bc11b0d1ea70e"
     },
     {
       "package": "dr-fe",
-      "installedAt": "2026-11-26",
-      "commit": "7ce05f324cdafd6ffaab3e51071162dc7f8725db"
+      "installedAt": "2026-12-01",
+      "commit": "a425f43262b88f0cb689da2bd9864f86df267334"
     }
   ]
 }

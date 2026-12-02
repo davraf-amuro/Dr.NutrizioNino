@@ -6,7 +6,7 @@ Stato: COMPLETATO (2026-11-26) — casi autenticati 400/404/storico/peso mancant
 Persistere per ogni utente la "scheda Sciaudone" (kcal, proteine, grassi, fibre, carboidrati) calcolata dalle misurazioni di profilo, con storico su tabella dedicata ed esposizione via API + UI.
 
 ## Fonte requisito
-`TODO/20260816-02.md`
+`briefs/20260816-02.md`
 
 ## Decisioni utente (round di chiarimento 2026-08-16)
 | Punto | Decisione |

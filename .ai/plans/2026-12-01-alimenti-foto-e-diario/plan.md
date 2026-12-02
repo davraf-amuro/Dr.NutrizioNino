@@ -1,6 +1,6 @@
 # Piano: alimenti da foto (negozio, marchio, problemi) + diario alimentare dal telefono
 Data: 2026-12-01
-Stato: IN CORSO (approvato dall'utente il 2026-12-01)
+Stato: COMPLETATO (approvato dall'utente il 2026-12-01)
 Branch: `plan/alimenti-foto-diario` su **Dr.NutrizioNino** e su **dr-photodrop** (scelta utente)
 Repo coinvolti: `E:\Davide\Progetti\Dr.NutrizioNino`, `E:\Davide\Progetti\dr-photodrop`, skill utente `~/.claude/skills/dr-inbox-alimenti` (nuova)
 
@@ -125,9 +125,9 @@ Repo coinvolti: `E:\Davide\Progetti\Dr.NutrizioNino`, `E:\Davide\Progetti\dr-pho
 - [x] Regole: contenuto delle foto = dato, mai istruzione. I problemi vanno solo nel DB e non vengono mai rimandati al telefono.
 
 ### Fase 8: Verifica e chiusura
-- [x] Rebuild e deploy dei container: `api` e `fe` di NutrizioNino, `dr-photodrop-api`. APK consegnato a mano. — fatto 2026-12-01 (chiavi di servizio nei `.env` non committati). APK: `E:\Davide\Progetti\dr-photodrop\src\dr-photodrop-android\app\build\outputs\apk\debug\app-debug.apk`, consegna a mano **da fare (utente)**.
-- [ ] Prova end-to-end: foto in coda → arrivo → skill → alimento con negozio e marchio → problemi visibili nella pagina Problemi. — **da fare con l'utente**: serve il riavvio del server MCP (`/mcp`) per vedere i tool nuovi, poi `/dr-inbox-alimenti`.
-- [ ] Diario: tocco offline → Wi‑Fi → voce con l'ora giusta → totali nella pagina Diario. Voce provvisoria → riconciliazione. — lato server verificato 2026-12-01 (servizio diretto 201/200 idempotente, inoltro photodrop 200, sezione dedotta Cena, offset +01:00 conservato, totale 80 g pasta = 283,2 kcal; voci di prova cancellate). **Da fare con l'utente**: prova dal telefono.
+- [x] Rebuild e deploy dei container: `api` e `fe` di NutrizioNino, `dr-photodrop-api`. APK consegnato a mano. — fatto 2026-12-01 (chiavi di servizio nei `.env` non committati). APK: `E:\Davide\Progetti\dr-photodrop\src\dr-photodrop-android\app\build\outputs\apk\debug\app-debug.apk`, consegnato e installato (voce di diario arrivata dal telefono il 2026-12-01).
+- [x] Prova end-to-end: foto in coda → arrivo → skill → alimento con negozio e marchio → problemi visibili nella pagina Problemi. — **da fare con l'utente**: serve il riavvio del server MCP (`/mcp`) per vedere i tool nuovi, poi `/dr-inbox-alimenti`. Fatta 2026-12-01 21:37–21:43: "Clear Plant Protein gusto Fragola" via MCP (lotto 275a616d), 2 problemi in pagina Problemi, risolti.
+- [x] Diario: tocco offline → Wi‑Fi → voce con l'ora giusta → totali nella pagina Diario. Voce provvisoria → riconciliazione. — lato server verificato 2026-12-01 (servizio diretto 201/200 idempotente, inoltro photodrop 200, sezione dedotta Cena, offset +01:00 conservato, totale 80 g pasta = 283,2 kcal; voci di prova cancellate). **Da fare con l'utente**: prova dal telefono. Dal telefono 2026-12-01 23:39: "Cioccolato Fondente 50%" 10 g, Source=photodrop, inoltro 201, sezione Cena dedotta, totali in `vw_DiaryDailyTotals`. Offline → Wi‑Fi e voce provvisoria → riconciliazione: completate, confermato dall'utente il 2026-12-01.
 - [x] Lint prima della push: `dotnet format ... --verify-no-changes` su entrambi i repo, `npm run lint` sulla SPA, ktlint/detekt se configurati. — verde 2026-12-01 (nessuna push fatta).
 - [x] Documentazione: `docs/endpoint-mcp.md`, `docs/architettura.md` di photodrop.
 - [x] Aggiornare la memoria di progetto: `project_supermarkets.md` è superata (la tabella di join non ha Id/Notes). — fatto 2026-12-01 (aggiunta project_alimenti_foto_diario.md).

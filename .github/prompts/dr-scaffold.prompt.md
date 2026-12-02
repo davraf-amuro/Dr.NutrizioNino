@@ -1,6 +1,6 @@
 ---
 agent: 'agent'
-description: 'Scaffolding guidato: workspace VS Code, solution .NET 10, progetti e pacchetti dr-*'
+description: 'Scaffolding guidato: workspace VS Code, solution .NET, progetti e pacchetti dr-*'
 tools: ['search/codebase']
 ---
 
@@ -21,7 +21,7 @@ Questo prompt è l'equivalente portabile delle skill `dr-scaffold*`. Il flusso, 
 | Vuota, o con soli file di appoggio (README, .gitignore, LICENSE) o file del core già installati (`.github/`, `.claude/`, `.ai/`, `CLAUDE.md`, config radice) | **Sezione A** — solution da zero |
 | Contiene già `*.slnx` o `*.sln` | **Sezione B** — aggiungi un progetto |
 | Contiene `*.csproj` sciolti ma **nessuna solution** | **Sezione A**, dopo aver detto quali progetti hai trovato e che verranno agganciati alla solution nuova |
-| Contiene solo `package.json` (repo frontend) e la richiesta è .NET | Chiedi se la parte .NET va in un repo separato, poi **Sezione A** in modalità multi-repo |
+| Contiene solo `package.json` nella radice o in `src/*/` (repo frontend) e la richiesta è .NET | Chiedi se la parte .NET va in un repo separato, poi **Sezione A** in modalità multi-repo |
 | Contiene progetti ma manca il manifest `.ai/dr-guidelines-packages.json` (o è incompleto) | **Sezione C** — installa i pacchetti |
 | Contiene tutto | Elenca cosa c'è e chiedi cosa manca. Non procedere per inerzia |
 | **Qualsiasi altro stato senza solution** — cartella non vuota, nessun `*.slnx`/`*.sln`, nessun `*.csproj`, nessun `package.json` (es. repo di docs o tooling) | **Sezione A**, che in A.3 elenca il contenuto inatteso e chiede prima di scrivere |
@@ -67,11 +67,11 @@ pio --version        # solo kind embedded
 | git | sempre | qualsiasi versione | STOP |
 | PowerShell 7+ | sempre | `7.*` | STOP |
 | gh autenticato | sempre | `Logged in to github.com` | STOP — gli installer si scaricano con `gh api`, che richiede `gh` autenticato |
-| .NET SDK 10.x | kind `dotnet` | almeno una riga `10.*` | STOP |
+| .NET SDK 11.x o successivo | kind `dotnet` | almeno una riga `11.*` o superiore (major di `defaults.dotnetFramework` del catalogo) | STOP |
 | node + npm | kind `node`, o frontend richiesto | qualsiasi versione | STOP se il progetto è solo frontend, altrimenti blocca solo quel pezzo |
 | PlatformIO Core | kind `embedded` | `PlatformIO Core, version ...` | STOP |
 
-Su un progetto .NET l'install di `dr-dotnet-backend` copia un `global.json` che pinna l'SDK (`10.0.100`, `rollForward: latestMinor`). Con un SDK che non lo soddisfa, **ogni** comando `dotnet` in quella cartella fallisce dopo l'install: per questo il gate va prima di scrivere.
+Su un progetto .NET l'install di `dr-dotnet-backend` copia un `global.json` che fissa un SDK minimo (`11.0.100`, `rollForward: latestMajor`: accetta anche SDK più nuovi, mai più vecchi). Con un SDK che non lo soddisfa, **ogni** comando `dotnet` in quella cartella fallisce dopo l'install: per questo il gate va prima di scrivere.
 
 Un dominio di soli contenuti (`kind: content`) non richiede toolchain: verifica git e fermati lì.
 
@@ -106,7 +106,7 @@ Riporta prima **in quale cartella ti trovi**: tutto nascerà lì dentro.
 2. **Solution .NET?**
    - `1` Sì — indica il nome (default: nome della cartella corrente in lowercase)
    - `2` No — solo progetti non-.NET
-3. **Formato solution:** `1` slnx *(default, formato dell'SDK 10)* · `2` sln (compatibilità Visual Studio più vecchio)
+3. **Formato solution:** `1` slnx *(default, formato dell'SDK dalla 10 in poi)* · `2` sln (compatibilità Visual Studio più vecchio)
 4. **Tipologie di progetto** (selezione multipla, numeri separati da virgola). Costruisci la lista da `projectTypes[]` del catalogo e per ognuna proponi il nome `<solution><defaultNameSuffix>`, modificabile.
 
 **Validazione nomi (obbligatoria):** ogni nome deve corrispondere a `^[A-Za-z][A-Za-z0-9._-]{0,63}$` (campo `defaults.namePattern` del catalogo). Nome non conforme → rifiuta e richiedi: finisce interpolato in percorsi e in `dotnet new`.
@@ -125,7 +125,7 @@ Per ogni repository che nascerà, proponi come pre-selezionati il core `dr-guide
 
 Mostra l'albero completo, i comandi in ordine e i pacchetti per repo. Poi **una sola** domanda di conferma. Dopo la conferma non chiedere più nulla, salvo divergenze reali.
 
-Due livelli, con regole diverse. **Root del repository**: i file del core già installati (`.git/`, `.github/`, `.claude/`, `.ai/`, `CLAUDE.md`, `README.md`, `LICENSE`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.vscode/`, un `*.code-workspace`, config radice dei pacchetti `dr-*`) sono attesi — lasciali intatti e prosegui. **Cartelle di progetto** (`src/<nome>`, `test/<nome>`, frontend): devono non esistere; se esistono, anche vuote → STOP, non sovrascrivere, non fondere. I contenitori `src/` e `test/` possono esistere. Altro contenuto nella root (sorgenti, cartelle sconosciute, un `*.slnx`/`*.sln` già presente) → elenca cosa hai trovato e chiedi: una solution nella root significa Sezione B, non Sezione A.
+Due livelli, con regole diverse. **Root del repository**: i file del core già installati (`.git/`, `.github/`, `.claude/`, `.ai/`, `CLAUDE.md`, `README.md`, `LICENSE`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.vscode/`, un `*.code-workspace`, config radice dei pacchetti `dr-*`) sono attesi — lasciali intatti e prosegui. **Cartelle di progetto** (`src/<nome>`, `test/<nome>`, frontend `src/<nome-fe>`; test sempre in `test/`, mai `tests/`): devono non esistere; se esistono, anche vuote → STOP, non sovrascrivere, non fondere. I contenitori `src/` e `test/` possono esistere. Altro contenuto nella root (sorgenti, cartelle sconosciute, un `*.slnx`/`*.sln` già presente) → elenca cosa hai trovato e chiedi: una solution nella root significa Sezione B, non Sezione A.
 
 ### A.4 Esecuzione, in questo ordine
 
@@ -153,10 +153,10 @@ dotnet new sln -n <solution>            # default: <solution>.slnx
 # dotnet new sln -n <solution> -f sln   # solo se richiesto il formato legacy
 ```
 
-**3. Progetti .NET** — `dotnetTemplate` e `targetPath` dal catalogo:
+**3. Progetti .NET** — `dotnetTemplate` e `targetPath` dal catalogo; `<tfm>` = `defaults.dotnetFramework` del catalogo (oggi `net11.0`), mai scritto a mano:
 
 ```powershell
-dotnet new <template> -n <nome> -o <targetPath>\<nome> --framework net10.0 --no-restore
+dotnet new <template> -n <nome> -o <targetPath>\<nome> --framework <tfm> --no-restore
 ```
 
 La tipologia `minimal-api` usa il template `web` (ASP.NET Core vuoto), **non** `webapi`: la struttura `Endpoints/` delle guide parte dal template vuoto.
@@ -173,8 +173,12 @@ Se nella cartella c'erano già `*.csproj` sciolti (caso di arrivo dalla Sezione 
 
 **5. Frontend — prima dell'install dei pacchetti:**
 
+Con `targetPath` del tipo `vue-fe` dal catalogo (`src`): il frontend finisce in `src/<nome-fe>`, accanto ai progetti .NET, mai nella root del repository.
+
 ```powershell
-Set-Location <root-repo-frontend>
+Set-Location <root-repo-frontend>        # in un repo unico: la root dello stesso repo del backend
+New-Item -ItemType Directory -Force <targetPath> | Out-Null
+Set-Location <targetPath>
 npm create vue@latest <nome-fe> -- --ts --router --pinia --eslint --prettier
 Set-Location <nome-fe>
 npm install
@@ -213,6 +217,14 @@ Pop-Location
 
 L'installer usa la directory corrente come root dell'host: `Push-Location`/`Pop-Location` sono obbligatori e il target è la **root del repo**. `Directory.Build.props` e `global.json` non arrivano dal core: li porta `dr-dotnet-backend` tramite i suoi `rootFiles`, quindi un repo frontend non li riceve semplicemente perché quel pacchetto non è tra i suoi.
 
+**7-bis. Adozione dei file .NET del pacchetto:** i progetti nascono al passo 3, prima dell'install, quindi l'installer vede `*.csproj` già presenti e scrive `Directory.Build.props.new` e `global.json.new` invece di imporli. Se **tutti** i progetti sono nati in questo scaffolding, il progetto è nuovo: adottali. Se c'erano `*.csproj` già esistenti agganciati al passo 4 (arrivo dalla Sezione B), **non adottarli**: riportali all'utente come proposte da confrontare.
+
+```powershell
+foreach ($f in 'Directory.Build.props', 'global.json') {
+    if ((Test-Path "$f.new") -and -not (Test-Path $f)) { Move-Item "$f.new" $f }
+}
+```
+
 **8. Formattazione — non è opzionale:**
 
 ```powershell
@@ -222,6 +234,14 @@ dotnet format <solution>.slnx
 I template `dotnet new` scrivono UTF-8 **con BOM** mentre `.editorconfig` del core impone `charset = utf-8`: senza questo passo `dotnet format --verify-no-changes` esce `2` e il gate di push del progetto blocca il primo `git push`. Va eseguito **dopo** l'install del core.
 
 Per il frontend: lo script `lint` generato da `create-vue` usa `--fix` (corregge invece di verificare), quindi non vale come gate; per verificare serve `oxlint .` / `eslint .` senza `--fix`.
+
+**8-bis. Fine riga — non è opzionale:** in ogni repository creato, dopo `dotnet format`:
+
+```powershell
+pwsh scripts/normalize-eol.ps1
+```
+
+`dotnet new`, `dotnet sln` e gli installer su Windows con `core.autocrlf=true` lasciano file in CRLF o misti dove `.gitattributes` vuole LF; `dotnet format` corregge solo i sorgenti C#. Senza `-Path` lo script prende i file nuovi e modificati e anche quelli già committati che restano fuori norma nel working tree (commit iniziale prima dell'install del core). Regola: `line-endings.instructions.md`.
 
 **9. Passi finali:**
 
@@ -240,6 +260,7 @@ Per il frontend: lo script `lint` generato da `create-vue` usa `--fix` (corregge
 | 7 | `Get-Content .ai\dr-guidelines-packages.json` | una voce per pacchetto, data odierna |
 | 7 | `git status --short` | `.mcp.json` assente (ignorato dal `.gitignore` del core) |
 | 8 | `dotnet format <solution>.slnx --verify-no-changes` | exit code `0` |
+| 8-bis | `pwsh scripts/normalize-eol.ps1 -Check` | exit code `0` |
 
 Verifica fallita → fermati e riportala, non proseguire.
 
@@ -255,7 +276,7 @@ Verifica fallita → fermati e riportala, non proseguire.
    |---|---|
    | Cartella vuota, o soli file di appoggio | "Non c'è nessuna solution qui. Ne creo una e ci aggiungo `<tipologia>`?" |
    | `*.csproj` sciolti, nessun file solution | "Trovo `<N>` progetti senza solution: `<elenco>`. Creo la solution, aggancio quelli esistenti e poi aggiungo `<tipologia>`?" |
-   | Solo `package.json` e la tipologia chiesta è .NET | "Questo è un repo frontend: la solution .NET va in un repo separato. Procedo con il workspace multi-repo?" |
+   | Solo `package.json` (radice o `src/*/`) e la tipologia chiesta è .NET | "Questo è un repo frontend: la solution .NET va in un repo separato. Procedo con il workspace multi-repo?" |
    | Una sottocartella di primo livello contiene una solution | "La solution è in `<sottocartella>`, non qui. Lavoro lì dentro?" — se sì, prosegui da quel percorso |
 
    Accettato → **Sezione A**, con tipologia e nome già raccolti qui: non richiederli. Rifiutato → fermati: senza solution non c'è niente a cui agganciare un progetto.
@@ -263,13 +284,27 @@ Verifica fallita → fermati e riportala, non proseguire.
 2. Leggi `dotnet sln <solution> list` per sapere cosa c'è già.
 3. Chiedi **tipologia** (lista da `projectTypes[]`) e **nome** (default `<solution><defaultNameSuffix>`), validando il nome con il pattern del catalogo.
 4. Dry-run + una conferma. La cartella del nuovo progetto (`<targetPath>\<nome>`) deve non esistere: se esiste, anche vuota → STOP, mai `--force` su `dotnet new`. Il resto del repository qui è popolato per definizione — c'è una solution: non è un motivo per fermarsi.
-5. Esegui:
+5. Esegui (`<tfm>` = `defaults.dotnetFramework` del catalogo, come in A.4 passo 3):
 
 ```powershell
-dotnet new <template> -n <nome> -o <targetPath>\<nome> --framework net10.0 --no-restore
+dotnet new <template> -n <nome> -o <targetPath>\<nome> --framework <tfm> --no-restore
 dotnet sln <solution> add <targetPath>\<nome>\<nome>.csproj
 dotnet build <solution> --nologo
 dotnet format <solution>
+pwsh scripts/normalize-eol.ps1
+```
+
+   `normalize-eol.ps1` allinea a `.gitattributes` il fine riga dei file generati (vedi A.4 passo 8-bis).
+
+   Tipologia `vue-fe` → al posto dei comandi .NET, dalla root del repository e con `targetPath` del catalogo (`src`):
+
+```powershell
+New-Item -ItemType Directory -Force <targetPath> | Out-Null
+Set-Location <targetPath>
+npm create vue@latest <nome> -- --ts --router --pinia --eslint --prettier
+Set-Location <nome>
+npm install
+pwsh (Join-Path (git rev-parse --show-toplevel) scripts/normalize-eol.ps1)
 ```
 
 6. Se serve un riferimento tra progetti, **chiedi** quale progetto deve referenziare quale — non dedurlo:
@@ -285,7 +320,7 @@ dotnet add <targetPath>\<consumatore>\<consumatore>.csproj reference <targetPath
 ## Sezione C — Installa i pacchetti dr-* in un progetto esistente
 
 1. **Guard:** se la cartella corrente contiene sia `dr-guidelines-install.ps1` sia `dr-guidelines-install-lib.ps1` (o è un pacchetto dominio), fermati: "Sei in un repo sorgente dr-*: i pacchetti non si installano dentro se stessi."
-2. **Unità di installazione = root del repository git.** I file del core sono letti solo dalla root: un `.csproj` in `src/` e un `package.json` in `web/` dello stesso repo condividono le stesse linee guida.
+2. **Unità di installazione = root del repository git.** I file del core sono letti solo dalla root: un `.csproj` in `src/` e un `package.json` in `src/<nome>-fe/` dello stesso repo condividono le stesse linee guida.
 3. **Mappa il workspace.** Cartelle candidate: `folders[]` di un `*.code-workspace` nella cartella corrente o nella padre, e le sottocartelle fino a 2 livelli che contengono `.git` (escludi `node_modules`, `bin`, `obj`, `dist`). Per ognuna trova la root git (`git -C <cartella> rev-parse --show-toplevel`), elimina i duplicati e applica il guard del punto 1: un repo sorgente `dr-*` si scarta.
 4. Rileva lo stack **di ogni repo** (fino a 3 livelli sotto la root) per filtrare i pacchetti per `appliesTo`:
 
@@ -336,6 +371,11 @@ Pop-Location
 
 Un pacchetto che fallisce (rete, credenziali): riporta l'errore e **continua** con i successivi; un repo che fallisce non blocca gli altri. Nessun `-Update` qui: in questa sezione si **aggiunge**. Per aggiornare pacchetti già installati si usa `dr-get-latest` (install con `-Update`). Mai installare in una cartella senza `.git`.
 
+7-bis. **Progetto esistente** (stesse regole di `dr-scaffold-guidelines`, Fasi 3-4):
+   - prima dell'install esegui e cita il lint del Gate di Push del repo (termine di confronto);
+   - `Directory.Build.props.new` / `global.json.new` di `dr-dotnet-backend` **non** si rinominano: sono proposte da confrontare;
+   - dopo l'install `pwsh scripts/normalize-eol.ps1` (file già committati in CRLF);
+   - lint dopo l'install, citato: peggiorato solo per `CHARSET`/`ENDOFLINE` → proponi `dotnet format <percorso relativo>.csproj` in scrittura, solo con conferma; altre violazioni nuove → riportale.
 8. Riepiloga una riga per repo: pacchetti installati, falliti con motivo, repo saltati o scartati. Poi, quando pertinente, aggiungi la proposta `db-schema` in `.mcp.json` se è entrato `dr-efdb` e il promemoria di riavviare l'IDE perché le skill appena installate vengano caricate.
 
 ---
@@ -378,6 +418,7 @@ In `CLAUDE.md` l'installer inserisce solo la sezione tra `<!-- dr-guidelines -->
 - [ ] Dry-run mostrato e conferma unica ottenuta
 - [ ] Install eseguiti dalla root del repository, core per primo
 - [ ] `dotnet format` eseguito dopo l'install del core
+- [ ] `scripts/normalize-eol.ps1` eseguito dopo `dotnet format`, `-Check` esce `0`
 - [ ] Verifiche della sezione eseguite, esiti riportati
 
-*Prompt v1.5 - Scaffold - 2026-10-20 — claude-opus-5-5 — Sezione C: mappa del workspace per root git, casi multi-repo, monorepo misto e contenitore*
+*Prompt v1.8 - Scaffold - 2026-11-27 — claude-opus-5-5 — gate SDK .NET 11+, `--framework <tfm>` dal catalogo, passo 7-bis di adozione dei `.new` solo per progetti nati nello scaffolding, Sezione C 7-bis per progetti esistenti (davraf-amuro/dr-guidelines#37, davraf-amuro/dr-dotnet-backend#7)*

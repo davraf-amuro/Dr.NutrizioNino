@@ -24,8 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\Dr.NutrizioNino.Models\Dr.NutrizioNino.Models.csproj" />
-    <ProjectReference Include="..\..\Dr.NutrizioNino.Api\Dr.NutrizioNino.Api.csproj" />
+    <ProjectReference Include="..\..\src\Dr.NutrizioNino.Models\Dr.NutrizioNino.Models.csproj" />
+    <ProjectReference Include="..\..\src\Dr.NutrizioNino.Api\Dr.NutrizioNino.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

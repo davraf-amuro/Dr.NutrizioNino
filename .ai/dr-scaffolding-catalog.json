@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-10-20",
+  "updatedAt": "2026-11-27",
   "defaults": {
-    "dotnetFramework": "net10.0",
+    "dotnetFramework": "net11.0",
     "solutionFormat": "slnx",
     "sourcePath": "src",
     "testPath": "test",
@@ -12,7 +12,7 @@
     {
       "id": "dotnet",
       "label": "Progetto .NET",
-      "prerequisites": ["SDK .NET 10", "git", "PowerShell 7"]
+      "prerequisites": ["SDK .NET 11 o successivo", "git", "PowerShell 7"]
     },
     {
       "id": "node",
@@ -85,7 +85,7 @@
   "projectTypes": [
     {
       "id": "minimal-api",
-      "label": "Minimal API (.NET 10)",
+      "label": "Minimal API (.NET)",
       "kind": "dotnet",
       "dotnetTemplate": "web",
       "targetPath": "src",
@@ -97,7 +97,7 @@
     },
     {
       "id": "worker-service",
-      "label": "Windows Service / Worker (.NET 10)",
+      "label": "Windows Service / Worker (.NET)",
       "kind": "dotnet",
       "dotnetTemplate": "worker",
       "targetPath": "src",
@@ -109,7 +109,7 @@
     },
     {
       "id": "classlib",
-      "label": "Class Library (.NET 10)",
+      "label": "Class Library (.NET)",
       "kind": "dotnet",
       "dotnetTemplate": "classlib",
       "targetPath": "src",
@@ -121,7 +121,7 @@
     },
     {
       "id": "xunit-test",
-      "label": "Progetto di test xUnit (.NET 10)",
+      "label": "Progetto di test xUnit (.NET)",
       "kind": "dotnet",
       "dotnetTemplate": "xunit",
       "targetPath": "test",
@@ -129,7 +129,7 @@
       "suggestedPackages": [],
       "optionalPackages": [],
       "docs": null,
-      "notes": "Va in test/, non in src/. I template dotnet new scrivono UTF-8 con BOM: serve 'dotnet format' in scrittura prima del primo push."
+      "notes": "Va in test/ (singolare: mai tests/), non in src/. I template dotnet new scrivono UTF-8 con BOM: serve 'dotnet format' in scrittura prima del primo push."
     },
     {
       "id": "vue-fe",
@@ -140,12 +140,12 @@
         "argsTemplate": "<nome> -- --ts --router --pinia --eslint --prettier",
         "postInstall": "npm install"
       },
-      "targetPath": ".",
+      "targetPath": "src",
       "defaultNameSuffix": "-fe",
       "suggestedPackages": ["dr-fe"],
       "optionalPackages": ["dr-ux-lcars", "dr-ux-kitt"],
       "docs": null,
-      "notes": "I flag di create-vue sono booleani puri: '--vitest=false' fa fallire il comando. Va creato PRIMA dell'install del core, perche' scrive un proprio .editorconfig/.gitignore/.gitattributes. Lo script 'lint' generato usa --fix, quindi non vale come gate di verifica."
+      "notes": "Va in src/<nome>-fe accanto ai progetti .NET, anche nel repo frontend separato: create-vue si lancia da src/, mai dalla radice del repository. I flag di create-vue sono booleani puri: '--vitest=false' fa fallire il comando. Va creato PRIMA dell'install del core, perche' scrive un proprio .editorconfig/.gitignore/.gitattributes. Lo script 'lint' generato usa --fix, quindi non vale come gate di verifica."
     }
   ],
   "packages": [
@@ -159,7 +159,8 @@
         { "package": "dr-minimalapi", "reason": "senza, la validazione da schema DB usa il ripiego minimo di input-validation invece del mapping completo; lo scope dei commenti degli endpoint resta quello generico di code-organization" },
         { "package": "dr-dotnet-backend", "reason": "senza, nei progetti .NET il logging applica solo le regole agnostiche di logging.instructions, senza la configurazione Serilog e l'enricher del Subject" }
       ],
-      "description": "Core: instructions e skill trasversali, file di configurazione radice, sezione CLAUDE.md.",
+      "description": "Core: instructions e skill trasversali, file di configurazione radice, sezione CLAUDE.md, script di normalizzazione dei fine riga.",
+      "rootFiles": ["scripts/normalize-eol.ps1"],
       "obsoleteArtifacts": [
         ".claude/skills/dr-pianifica-issue",
         ".claude/skills/dr-segnala-miglioria",
@@ -180,11 +181,13 @@
       "dependencies": [],
       "appliesTo": ["dotnet"],
       "rootFiles": ["Directory.Build.props", "global.json"],
+      "existingProjectMarkers": ["*.csproj", "*.sln", "*.slnx"],
       "suggests": [
         { "package": "dr-winsvc", "reason": "senza, i progetti Windows Service/Worker non hanno l'istruzione di architettura e l'audit applica solo le regole generiche" },
         { "package": "dr-minimalapi", "reason": "senza, i progetti con Endpoints/ non hanno l'istruzione di architettura Minimal API e l'audit applica solo le regole generiche" },
         { "package": "dr-efdb", "reason": "senza, DbContext ed EF Core non hanno provider e resilienza in avvio: le istruzioni del tipo di progetto rimandano a un file assente" },
-        { "package": "dr-fe", "reason": "senza, un frontend nella stessa solution non ha l'istruzione di organizzazione e la skill dr-audit-fe" }
+        { "package": "dr-fe", "reason": "senza, un frontend nella stessa solution non ha l'istruzione di organizzazione e la skill dr-audit-fe" },
+        { "package": "dr-devops", "reason": "senza, il deploy in Swarm non ha le regole dello stack: variabili nel blocco environment, sezione logging GELF e filtro dei log restano al ripiego della regola Serilog" }
       ],
       "description": "Base backend .NET condivisa: istruzioni di tipo progetto, coda produttore/consumatore, fan-out parallelo, logging Serilog con Subject; skill dr-audit-api; file di progetto .NET comuni (Directory.Build.props, global.json)."
     },
@@ -239,7 +242,8 @@
       "dependencies": [],
       "appliesTo": ["any"],
       "suggests": [
-        { "package": "dr-minimalapi", "reason": "senza, Data Protection e forwarded headers lato codice restano due requisiti da configurare a mano" }
+        { "package": "dr-minimalapi", "reason": "senza, Data Protection e forwarded headers lato codice restano due requisiti da configurare a mano" },
+        { "package": "dr-dotnet-backend", "reason": "senza, la scelta fra driver gelf e sink Serilog Graylog non ha la configurazione del sink: va presa dalla libreria di log dell'app" }
       ],
       "description": "Docker Swarm, Portainer, CI/CD GitLab. Non copre Dockerfile né compose per host singolo."
     },
