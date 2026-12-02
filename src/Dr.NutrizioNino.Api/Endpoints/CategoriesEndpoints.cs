@@ -68,6 +68,7 @@ public static class CategoriesEndpoints
             var result = await service.CreateCategoryAsync(dto, ct);
             return Results.Ok(result);
         })
+            .RequireAuthorization()
             .WithName("CreateCategory")
             .WithSummary("Create a new category")
             .WithDescription("Creates a new category and returns the created entity.")
@@ -117,6 +118,7 @@ public static class CategoriesEndpoints
 
                 return await next(context);
             })
+            .RequireAuthorization()
             .WithName("UpdateCategory")
             .WithSummary("Update an existing category")
             .WithDescription("Updates an existing category by identifier.")
@@ -152,6 +154,7 @@ public static class CategoriesEndpoints
                     Detail = "Category not found for delete."
                 });
         })
+            .RequireAuthorization()
             .WithName("DeleteCategory")
             .WithSummary("Delete a category")
             .WithDescription("Deletes an existing category by identifier.")

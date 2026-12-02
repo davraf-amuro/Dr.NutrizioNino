@@ -242,4 +242,20 @@ La policy CORS ammette le origini in `AllowedOrigins`. Non richiede più `.Allow
 
 ---
 
-*Documento aggiornato il 2026-04-03 — modello `claude-sonnet-4-6`*
+## Accesso di servizio (dr-photodrop)
+
+Gli endpoint `api/v1/service/*` non usano il JWT degli utenti ma lo schema `ServiceApiKey`, con la policy `ServiceOnly`.
+
+| Aspetto | Valore |
+|---|---|
+| Header | `X-Service-Key`, confronto a tempo costante (digest SHA-256) |
+| Configurazione | `Service:ApiKey` (`Service__ApiKey` nel `.env`, almeno 32 caratteri) e `Service:OwnerId` (`Service__OwnerId`, Id `AspNetUsers`) |
+| Chiave o utente mancanti | gli endpoint rispondono `401` a tutto |
+| Identità | claim `NameIdentifier` = `Service:OwnerId`: le voci di diario del telefono appartengono a quell'utente |
+| Separazione | chiave diversa da `Mcp__ApiKey`; la chiave di servizio non apre gli endpoint JWT e viceversa |
+
+Dettagli degli endpoint: `endpoint-service.md`.
+
+---
+
+*Documento aggiornato il 2026-12-01 — modello `claude-sonnet-5-5` (sezione accesso di servizio); resto del documento 2026-04-03*

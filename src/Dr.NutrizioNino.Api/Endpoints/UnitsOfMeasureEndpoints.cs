@@ -73,6 +73,7 @@ public static class UnitsOfMeasureEndpoints
                 })
             };
         })
+            .RequireAuthorization()
             .WithName("CreateUnitOfMeasure")
             .WithSummary("Create unit of measure")
             .WithDescription("Creates a unit of measure and returns the created entity.")
@@ -126,6 +127,7 @@ public static class UnitsOfMeasureEndpoints
 
                 return await next(context);
             })
+            .RequireAuthorization()
             .WithName("UpdateUnitOfMeasure")
             .WithSummary("Update unit of measure")
             .WithDescription("Updates an existing unit of measure by identifier.")
@@ -152,6 +154,7 @@ public static class UnitsOfMeasureEndpoints
                 })
             };
         })
+            .RequireAuthorization()
             .WithName("DeleteUnitOfMeasure")
             .WithSummary("Delete unit of measure")
             .WithDescription("Deletes a unit of measure by identifier.")

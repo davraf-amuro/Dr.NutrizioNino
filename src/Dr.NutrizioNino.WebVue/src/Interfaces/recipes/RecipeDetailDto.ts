@@ -18,4 +18,6 @@ export interface RecipeDetailDto {
   weightGrams: number
   ingredients: RecipeDetailIngredientDto[]
   nutrients: RecipeDetailNutrientDto[]
+  /** Numero di simulazioni giornaliere che contengono la ricetta (hanno una copia propria: non cambiano). */
+  usageCount?: number
 }

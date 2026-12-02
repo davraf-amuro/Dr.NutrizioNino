@@ -2,12 +2,15 @@ using Dr.NutrizioNino.Api.Helpers;
 using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Infrastructure.Models;
 using Dr.NutrizioNino.Api.Models;
+using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
 
 namespace Dr.NutrizioNino.Api.Services;
 
-public class RecipeService(DrRepository drRepository)
+public class RecipeService(DrRepository drRepository, ILogger<RecipeService> logger)
 {
+    private const string CloneSuffix = " (copia)";
+    private const int MaxCloneAttempts = 100;
     public async Task<RecipeDetailDto?> GetRecipeDetailAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetRecipeByIdAsync(id, ct).ConfigureAwait(false);
 
@@ -237,5 +240,92 @@ public class RecipeService(DrRepository drRepository)
             }
         }
         return count;
+    }
+
+    /// <summary>True se un'altra ricetta ha già questo nome.</summary>
+    public async Task<bool> IsRecipeNameTakenByOtherAsync(string name, Guid excludeId, CancellationToken ct = default) =>
+        await drRepository.IsRecipeNameTakenByOtherAsync(name, excludeId, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// Sostituisce nome e ingredienti della ricetta e ricalcola i nutrienti nella stessa transazione.
+    /// Le simulazioni esistenti non cambiano: ne hanno una copia propria.
+    /// Found = false se la ricetta non esiste; Error valorizzato se un alimento non esiste.
+    /// </summary>
+    public async Task<(bool Found, RecipeDetailDto? Dto, string? Error)> UpdateRecipeAsync(Guid id, UpdateRecipeRequest request, CancellationToken ct = default)
+    {
+        var foodIds = request.Ingredients.Select(i => i.FoodId).Distinct().ToList();
+        var foods = (await drRepository.GetFoodsByIdsAsync(foodIds, ct).ConfigureAwait(false)).ToList();
+
+        var missingCount = foodIds.Except(foods.Select(f => f.Id)).Count();
+        if (missingCount > 0)
+        {
+            return (true, null, $"{missingCount} alimento/i non trovato/i.");
+        }
+
+        var allNutrients = (await drRepository.GetNutrientsForFoodsAsync(foodIds, ct).ConfigureAwait(false)).ToList();
+
+        var contributions = new Dictionary<Guid, (Guid UomId, decimal Total)>();
+        foreach (var ingredient in request.Ingredients)
+        {
+            foreach (var fn in allNutrients.Where(n => n.FoodId == ingredient.FoodId))
+            {
+                var added = fn.Quantity * (ingredient.QuantityGrams / 100m);
+                contributions[fn.NutrientId] = contributions.TryGetValue(fn.NutrientId, out var existing)
+                    ? (existing.UomId, existing.Total + added)
+                    : (fn.UnitOfMeasureId, added);
+            }
+        }
+
+        var ingredients = request.Ingredients.Select(i => new RecipeIngredient
+        {
+            RecipeId = id,
+            FoodId = i.FoodId,
+            QuantityGrams = i.QuantityGrams
+        }).ToList();
+
+        var nutrients = contributions.Select(kv => new RecipeNutrient
+        {
+            RecipeId = id,
+            NutrientId = kv.Key,
+            UnitOfMeasureId = kv.Value.UomId,
+            Quantity = Math.Round(kv.Value.Total, 2)
+        }).ToList();
+
+        var totalWeight = request.Ingredients.Sum(i => i.QuantityGrams);
+        var found = await drRepository.UpdateRecipeAsync(id, request.Name.Trim(), totalWeight, ingredients, nutrients, ct).ConfigureAwait(false);
+        if (!found)
+        {
+            return (false, null, null);
+        }
+
+        logger.LogInformation("Ricetta {RecipeId} aggiornata: {IngredientCount} ingredienti, {WeightGrams} g", id, ingredients.Count, totalWeight);
+        var detail = await drRepository.GetRecipeByIdAsync(id, ct).ConfigureAwait(false);
+        return (true, detail, null);
+    }
+
+    /// <summary>
+    /// Nome libero per la copia: "Nome (copia)", poi "Nome (copia 2)", "Nome (copia 3)"…
+    /// Tronca il nome di partenza per restare nel limite della colonna.
+    /// </summary>
+    public async Task<string> GetUniqueCloneNameAsync(string originalName, CancellationToken ct = default)
+    {
+        for (var n = 1; n <= MaxCloneAttempts; n++)
+        {
+            var suffix = n == 1 ? CloneSuffix : $" (copia {n})";
+            var maxBase = UpdateRecipeRequestValidator.MaxNameLength - suffix.Length;
+            var baseName = originalName.Length > maxBase ? originalName[..maxBase].TrimEnd() : originalName;
+            var candidate = baseName + suffix;
+            if (!await drRepository.IsRecipeNameTakenAsync(candidate, ct).ConfigureAwait(false))
+            {
+                return candidate;
+            }
+        }
+
+        // Caso limite: più di 100 copie con lo stesso nome. Un suffisso casuale breve garantisce l'unicità.
+        var fallbackSuffix = $" ({Guid.NewGuid().ToString("N")[..6]})";
+        var fallbackBase = originalName.Length > UpdateRecipeRequestValidator.MaxNameLength - fallbackSuffix.Length
+            ? originalName[..(UpdateRecipeRequestValidator.MaxNameLength - fallbackSuffix.Length)].TrimEnd()
+            : originalName;
+        return fallbackBase + fallbackSuffix;
     }
 }

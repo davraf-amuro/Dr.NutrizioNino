@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Asp.Versioning.Builder;
 using Dr.NutrizioNino.Api.Helpers;
 using Dr.NutrizioNino.Api.Infrastructure.Models;
+using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
@@ -139,6 +140,81 @@ public static class RecipeEndpoints
             .ProducesDefaultProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization();
 
+        group.MapPut("{id}", async (
+            RecipeService service,
+            IValidator<UpdateRecipeRequest> validator,
+            Guid id,
+            [FromBody] UpdateRecipeRequest request,
+            ClaimsPrincipal user,
+            CancellationToken ct) =>
+        {
+            // Valido il corpo prima di qualsiasi accesso ai dati
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var existing = await service.GetRecipeDetailAsync(id, ct);
+            if (existing is null)
+            {
+                return TypedResults.Problem(new ProblemDetails
+                {
+                    Title = "Data Not Found",
+                    Status = StatusCodes.Status404NotFound,
+                    Detail = "Recipe not found."
+                });
+            }
+
+            // Stessa regola di DELETE: solo il proprietario modifica (ricette senza proprietario: chiunque)
+            var ownerId = await service.GetOwnerIdAsync(id, ct);
+            if (ownerId.HasValue && ownerId != user.GetUserId())
+            {
+                return Results.Forbid();
+            }
+
+            var name = request.Name.Trim();
+            if (await service.IsRecipeNameTakenByOtherAsync(name, id, ct))
+            {
+                return TypedResults.Problem(new ProblemDetails
+                {
+                    Title = "Nome duplicato",
+                    Status = StatusCodes.Status409Conflict,
+                    Detail = $"Esiste già una ricetta con il nome \"{name}\"."
+                });
+            }
+
+            var (found, detail, error) = await service.UpdateRecipeAsync(id, request, ct);
+            if (!found)
+            {
+                return TypedResults.Problem(new ProblemDetails
+                {
+                    Title = "Data Not Found",
+                    Status = StatusCodes.Status404NotFound,
+                    Detail = "Recipe not found."
+                });
+            }
+
+            if (error is not null)
+            {
+                return TypedResults.Problem(new ProblemDetails
+                {
+                    Title = "Modifica non eseguita",
+                    Status = StatusCodes.Status422UnprocessableEntity,
+                    Detail = error
+                });
+            }
+
+            return Results.Ok(detail);
+        })
+            .WithName("UpdateRecipe")
+            .WithSummary("Update a recipe")
+            .WithDescription("Replaces name and ingredients of a recipe owned by the caller and recalculates its nutrients in the same transaction. Existing daily simulations keep their own copy and do not change.")
+            .Produces<RecipeDetailDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesDefaultProblem(StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status422UnprocessableEntity)
+            .RequireAuthorization();
+
         group.MapPost("{id}/clone", async (RecipeService service, Guid id, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var original = await service.GetRecipeDetailAsync(id, ct);
@@ -153,7 +229,8 @@ public static class RecipeEndpoints
             }
 
             var ownerId = user.GetUserId();
-            var cloneDto = new CreateRecipeDto($"{original.Name} (copia)", original.Ingredients.Select(i => new RecipeIngredientDto(i.FoodId, i.QuantityGrams)).ToList());
+            var cloneName = await service.GetUniqueCloneNameAsync(original.Name, ct);
+            var cloneDto = new CreateRecipeDto(cloneName, original.Ingredients.Select(i => new RecipeIngredientDto(i.FoodId, i.QuantityGrams)).ToList());
             var (detail, error) = await service.CreateRecipeAsync(cloneDto, ownerId, ct);
             if (error is not null)
             {
@@ -194,6 +271,7 @@ public static class RecipeEndpoints
 
             return Results.Ok();
         })
+            .RequireAuthorization()
             .WithName("RecalculateRecipe")
             .WithSummary("Recalculate recipe nutrition")
             .WithDescription("Recalculates calories and nutrients for the specified recipe from its current ingredients. Clears IsNutritionStale.")
@@ -205,6 +283,7 @@ public static class RecipeEndpoints
             var count = await service.RecalculateAllStaleRecipesAsync(ct);
             return Results.Ok(new { recalculated = count });
         })
+            .RequireAuthorization()
             .WithName("RecalculateAllStaleRecipes")
             .WithSummary("Recalculate all stale recipes")
             .WithDescription("Recalculates all recipes with IsNutritionStale = true. Returns the count of updated recipes.")
@@ -245,6 +324,7 @@ public static class RecipeEndpoints
 
             return Results.Ok();
         })
+            .RequireAuthorization()
             .WithName("UpdateRecipeWeight")
             .WithSummary("Update recipe weight")
             .WithDescription("Updates the recipe weight. By default applies proportional rescaling (O(1), no ingredient access). Pass recalculate=true to fully recalculate nutrients from ingredients instead.")

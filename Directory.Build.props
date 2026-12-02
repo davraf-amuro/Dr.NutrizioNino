@@ -7,20 +7,20 @@
   <PropertyGroup>
     <!-- .NET Settings -->
     <TargetFramework>net11.0</TargetFramework>
-    <LangVersion>15.0</LangVersion>
+    <!-- LangVersion non impostata: il default del compilatore segue il TFM (C# 15 su net11.0) -->
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 
-    <!-- Code Quality -->
+    <!-- Code Quality: a alzare il livello del lint (dotnet format con verify-no-changes) su codice esistente sono EnforceCodeStyleInBuild, AnalysisLevel e GenerateDocumentationFile; TreatWarningsAsErrors resta false -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 
     <!-- Assembly Info -->
-    <Authors>YourCompany</Authors>
-    <Company>YourCompany</Company>
-    <Copyright>© YourCompany. All rights reserved.</Copyright>
-    <Product>Minimal API Template</Product>
+    <Authors>davraf</Authors>
+    <Company>davraf</Company>
+    <Copyright>© davraf. All rights reserved.</Copyright>
+    <Product>Dr.NutrizioNino</Product>
 
     <!-- Versioning -->
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>

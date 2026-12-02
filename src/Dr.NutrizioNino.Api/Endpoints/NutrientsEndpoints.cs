@@ -74,6 +74,7 @@ public static class NutrientsEndpoints
                 })
             };
         })
+            .RequireAuthorization()
             .WithName("CreateNutrient")
             .WithSummary("Create nutrient")
             .WithDescription("Creates a nutrient and returns the created entity.")
@@ -121,6 +122,7 @@ public static class NutrientsEndpoints
 
                 return await next(context);
             })
+            .RequireAuthorization()
             .WithName("UpdateNutrient")
             .WithSummary("Update nutrient")
             .WithDescription("Updates an existing nutrient by identifier.")
@@ -159,6 +161,7 @@ public static class NutrientsEndpoints
                 })
             };
         })
+            .RequireAuthorization()
             .WithName("DeleteNutrient")
             .WithSummary("Delete nutrient")
             .WithDescription("Deletes a nutrient by identifier.")

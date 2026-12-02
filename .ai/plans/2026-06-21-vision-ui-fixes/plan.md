@@ -1,6 +1,6 @@
 # Piano: Vision UI Fixes + Validator
 
-**Stato:** IN CORSO
+**Stato:** SUPERATO (2026-12-01) — residui in .ai/plans/2026-12-01-vision-ui-residui/
 **Data:** 2026-06-21
 **Slug:** vision-ui-fixes
 
@@ -74,3 +74,23 @@ Correggere 4 problemi del componente Vision Extraction + aggiungere `IValidator<
 - [ ] Pulsante si chiama "📋 Incolla" con aria-label
 - [ ] POST `extract-nutrients` con body vuoto → 400 ValidationProblem (non 400 BadRequest manuale)
 - [ ] Lint .NET: `dotnet format --verify-no-changes`
+
+## Chiusura (2026-12-01)
+
+Piano superato: i residui sono in `.ai/plans/2026-12-01-vision-ui-residui/`. Esito delle caselle non spuntate:
+
+- Fase 1 (confronto unità case-insensitive): spostato nel nuovo piano (Fase 5) — `src/Dr.NutrizioNino.Api/Services/VisionExtractionService.cs:185` usa ancora `==`
+- Fase 2, `<img>` → `<n-image>`: spostato nel nuovo piano (Fase 6) — `FoodDetail.vue:162`
+- Fase 2, rimozione pulsante "Apri immagine": spostato nel nuovo piano (Fase 6) — `FoodDetail.vue:136-144`
+- Fase 2, rimozione `openImageInNewWindow`: spostato nel nuovo piano (Fase 6) — `FoodDetail.vue:435`
+- Fase 3 (usare `value`+`unit` originali): spostato nel nuovo piano (Fase 7, condizionata a decisione) — `FoodDetail.vue:458-472`
+- Fase 4, `loadImageFromFile` condiviso: spostato nel nuovo piano (Fase 6) — `FoodDetail.vue:528,544,568`
+- Fase 5 (label "Incolla" + aria-label): label fatta (`FoodDetail.vue:113`); `aria-label` spostato nel nuovo piano (Fase 6)
+- Fase 6, DTO pubblico `ExtractNutrientsRequest`: spostato nel nuovo piano (Fasi 1 e 3) — `FoodVisionMapping.cs:13`
+- Fase 6, `ExtractNutrientsRequestValidator`: spostato nel nuovo piano (Fase 2) — file assente in `Validators/`
+- Fase 6, registrazione in `Program.cs`: spostato nel nuovo piano (Fase 3) — `Program.cs:169-176`
+- Fase 6, validator iniettato in `FoodVisionMapping.cs`: spostato nel nuovo piano (Fase 3) — `FoodVisionMapping.cs:28-36` ha ancora i guard manuali
+- Criteri `dotnet build` e `dotnet format --verify-no-changes`: spostati nel nuovo piano (criteri finali)
+- Criterio "Sale 15 mg" senza conversione: spostato nel nuovo piano (Fase 7)
+- Criteri lightbox e "📋 Incolla" con aria-label: spostati nel nuovo piano (Fase 6)
+- Criterio POST con body vuoto → 400 ValidationProblem: spostato nel nuovo piano (Fase 3)

@@ -37,7 +37,7 @@ Consultato durante sviluppo software — mai con utente finale app. Compito: val
 ## Come lavori
 
 1. Leggi `.github/copilot-instructions.md` — stack e posizione codice rilevante
-   (es. `Dr.NutrizioNino.Models/Dto/`, `Infrastructure/`).
+   (es. `src/Dr.NutrizioNino.Models/Dto/`, `Infrastructure/`).
 2. Leggi il codice/file coinvolti (DTO, entità, componenti Vue, query) — no risposta
    astratta se il file esiste ed è leggibile.
 3. Valuta correttezza nutrizionale **del codice/dato specifico**, non teoria generale.

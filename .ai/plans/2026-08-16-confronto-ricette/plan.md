@@ -6,7 +6,7 @@ Stato: COMPLETATO (2026-11-26) — verifica runtime manuale dell'utente
 Pagina che confronta da 2 a 3 ricette: per ognuna si sceglie ricetta + quantità in grammi, il sistema mostra i nutrienti scalati a quella quantità in una tabella-matrice (valori assoluti).
 
 ## Origine
-`TODO/20260816-01.md` + esito tavolo warroom del 2026-08-16 (ARCH / BE / UI / UX / DBADMIN).
+`briefs/20260816-01.md` + esito tavolo warroom del 2026-08-16 (ARCH / BE / UI / UX / DBADMIN).
 
 ## Decisioni prese
 - **Read-only**: nessuna scrittura su DB. `PATCH {id}/quantity` (`RescaleRecipeAsync`) **non** riusato: muta `WeightGrams` e `Quantity` in modo persistente per tutti gli utenti e arrotonda a 2 decimali a ogni passaggio (drift cumulativo sui micronutrienti).

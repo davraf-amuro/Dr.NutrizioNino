@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { RecipeDetailDto } from '@/Interfaces/recipes/RecipeDetailDto'
 import { useAsyncState } from '@/core/composables/useAsyncState'
-import { createRecipe, deleteRecipe, getRecipe, getRecipesDashboard, type CreateRecipeRequest } from '@/modules/recipes/api/recipes.api'
+import { cloneRecipe, createRecipe, deleteRecipe, getRecipe, getRecipesDashboard, updateRecipe, type CreateRecipeRequest } from '@/modules/recipes/api/recipes.api'
 import { getFoodsDashboard } from '@/modules/foods/api/foods.api'
 
 const cacheTtlMs = 60_000
@@ -17,6 +17,7 @@ export const useRecipes = () => {
   const availableFoods = ref<FoodDashboardDto[]>([])
   const isCreating = ref(false)
   const recipeDetail = ref<RecipeDetailDto | null>(null)
+  const editingRecipe = ref<RecipeDetailDto | null>(null)
 
   const loadRecipes = async (force = false) => {
     const hasValidCache = !force && recipesCache && Date.now() - recipesCacheAt < cacheTtlMs
@@ -71,6 +72,35 @@ export const useRecipes = () => {
     }
   }
 
+  const startEdit = async (recipe: FoodDashboardDto) => {
+    const data = await run(() => getRecipe(recipe.id))
+    if (data) editingRecipe.value = data
+  }
+
+  const cancelEdit = () => {
+    editingRecipe.value = null
+  }
+
+  /** Salva la modifica; restituisce true se riuscita. */
+  const saveEdit = async (dto: CreateRecipeRequest): Promise<boolean> => {
+    const current = editingRecipe.value
+    if (!current) return false
+    const result = await run(() => updateRecipe(current.id, dto))
+    if (!result) return false
+    editingRecipe.value = null
+    await loadRecipes(true)
+    return true
+  }
+
+  /** Clona la ricetta e apre la copia in modifica; restituisce la copia o null. */
+  const duplicateRecipe = async (recipe: FoodDashboardDto): Promise<RecipeDetailDto | null> => {
+    const copy = await run(() => cloneRecipe(recipe.id))
+    if (!copy) return null
+    await loadRecipes(true)
+    editingRecipe.value = copy
+    return copy
+  }
+
   const removeRecipe = async (recipe: FoodDashboardDto) => {
     const removed = await run(async () => {
       await deleteRecipe(recipe.id)
@@ -87,6 +117,7 @@ export const useRecipes = () => {
     availableFoods,
     isCreating,
     recipeDetail,
+    editingRecipe,
     isLoading,
     errorMessage,
     loadRecipes,
@@ -95,6 +126,10 @@ export const useRecipes = () => {
     cancelCreate,
     completeRecipe,
     removeRecipe,
+    startEdit,
+    cancelEdit,
+    saveEdit,
+    duplicateRecipe,
     viewRecipe,
     closeDetail
   }

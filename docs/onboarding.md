@@ -26,7 +26,7 @@ Backend Minimal API .NET 10, frontend SPA Vue 3, database SQL Server.
 | Naive UI | 2.44 | Libreria componenti |
 | Chart.js + vue-chartjs | 4.5 / 5.3 | Grafici nutrienti, con `chartjs-plugin-annotation` per le soglie |
 | Axios | 1.13 | Client HTTP con interceptor JWT |
-| xUnit | — | Test di integrazione in `src/Testing/Dr.NutrizioNino.Api.Test` |
+| xUnit | — | Test di integrazione in `test/Dr.NutrizioNino.Api.IntegrationTest` |
 
 ## 3. Come avviare il progetto
 
@@ -85,10 +85,11 @@ Frontend su `http://localhost:5173`. La base URL dell'API si configura in `.env.
 Dr.NutrizioNino/
 ├── src/
 │   ├── Dr.NutrizioNino.Api/        # Backend Minimal API
-│   ├── Dr.NutrizioNino.WebVue/     # Frontend Vue 3
-│   ├── Infrastructure/             # Dr.NutrizioNino.Provider.Sql
-│   └── Testing/                    # Test di integrazione xUnit
-├── Dr.NutrizioNino.Models/         # DTO condivisi tra API e frontend
+│   ├── Dr.NutrizioNino.Models/     # DTO condivisi tra API e frontend
+│   └── Dr.NutrizioNino.WebVue/     # Frontend Vue 3
+├── test/
+│   └── Dr.NutrizioNino.Api.IntegrationTest/  # Test di integrazione xUnit
+├── briefs/                         # Richieste dell'utente in Markdown
 ├── docs/                           # Documentazione generata
 ├── schema-migrations/              # Script SQL di evoluzione schema
 ├── tools/dr-mcp-dbschema/          # MCP server per la lettura dello schema DB
@@ -159,7 +160,7 @@ Prima di allineare il codice alle istruzioni o viceversa, concorda la direzione:
 | Lint .NET (gate di push) | `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes` |
 | Lint frontend (gate di push) | `npm run lint` da `src/Dr.NutrizioNino.WebVue` |
 | Type-check frontend | `npm run type-check` |
-| Test di integrazione | `dotnet test src/Testing/Dr.NutrizioNino.Api.Test/Dr.NutrizioNino.Api.IntegrationTest.csproj` |
+| Test di integrazione | `dotnet test test/Dr.NutrizioNino.Api.IntegrationTest/Dr.NutrizioNino.Api.IntegrationTest.csproj` |
 | Aggiornamento linee guida | Skill `/dr-get-latest` — riesegue con `-Update` l'installer di ogni pacchetto dr-* elencato in `.ai/dr-guidelines-packages.json` |
 
 > Regola assoluta: nessun `git push` senza lint pulito. Exit code diverso da zero blocca la push.

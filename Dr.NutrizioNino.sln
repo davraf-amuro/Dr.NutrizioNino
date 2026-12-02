@@ -9,11 +9,11 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Api", "src\
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "DockerCompose", "DockerCompose", "{60A041D3-144C-45FD-8898-0FAC25F12AD0}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Models", "Dr.NutrizioNino.Models\Dr.NutrizioNino.Models.csproj", "{12940D7A-3736-4E4E-93B5-DDCCFB6B7318}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Models", "src\Dr.NutrizioNino.Models\Dr.NutrizioNino.Models.csproj", "{12940D7A-3736-4E4E-93B5-DDCCFB6B7318}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Testing", "Testing", "{0B086997-9976-466F-BDC7-4E9520DCBBDE}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{0B086997-9976-466F-BDC7-4E9520DCBBDE}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Api.IntegrationTest", "src\Testing\Dr.NutrizioNino.Api.Test\Dr.NutrizioNino.Api.IntegrationTest.csproj", "{B843981E-1051-424C-B4F5-5564BB993FB6}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Dr.NutrizioNino.Api.IntegrationTest", "test\Dr.NutrizioNino.Api.IntegrationTest\Dr.NutrizioNino.Api.IntegrationTest.csproj", "{B843981E-1051-424C-B4F5-5564BB993FB6}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{C5C570BE-A925-4163-9639-A91B66980EC6}"
 	ProjectSection(SolutionItems) = preProject
@@ -26,7 +26,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "instructions", "instruction
 		.github\instructions\minimal-api-architecture.instructions.md = .github\instructions\minimal-api-architecture.instructions.md
 	EndProjectSection
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "propts", "propts", "{42A54EA2-39EA-40AB-84FD-4A5B00140783}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "prompts", "prompts", "{42A54EA2-39EA-40AB-84FD-4A5B00140783}"
 	ProjectSection(SolutionItems) = preProject
 		.github\prompts\card-project-generator.prompt.md = .github\prompts\card-project-generator.prompt.md
 		.github\prompts\endpoints-analyzer.prompt.md = .github\prompts\endpoints-analyzer.prompt.md

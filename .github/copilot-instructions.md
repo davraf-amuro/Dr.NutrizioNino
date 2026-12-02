@@ -43,7 +43,8 @@ Fonte unica: `dev-cycle.instructions.md` — Fase 0. Compila quella checklist ne
 Dopo ogni modifica a un file:
 1. Rileggi la parte modificata — sempre per file scritti da script, generatori o comandi di shell; se lo strumento di modifica fallisce quando il testo non si applica esattamente (es. Edit di Claude Code), la sua conferma vale come riletta del punto modificato
 2. Confronta il contenuto con quanto richiesto
-3. Solo se corrispondono, dichiara la modifica completata
+3. File scritti da generatori, copie o scritture da shell → allinea il fine riga con `scripts/normalize-eol.ps1`; segui `line-endings.instructions.md`
+4. Solo se corrispondono, dichiara la modifica completata
 
 ## Ciclo di sviluppo obbligatorio
 
@@ -66,36 +67,61 @@ Brief indicato → leggilo, chiedi approfondimenti se trovi lacune o problemi, c
 
 ## Gate di Push — Verifica obbligatoria
 
-⛔ Prima di qualsiasi `git push`, esegui il comando di verifica dichiarato dall'istruzione di dominio del progetto (lint, formattazione, analisi statica).
+⛔ Prima di ogni `git push`, e del `git commit` che lo precede in un flusso commit+push, **esegui** il comando di verifica dichiarato dall'istruzione di dominio del progetto (lint, formattazione, analisi statica) e **cita nell'output il comando eseguito e il suo exit code**:
+
+> `dotnet format src/Ordini.Api/Ordini.Api.csproj --verify-no-changes` → exit 0
+
+- **Nessun esito citato = commit e push non consentiti.** "Verifica pulita" detto a parole, senza comando ed exit code, non vale.
+- Il comando va **eseguito** in questa sessione, sullo stato che si sta per committare: un esito di prima delle ultime modifiche non vale.
+- In .NET usa il percorso **relativo** del `.csproj` (o del file solution) dalla radice del repository, lo stesso della CI. Più progetti senza solution → un comando per progetto, ciascuno con il suo exit code.
+- Mai `--no-verify` su `git commit` o `git push`, salvo richiesta esplicita dell'utente in questa sessione.
+
+Nessun pacchetto di dominio installato, ma il repository contiene codice di uno di questi stack ("stack con lint noto") → usa il comando di riserva:
+
+| Stack | Comando di riserva |
+|-------|--------------------|
+| .NET | `dotnet format <percorso relativo>.csproj --verify-no-changes` (o del file solution) |
+| Node.js | `npm run lint`, se lo script `lint` è definito in `package.json` |
+| Python | `ruff check .` oppure `flake8` |
 
 | Exit code | Azione |
 |-----------|--------|
-| `0` | Verifica pulita — push consentita |
-| Non-zero | **BLOCCA la push** — segnala le violazioni |
+| `0` | Verifica pulita — commit e push consentiti |
+| Non-zero | **BLOCCA commit e push** — segnala le violazioni |
 
 In caso di blocco:
 1. Elenca i file con violazioni (dall'output del comando)
 2. Chiedi conferma prima di applicare correzioni automatiche
-3. Riesegui il check, poi procedi con la push
+3. Riesegui il check, cita il nuovo exit code, poi procedi con commit e push
 
 ### Controllo fine riga (sempre, qualsiasi stack)
 
-Oltre al comando di dominio, verifica che i file nel working tree rispettino il fine riga imposto da `.gitattributes`:
+Oltre al comando di dominio, due controlli sul fine riga imposto da `.gitattributes`. Correzione sempre con `scripts/normalize-eol.ps1` (portato dal core, regola `line-endings.instructions.md`): lavora in place e vale anche per i file con modifiche in corso.
+
+**1. Index — blocca la push.** Con tutto committato l'index coincide con l'ultimo commit, cioè con quello che si pubblica. Un file di testo deve stare nell'index in LF:
+
+```powershell
+git ls-files --eol | Select-String '^i/(crlf|mixed)\s+\S+\s+attr/text'
+```
+
+Nessuna riga → pulito. Righe presenti → **blocca la push** e:
+1. Elenca i file (ultimo campo di ogni riga)
+2. Chiedi conferma prima di normalizzare
+3. `pwsh scripts/normalize-eol.ps1 -Path <file>[,<altro>]`, poi `git add --renormalize <file>` e commit
+4. Riesegui il controllo
+
+**2. Working tree — avviso, non blocca.**
 
 ```powershell
 git ls-files --eol | Select-String 'w/(crlf|mixed)\s+attr/[^\t]*eol=lf|w/(lf|mixed)\s+attr/[^\t]*eol=crlf'
 ```
 
-Nessuna riga → controllo pulito. Righe presenti → **blocca la push** e:
-1. Elenca i file (ultimo campo di ogni riga)
-2. Chiedi conferma prima di normalizzare
-3. Normalizza **solo il working tree** dei file senza modifiche in corso (`git diff --quiet -- <file>` esce `0`): elimina il file e ripristinalo con `git checkout -- <file>`, che lo riscrive col fine riga di `.gitattributes`. File con modifiche in corso → segnalali, non toccarli
-4. Riesegui il controllo. Commit solo se cambia anche l'index (`git ls-files --eol` con `i/crlf` dove serve `eol=lf`): in quel caso `git add --renormalize <file>`
+Righe presenti → segnala i file e proponi `pwsh scripts/normalize-eol.ps1` (senza `-Path` prende anche questi file): git li converte già quando li aggiunge, quindi non arrivano nel commit, ma risultano modificati e sporcano diff e formatter. Non usare `git checkout -- <file>` per correggere il fine riga: scarta le modifiche in corso.
 
 Un `.editorconfig` con `end_of_line` diverso da `.gitattributes` rigenera il problema a ogni salvataggio: allineali.
 
-Nessun comando di verifica applicabile al progetto (per esempio un repository di soli documenti) → **dichiaralo esplicitamente nell'output** prima della push. L'assenza di target si dichiara, non si salta in silenzio.
+"Non applicabile" si dichiara **solo** se nessun pacchetto di dominio installato (`.ai/dr-guidelines-packages.json`) fornisce un comando di verifica e il repository non ha codice di uno stack con lint noto (tabella del comando di riserva; per esempio un repository di soli documenti o di soli script): dichiaralo esplicitamente nell'output prima del commit, con il motivo. L'assenza di target si dichiara, non si salta in silenzio, e non vale se il comando esiste ma è scomodo o lento.
 
-> Regola assoluta: nessun `git push` senza verifica pulita o assenza di target dichiarata.
+> Regola assoluta: nessun `git commit` + `git push` senza comando ed exit code `0` citati nell'output, oppure "non applicabile" dichiarato con il motivo.
 
-*Istruzione v2.7 - Copilot Instructions (agnostico dallo stack) - 2026-10-29 — claude-sonnet-5-5, claude-opus-5-5 — Ciclo di sviluppo: un'operazione alla volta per agente, fasi parallele fra agenti secondo plan-tracking; su Copilot e Codex in serie*
+*Istruzione v2.9 - Copilot Instructions (agnostico dallo stack) - 2026-11-27 — claude-sonnet-5-5, claude-opus-5-5 — Gate di Push: comando ed exit code citati nell'output, commit coperto, "non applicabile" ristretto, percorso relativo come in CI, `--no-verify` vietato (davraf-amuro/dr-guidelines#33)*

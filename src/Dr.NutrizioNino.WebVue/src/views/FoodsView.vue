@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { h, nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
 import foodList from '../components/Foods/FoodsList.vue'
 import foodDetail from '../components/Foods/FoodDetail.vue'
 import FoodCompareModal from '../components/Foods/FoodCompareModal.vue'
+import { useAuth } from '@/modules/auth/composables/useAuth'
+import { useOpenIssueCounts } from '@/modules/foodIssues/composables/useOpenIssueCounts'
 import { useFoods } from '@/modules/foods/composables/useFoods'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 
@@ -34,6 +37,10 @@ const {
   addNutrientLookup
 } = useFoods()
 
+const route = useRoute()
+const router = useRouter()
+const { countsByFood, loadOpenCounts } = useOpenIssueCounts()
+const { isAdmin } = useAuth()
 const dialog = useDialog()
 const message = useMessage()
 
@@ -89,7 +96,14 @@ const handleCloneFood = async (id: string) => {
 }
 
 onMounted(async () => {
-  await Promise.all([loadDashboard(), loadLookups()])
+  await Promise.all([loadDashboard(), loadLookups(), isAdmin.value ? loadOpenCounts() : null])
+
+  // Link da altre pagine (es. Problemi): /foods?edit=<id> apre il dettaglio dell'alimento
+  const editId = route.query.edit
+  if (typeof editId === 'string' && editId) {
+    await router.replace({ path: route.path, query: {} })
+    await startEditFood(editId)
+  }
 })
 </script>
 
@@ -116,6 +130,7 @@ onMounted(async () => {
           v-if="!isCreating"
           :foods="dashboard"
           :highlight-id="highlightedFoodId"
+          :issue-counts="countsByFood"
           @edit="(food) => startEditFood(food.id)"
           @delete="handleDeleteFood"
           @compare="handleCompare"

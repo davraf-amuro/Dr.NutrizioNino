@@ -2,6 +2,7 @@
 # Segreti in .env (non committato): copia .env.example e compilalo.
 # Avvio:   docker compose up -d --build
 # Accesso: http://nutrizionino.spectre.local (nginx-proxy su spectre-net → container fe → /api/ verso api)
+# MCP:     http://localhost:5070/mcp (solo da questo PC, header X-Api-Key = Mcp__ApiKey del .env)
 
 services:
   api:
@@ -23,7 +24,10 @@ services:
       - Serilog__WriteTo__0__Name=Console
       # Same-origin tramite il container fe: CORS non coinvolto, ma la lista non resta quella di sviluppo.
       - AllowedOrigins__0=http://nutrizionino.spectre.local
-    # Nessuna porta pubblicata: il browser passa da nginx-proxy → fe → api su spectre-net.
+    # Il browser passa da nginx-proxy → fe → api su spectre-net. L'unica porta pubblicata serve al server MCP
+    # (/mcp, chiave X-Api-Key) ed è legata a 127.0.0.1: raggiungibile solo da questo PC (Claude Code).
+    ports:
+      - "127.0.0.1:5070:8080"
     networks:
       - spectre-net
     extra_hosts:

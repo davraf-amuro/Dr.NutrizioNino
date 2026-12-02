@@ -31,4 +31,11 @@ public class SupermarketService(DrRepository drRepository)
 
     public async Task<bool> IsSupermarketNameTakenAsync(string name, Guid? excludeId = null, CancellationToken ct = default) =>
         await drRepository.IsSupermarketNameTakenAsync(name, excludeId, ct).ConfigureAwait(false);
+
+    /// <summary>Trova il supermercato per nome senza distinguere maiuscole e accenti (collation del DB).</summary>
+    public async Task<SupermarketDto?> FindSupermarketByNameAsync(string name, CancellationToken ct = default)
+    {
+        var found = await drRepository.FindSupermarketByNameAsync(name, ct).ConfigureAwait(false);
+        return found is null ? null : new SupermarketDto(found.Id, found.Name);
+    }
 }

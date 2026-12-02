@@ -41,6 +41,7 @@ Espone 16 endpoint group: `Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of M
 | `Sections` | `Endpoints/DailySimulationSectionEndpoints.cs` | `api/v1/sections` | Sections |
 | `Vision` | `Endpoints/VisionProvidersMapping.cs` | `api/v1/vision` | Vision |
 | `Status` | `Endpoints/HealthMapping.cs` | `api/v1/status` | Status |
+| MCP (7 tool, vedi [endpoint-mcp.md](endpoint-mcp.md)) | `Mcp/NutrizioNinoTools.cs` | `/mcp` | — |
 
 ## Dipendenze
 
@@ -59,6 +60,7 @@ Espone 16 endpoint group: `Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of M
 | Microsoft.EntityFrameworkCore.Design | 10.0.9 | Tooling design-time EF Core |
 | Microsoft.EntityFrameworkCore.SqlServer | 10.0.9 | Provider SQL Server |
 | Microsoft.VisualStudio.Azure.Containers.Tools.Targets | 1.23.0 | Supporto build container da Visual Studio |
+| ModelContextProtocol.AspNetCore | 2.4.0 | Server MCP su HTTP stateless (`/mcp`) |
 | Scalar.AspNetCore | 2.16.4 | UI interattiva di documentazione API |
 | Serilog.AspNetCore | 10.0.0 | Logging strutturato |
 | Serilog.Sinks.Console | 6.1.1 | Sink console |
@@ -84,6 +86,7 @@ Espone 16 endpoint group: `Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of M
 - **Ambiente Test:** non pubblicato
 - **Ambiente Produzione:** non pubblicato
 - **URL Scalar (dev):** `http://localhost:5083/scalar` (profilo `http`), `https://localhost:7048` (profilo `https`)
+- **MCP (Docker):** `http://localhost:5070/mcp`, porta pubblicata solo su `127.0.0.1`
 
 ## Documentazione API
 - **OpenAPI/Swagger:** Scalar (esposto solo in ambiente Development)
@@ -92,10 +95,11 @@ Espone 16 endpoint group: `Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of M
 
 ## Sicurezza e resilienza
 - **Autenticazione:** JWT Bearer HMAC-SHA256, chiave da `Jwt:Secret`, `ClockSkew` 5 minuti
-- **Autorizzazione:** policy `AdminOnly` (ruolo `Admin`); ruoli seedati all'avvio
+- **Autenticazione MCP:** schema `McpApiKey`, header `X-Api-Key` confrontato a tempo costante con `Mcp:ApiKey`; vale solo per `/mcp`
+- **Autorizzazione:** policy `AdminOnly` (ruolo `Admin`), policy `McpApiKey`; ruoli seedati all'avvio
 - **CORS:** policy `permitGetPost`, origini da `AllowedOrigins`, credenziali ammesse
-- **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min; rifiuto con `429`
+- **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min, `mcp` 60 req/min; rifiuto con `429`
 - **Avvio degradato:** se il database non è raggiungibile l'API parte comunque; stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-11-26 — claude-opus-5-5 — server MCP `/mcp` (tool, auth, porta, rate limit)*

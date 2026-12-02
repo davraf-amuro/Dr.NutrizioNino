@@ -61,6 +61,17 @@ const router = createRouter({
       component: () => import('../views/DailySimulationsView.vue')
     },
     {
+      path: '/diary',
+      name: 'diary',
+      component: () => import('../views/DiaryView.vue')
+    },
+    {
+      path: '/food-issues',
+      name: 'food-issues',
+      component: () => import('../views/FoodIssuesView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
       path: '/profile',
       name: 'profile',
       component: () => import('../views/UserProfileView.vue')
