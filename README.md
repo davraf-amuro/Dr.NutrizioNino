@@ -1,28 +1,66 @@
 # Dr.NutrizioNino
 
-Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette e li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale. I nutrienti possono essere estratti automaticamente dalla foto di un'etichetta tramite un provider LLM a scelta.
+Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette, li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero.
 
-Backend Minimal API .NET 10 con database SQL Server, frontend SPA Vue 3, autenticazione JWT con ruoli `User` e `Admin`.
+I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app Android dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`.
+
+Backend Minimal API .NET 11 con EF Core e SQL Server 2025, frontend SPA Vue 3 con Naive UI, autenticazione JWT con ruoli `User` e `Admin`. API e frontend girano in due container Docker (`api` e `fe`, vedi `docker-compose.yml`).
 
 Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onboarding.md`](docs/onboarding.md).
 
+## Struttura del repository
+
+| Cartella | Contenuto |
+|----------|-----------|
+| `src/Dr.NutrizioNino.Api` | Backend Minimal API, server MCP su `/mcp`, `Dockerfile` |
+| `src/Dr.NutrizioNino.Models` | DTO condivisi |
+| `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (131); richiedono SQL Server raggiungibile e in CI non girano |
+| `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
+| `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
+| `.ai/plans/` | Piani di lavoro |
+| `scripts/` | `normalize-eol.ps1` (normalizzazione dei fine riga) |
+
+## Avvio rapido
+
+Prerequisiti, configurazione locale e comandi completi sono in [`docs/onboarding.md`](docs/onboarding.md). In sintesi:
+
+| Cosa | Comando |
+|------|---------|
+| API in sviluppo (Scalar su `http://localhost:5083/scalar`) | `dotnet run --project src/Dr.NutrizioNino.Api` |
+| Frontend in sviluppo | `npm install` e `npm run dev` in `src/Dr.NutrizioNino.WebVue` |
+| API e frontend in Docker | `docker compose up -d --build` (serve un `.env`, modello in `.env.example`) |
+
+## Integrazione continua
+
+Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master` e `dev`.
+
+| Job | Cosa fa |
+|-----|---------|
+| Backend (.NET 11) | `dotnet restore`, `dotnet format --verify-no-changes`, build in Release della solution |
+| Frontend (Vue 3) | `npm ci`, ESLint senza `--fix`, `npm run type-check`, `npm run build-only` |
+
+I test di integrazione non sono nel workflow: servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): Da verificare, in `.github/workflows/` c'è solo `ci.yml`.
+
+Ultimo tag: `v1.2.0`.
+
 ## Documentazione
 
-### Schede di progetto
+### Schede di progetto e guide
 
 | File | Contenuto |
 |------|-----------|
 | [docs/card-Dr.NutrizioNino.Api.md](docs/card-Dr.NutrizioNino.Api.md) | Scheda del backend: stack, dipendenze, endpoint group, database, servizi esterni, hosting |
 | [docs/card-Dr.NutrizioNino.WebVue.md](docs/card-Dr.NutrizioNino.WebVue.md) | Scheda del frontend: stack, dipendenze, struttura, comandi |
 | [docs/onboarding.md](docs/onboarding.md) | Guida di ingresso: stack, avvio, struttura del codice, convenzioni, flusso di lavoro |
-| [docs/authentication.md](docs/authentication.md) | Flusso JWT, tokenStorage, navigation guard, endpoint protetti |
+| [docs/authentication.md](docs/authentication.md) | Flusso JWT, navigation guard, endpoint protetti, accesso di servizio |
 
 ### Endpoint API
 
 | File | Contenuto |
 |------|-----------|
 | [docs/endpoint-foods.md](docs/endpoint-foods.md) | Alimenti: CRUD, dashboard, nomi simili, estrazione nutrienti da immagine |
-| [docs/endpoint-recipes.md](docs/endpoint-recipes.md) | Ricette: CRUD, ricalcolo nutrizionale, riscalamento del peso |
+| [docs/endpoint-recipes.md](docs/endpoint-recipes.md) | Ricette: CRUD, modifica, clonazione, ricalcolo nutrizionale, riscalamento del peso |
 | [docs/endpoint-brands.md](docs/endpoint-brands.md) | Marche: CRUD, verifica utilizzo, clonazione |
 | [docs/endpoint-nutrients.md](docs/endpoint-nutrients.md) | Nutrienti: CRUD, riordino, alias riconosciuti dall'AI |
 | [docs/endpoint-units-of-measures.md](docs/endpoint-units-of-measures.md) | Unità di misura: CRUD |
@@ -35,6 +73,10 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | [docs/endpoint-nutritional-target.md](docs/endpoint-nutritional-target.md) | Fabbisogno nutrizionale personale |
 | [docs/endpoint-daily-simulations.md](docs/endpoint-daily-simulations.md) | Simulazioni di giornata: CRUD, voci, confronto |
 | [docs/endpoint-sections.md](docs/endpoint-sections.md) | Sezioni della giornata alimentare |
+| [docs/endpoint-diary.md](docs/endpoint-diary.md) | Diario alimentare: voci, totali giornalieri, voci provvisorie da riconciliare |
+| [docs/endpoint-food-issues.md](docs/endpoint-food-issues.md) | Problemi sugli alimenti (solo backoffice, solo amministratori) |
+| [docs/endpoint-service.md](docs/endpoint-service.md) | Accesso di servizio per l'app dr-photodrop (header `X-Service-Key`) |
+| [docs/endpoint-mcp.md](docs/endpoint-mcp.md) | Server MCP `nutrizionino` su `/mcp`: tool, autenticazione, flusso dalle foto |
 | [docs/endpoint-vision.md](docs/endpoint-vision.md) | Elenco dei provider LLM disponibili |
 | [docs/endpoint-status.md](docs/endpoint-status.md) | Stato del database e retry della connessione |
 
@@ -47,6 +89,8 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | [docs/architecture-frontend-findings.md](docs/architecture-frontend-findings.md) | Mappa dell'architettura frontend, anti-pattern rilevati |
 | [docs/architecture-frontend-plan.md](docs/architecture-frontend-plan.md) | Backlog e KPI del frontend |
 
+La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_dishes_table.sql`, `002_supermarkets.sql`); gli script correnti stanno in `schema-migrations/`.
+
 ---
 
-*Documento aggiornato: Luglio 2026 — Revisione v2.0 — 2026-07-29 — claude-opus-5*
+*Revisione v2.1 — 2026-12-02 03:45 — claude-sonnet-5-5*

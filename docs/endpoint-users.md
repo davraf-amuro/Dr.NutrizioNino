@@ -6,7 +6,7 @@ Il gruppo `Users` conserva le preferenze di visualizzazione dell'utente autentic
 
 - **Route base:** `api/v1/users/me`
 - **Tag Scalar:** `Users`
-- **File di mapping:** `Endpoints/UserPreferencesMapping.cs`
+- **File di mapping:** `src/Dr.NutrizioNino.Api/Endpoints/UserPreferencesMapping.cs`
 - **Versione API:** v1
 
 > Altri gruppi montano route più specifiche sotto lo stesso prefisso: `UserProfile` su `api/v1/users/me/profile` e `NutritionalTarget` su `api/v1/users/me/nutritional-target`.
@@ -15,37 +15,44 @@ Il gruppo `Users` conserva le preferenze di visualizzazione dell'utente autentic
 
 | Componente | Responsabilità |
 |------------|----------------|
-| `UserPreferencesMapping` | Mapping degli endpoint di preferenza |
-| `DrRepository` | Lettura e scrittura delle preferenze |
-| `ChartPreferencesResponse` | DTO di risposta |
-| `ClaimsPrincipalExtensions.GetUserId()` | Estrae l'id utente dal token |
+| `UserPreferencesMapping` | Mapping degli endpoint; record privati `ChartPreferencesResponse` e `UpdateChartPreferencesRequest` |
+| `UserManager<ApplicationUser>` | Lettura e scrittura della preferenza (non passa da servizio o repository applicativo) |
+| `ApplicationUser.NutrientChartPreferences` | Colonna con l'elenco serializzato in JSON dei nomi dei nutrienti |
+
+L'utente è risolto con `UserManager.GetUserAsync(principal)`. Se l'utente non esiste più, la risposta è `401`.
 
 ## 3. Descrizione endpoint
 
-| Metodo | URL | Descrizione | Parametri | Risposta |
-|--------|-----|-------------|-----------|----------|
-| GET | `/api/v1/users/me/chart-preferences` | Nutrienti selezionati dall'utente per i grafici | — | `200` `ChartPreferencesResponse` · `401` |
-| PUT | `/api/v1/users/me/chart-preferences` | Salva la selezione dei nutrienti per i grafici | body con l'elenco dei nutrienti scelti | `204` · `401` |
+| Metodo | URL | Body | Risposta |
+|--------|-----|------|----------|
+| GET | `/api/v1/users/me/chart-preferences` | — | `200` `{ visibleNutrients: string[] }` · `401` |
+| PUT | `/api/v1/users/me/chart-preferences` | `{ visibleNutrients: string[] }` | `204` · `401` |
 
-**Autenticazione:** richiesta su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`).
+**Autenticazione:** richiesta su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`, JWT). Le chiavi `X-Service-Key` e `X-Api-Key` non danno accesso.
+
+### Comportamento reale
+
+- **Valore predefinito**: se l'utente non ha mai salvato una preferenza (o il JSON salvato è nullo), il `GET` restituisce `Energia`, `Grassi`, `Carboidrati`, `Fibre`, `Proteine`.
+- **Valori accettati**: i nomi sono salvati così come arrivano, senza verificare che esistano nel catalogo dei nutrienti né limiti di numero o lunghezza. Il `PUT` con `visibleNutrients` nullo o non deserializzabile è un `400` del binding; con valore `null` esplicito l'esito è **Da verificare**.
+- **Esito di `UpdateAsync`**: il risultato di `userManager.UpdateAsync` non è controllato: un errore di Identity non cambierebbe la risposta `204`.
 
 ## 4. Flusso endpoint
 
 ```mermaid
 flowchart LR
     A[GET/PUT /users/me/chart-preferences] --> B{Token valido}
-    B -- no --> C[401 ProblemDetails]
-    B -- sì --> D[GetUserId da ClaimsPrincipal]
-    D --> E[DrRepository]
-    E --> F[(DrNutrizioNinoContext)]
-    F --> G[GET: 200 ChartPreferencesResponse<br/>PUT: 204 No Content]
+    B -- no --> C[401]
+    B -- sì --> D[UserManager.GetUserAsync]
+    D -- utente assente --> C
+    D -- trovato --> G[GET: 200 visibleNutrients<br/>PUT: 204 No Content]
 ```
 
-> Il progetto non usa `IValidator<T>`: i controlli sull'input sono inline nell'handler.
+> Il gruppo non usa `IValidator<T>`: non ci sono controlli sull'input oltre al binding del corpo.
 
-## 5. Esempi
+## 5. Test ed esempi
 
-Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/UserPreferences.http`.
+- Test: nessun test dedicato nel progetto `test/Dr.NutrizioNino.Api.IntegrationTest`.
+- Esempi di chiamata: `src/Dr.NutrizioNino.Api/UserPreferences.http`.
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

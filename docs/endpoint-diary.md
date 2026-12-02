@@ -2,12 +2,14 @@
 
 ## 1. Introduzione
 
-Il diario alimentare registra cosa ha mangiato l'utente e quando. Le voci arrivano dal telefono (via `service/diary/entries`, vedi `endpoint-service.md`) o dalla web app. Una voce senza alimento (`FoodId` nullo) è **provvisoria**: porta solo il testo libero e va riconciliata con un alimento del DB.
+Il diario alimentare registra cosa ha mangiato l'utente e quando. Le voci arrivano dal telefono (app dr-photodrop, via `service/diary/entries`, vedi `endpoint-service.md`) o dalla web app. Una voce senza alimento (`foodId` nullo) è **provvisoria**: porta solo il testo libero e va riconciliata con un alimento del DB.
 
 - **Route base:** `api/v1/diary`
 - **Tag Scalar:** `Diary`
 - **File di mapping:** `Endpoints/DiaryEndpoints.cs`
-- **Autenticazione:** JWT, `RequireAuthorization()`; ogni operazione riguarda solo le voci dell'utente corrente
+- **Autenticazione:** JWT, `RequireAuthorization()` sul gruppo; ogni operazione riguarda solo le voci dell'utente del token. Senza token `401`; con un token senza id utente `403`.
+
+I dati stanno nella tabella `FoodDiaryEntries`; i totali giornalieri vengono dalla vista `vw_DiaryDailyTotals`.
 
 ## 2. Architettura
 
@@ -15,32 +17,85 @@ Il diario alimentare registra cosa ha mangiato l'utente e quando. Le voci arriva
 |------------|----------------|
 | `DiaryEndpoints` | Mapping, validazione del corpo, `ProblemDetails` |
 | `DiaryService` | Registrazione idempotente, correzioni, riconciliazione, totali |
-| `DiaryEntryRequestValidator`, `DiaryEntryUpdateRequestValidator` | Validatori espliciti dei corpi |
+| `DiaryEntryRequestValidator`, `DiaryEntryUpdateRequestValidator` | Validatori espliciti dei corpi di `POST` e `PUT` |
 | `DrRepository` (`DrRepository.Diary.cs`) | Accesso dati; totali dalla vista `vw_DiaryDailyTotals` |
+| `NutritionalTargetService` | Fabbisogno dell'utente restituito con i totali |
 | `FoodDiaryEntry`, `DiaryDailyTotal` | Entità e vista |
 
 ## 3. Descrizione endpoint
 
-| Metodo | URL | Descrizione | Risposta |
-|--------|-----|-------------|----------|
-| GET | `/api/v1/diary?day=YYYY-MM-DD` | Voci del giorno, ordinate per `eatenAt`. `day` è la data locale di `eatenAt` (con l'offset registrato) | `200` `[{ id, eatenAt, sectionId, sectionName, foodId, foodName, grams, kcal }]`; `kcal` nullo per le voci provvisorie |
-| GET | `/api/v1/diary/totals?day=YYYY-MM-DD` | Totali per nutriente e fabbisogno | `200` `{ day, totals: [{ nutrientId, name, unit, total }], target: { kcal, carbs, protein, fat } \| null }` |
-| GET | `/api/v1/diary/unresolved` | Voci provvisorie dell'utente, dalla più vecchia | `200` stesso formato della lista |
-| POST | `/api/v1/diary/entries` | Come il servizio, ma `id` facoltativo (generato se manca); `Source = web` | `201` `{ id, created }` · `400` · `409` |
-| PUT | `/api/v1/diary/entries/{id}` | Corregge `{ foodId?, foodName?, grams?, sectionId?, eatenAt? }`; i campi assenti restano | `200` voce aggiornata · `400` · `404` |
-| DELETE | `/api/v1/diary/entries/{id}` | Elimina la voce | `200` · `404` |
+| Metodo | URL | Descrizione | Parametri | Risposta |
+|--------|-----|-------------|-----------|----------|
+| GET | `/api/v1/diary` | Voci del giorno, ordinate per `eatenAt` | `day` (query, `YYYY-MM-DD`) | `200` `[{ id, eatenAt, sectionId, sectionName, foodId, foodName, grams, kcal }]` · `403` |
+| GET | `/api/v1/diary/totals` | Totali per nutriente e fabbisogno | `day` (query, `YYYY-MM-DD`) | `200` `{ day, totals: [{ nutrientId, name, unit, total }], target: { kcal, carbs, protein, fat } \| null }` · `403` |
+| GET | `/api/v1/diary/unresolved` | Voci provvisorie dell'utente, dalla più vecchia | — | `200` stesso formato della lista · `403` |
+| POST | `/api/v1/diary/entries` | Registra una voce. Come l'endpoint di servizio, ma `id` facoltativo (generato se manca); origine `web` | body `DiaryEntryRequest` | `201` `{ id, created }` · `400` · `403` · `409` |
+| PUT | `/api/v1/diary/entries/{id}` | Corregge o riconcilia una voce; i campi assenti restano invariati | `id` (route, Guid), body `DiaryEntryUpdateRequest` | `200` voce aggiornata · `400` · `403` · `404` |
+| DELETE | `/api/v1/diary/entries/{id}` | Elimina la voce | `id` (route, Guid) | `200` · `403` · `404` |
 
-Regole:
+Tutte le rotte rispondono anche `401` senza token. Con un `day` mancante o non valido il binding della query dà `400` (Da verificare il corpo della risposta).
 
-- `totals` viene da `vw_DiaryDailyTotals`, ordinato per `Nutrients.PositionOrder`, solo `total > 0`, arrotondato a 3 decimali. L'unità è quella di catalogo del nutriente. `target` viene da `NutritionalTargets`.
-- `kcal` di una voce = nutriente `Energia` dell'alimento × grammi ÷ quantità di riferimento dell'alimento.
-- **Riconciliazione:** `PUT` con `foodId` su una voce provvisoria imposta l'alimento e copia il suo nome in `FoodName`. `foodName` senza `foodId` si accetta solo su una voce ancora provvisoria.
-- Un `foodId` inesistente o di un altro utente, o una `sectionId` inesistente, dà `400`.
-- Una voce di un altro utente risponde `404` (come se non esistesse).
+### Corpi
 
-## 4. Test
+`POST` (`DiaryEntryRequest`):
 
-`DiaryValidatorsTest`, `ServiceAndDiaryAuthorizationTest`.
+```json
+{ "id": "guid | omesso",
+  "eatenAt": "2026-12-01T13:05:00+01:00",
+  "foodId": "guid | null",
+  "foodName": "string | null",
+  "grams": 80,
+  "sectionId": "guid | null" }
+```
+
+`PUT` (`DiaryEntryUpdateRequest`): `{ foodId?, foodName?, grams?, sectionId?, eatenAt? }`.
+
+### Validazioni
+
+Eseguite per prime, prima di leggere i dati; errore → `400` `ValidationProblem` con gli errori per campo (`id`, `eatenAt`, `grams`, `foodId`, `foodName`, `sectionId`).
+
+| Campo | Regola in creazione (`POST`) | Regola in correzione (`PUT`, solo se presente) |
+|-------|------------------------------|-----------------------------------------------|
+| `id` | se presente, non vuoto (`Guid.Empty` rifiutato) | — (è nella route) |
+| `eatenAt` | obbligatorio, con offset; non oltre ora + 1 giorno | valido e non oltre ora + 1 giorno |
+| `grams` | maggiore di 0 anche dopo l'arrotondamento a 1 decimale, al massimo 5000 | stessa regola |
+| `foodId` | se presente, non vuoto | se presente, non vuoto |
+| `foodName` | obbligatorio se manca `foodId`; dopo il trim al massimo 100 caratteri | da 1 a 100 caratteri dopo il trim |
+| `sectionId` | se presente, non vuoto | se presente, non vuoto |
+
+### Regole e codici di errore
+
+- **Errori di dominio (`400` `Voce di diario non valida`).** `foodId` inesistente o non visibile all'utente (alimenti senza proprietario o suoi), `sectionId` inesistente, `foodName` su una voce già riconciliata (per cambiare alimento si passa `foodId`).
+- **Idempotenza (`POST`).** Se l'`id` esiste già per lo stesso utente non si scrive nulla e la risposta riporta `created: false`; se appartiene a un altro utente → `409`. Nota: sul web la risposta di una voce già esistente ha comunque status `201` (il codice serializza sempre `201`); è l'endpoint di servizio a distinguere `201`/`200`.
+- **Voce di un altro utente.** `PUT` e `DELETE` rispondono `404`, come se non esistesse.
+- **Sezione.** Se `sectionId` manca la sezione si deduce dall'ora locale di `eatenAt` (Colazione < 11, Pranzo 11-15, Spuntino 15-18, Cena dalle 18) cercando per nome fra le sezioni attive; se il nome non c'è resta nulla. In `PUT`, una `sectionId` data deve esistere.
+- **Riconciliazione.** `PUT` con `foodId` imposta l'alimento e copia il suo nome in `foodName`. `kcal` diventa valorizzato.
+- **`totals`.** Dalla vista `vw_DiaryDailyTotals`, ordinato per posizione del nutriente nella scheda alimento, solo valori maggiori di 0, arrotondati a 3 decimali; l'unità è quella di catalogo del nutriente. `target` viene dal fabbisogno dell'utente (`NutritionalTargets`) ed è `null` se non impostato.
+- **`kcal` di una voce.** Nutriente `Energia` dell'alimento × grammi ÷ quantità di riferimento dell'alimento; nullo per le voci provvisorie.
+- **`day`.** È la data locale di `eatenAt` (con l'offset registrato).
+- **Grammi.** Arrotondati a 1 decimale al salvataggio.
+
+## 4. Flusso endpoint
+
+```mermaid
+flowchart LR
+    A[POST /diary/entries<br/>PUT /diary/entries/id] --> T{Token valido}
+    T -- no --> U[401]
+    T -- sì --> V{Validator}
+    V -- no --> B[400 ValidationProblem]
+    V -- sì --> C[DiaryService]
+    C --> D{Alimento e sezione<br/>esistono}
+    D -- no --> E[400 ProblemDetails]
+    D -- sì --> F[DrRepository]
+    F --> G[(DrNutrizioNinoContext)]
+    G --> H[201 / 200]
+    F -.PUT/DELETE: voce di altri o assente.-> I[404]
+    F -.POST: id di un altro utente.-> J[409]
+```
+
+## 5. Test
+
+`DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio).
 
 ---
-*Revisione v1.0 — 2026-12-01 — claude-sonnet-5-5*
+*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: tabella delle validazioni, 400/403/404/409, deduzione della sezione, idempotenza*

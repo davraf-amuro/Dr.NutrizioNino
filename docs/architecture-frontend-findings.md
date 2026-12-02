@@ -123,4 +123,72 @@ Rimangono aperti: watcher deep in FoodDetail, test frontend, convergenza naming 
 
 ---
 
-*Ultima revisione: 2026-04-06 — modello `claude-sonnet-4-6`*
+## Verifica sul codice attuale (2026-12-02)
+
+L'analisi sopra è storica (fino al 2026-04-06) e viene conservata com'è. Questa sezione confronta ogni rilievo con `src/Dr.NutrizioNino.WebVue` alla data indicata. Legenda: **Risolto**, **Ancora aperto**, **Non più applicabile**, **Da verificare** (non dimostrabile dal solo codice). Stack attuale: Vue 3, Naive UI, Vite, TypeScript, `vue-router`, `axios`, `chart.js` con `vue-chartjs`, `vue-draggable-plus`.
+
+### Cambiamenti di contesto che rendono datati i riferimenti
+
+- Il dominio **Piatti (Dishes)** è ora **Ricette (Recipes)**: `modules/recipes/`, `components/Recipes/` (`RecipeBuilder`, `RecipeDetail`, `RecipeIngredientList`, `RecipeNutritionPreview`, `RecipesList`, `RecipeComparisonTable`), `core/composables/useRecipeCalculator.ts`, viste `RecipesView` e `RecipeComparisonView`. I riferimenti a `dishes`, `DishDetail`, `useDishCalculator` vanno letti con questo nome.
+- Nuovi moduli non presenti nell'analisi: `diary`, `foodIssues`, `nutritionalTarget`, `sectionConfigs`, `userPreferences`, `userProfile` (con `SciaudoneCardPanel`), e le relative viste (`DiaryView`, `FoodIssuesView`, `SectionConfigsView`, `UserProfileView`).
+- Nuove utility in `core/`: `core/composables/useListDetail.ts`, `core/utils/dayKey.ts`, `core/utils/formatNutrient.ts`.
+- Il menu "Configurazione" ora contiene sei voci (Nutrienti, Sezioni simulazione, Marche, Unità di misura, Supermercati, Categorie); le voci "Problemi" (con contatore dei problemi aperti) e "Utenti" sono riservate agli admin. Le rotte `/food-issues`, `/section-configs` e `/admin/users` hanno `meta.requiresAdmin`.
+- La rotta `/` fa `redirect` a `/foods`.
+
+### Stato dei rischi
+
+| ID | Rilievo originale | Stato al 2026-12-02 | Evidenza nel codice |
+|----|-------------------|---------------------|---------------------|
+| FW-01 | Async state duplicato | Risolto | `core/composables/useAsyncState.ts` presente |
+| FW-02 | Errori non tipizzati | Risolto | `core/http/ApiError.ts` e `apiClient.ts` (axios) presenti |
+| FW-03 | Re-fetch su navigazione (cache 60 s) | Parzialmente risolto | `cacheTtlMs = 60_000` in `useBrands`, `useCategories`, `useFoods`, `useNutrients`, `useRecipes`, `useSectionConfigs`, `useSupermarkets`. `useUnits`, `useDailySimulations`, `useDiary`, `useFoodIssues`: nessuna cache trovata (il rilievo originale diceva "tutti i domini") |
+| FW-04 | Watcher deep su props in `FoodDetail.vue` e `FoodNutrientInput.vue` | Risolto | Nessuna opzione `deep` in alcun `watch` del frontend (le sole occorrenze di `deep` sono selettori CSS `:deep`). I watcher sono mirati: `props.food`, `props.brands`, `localFood.name`, `unitOfMeasureId`, `quantity` |
+| FW-07 | Scaffold starter (`HomeView`, `TheWelcome`) | Parzialmente risolto | `HomeView` non è più nelle rotte (`/` reindirizza a `/foods`), quindi non è raggiungibile; i file `HomeView.vue`, `AboutView.vue`, `TheWelcome.vue`, `HelloWorld.vue`, `WelcomeItem.vue` e `components/icons/Icon*.vue` esistono ancora come file inutilizzati |
+| FW-08 | Naming `Interfaces/` incoerente | Ancora aperto | Cartelle miste: `Nutrients` in PascalCase; `foods`, `auth`, `dailySimulations`, `diary`, `foodIssues`, `nutritionalTarget`, `recipes`, `sectionConfigs`, `userProfile` in camelCase o minuscolo; file sciolti `Brand.ts`, `Category.ts`, `Supermarket.ts`, `UnitOfMeasureDto.ts` |
+| FW-09 | Nessun test frontend | Ancora aperto | Nessun file `*.spec.ts` o `*.test.ts`, nessun test runner tra le dipendenze, nessuno script `test` in `package.json` (restano `dev`, `build`, `type-check`, `lint`, `format`). I test esistenti sono solo del backend in `test/` |
+
+### Funzionalità elencate (FW-10 - FW-34)
+
+| ID | Stato | Nota |
+|----|-------|------|
+| FW-10 (`useTableSearch`) | Risolto | `core/composables/useTableSearch.ts` presente |
+| FW-11 (quick-add nel form Alimento) | Risolto | `BrandQuickAddModal`, `UnitQuickAddModal`, `SupermarketQuickAddModal`, `CategoryQuickAddModal`, `NutrientQuickAddModal` in `components/Foods/` |
+| FW-12, FW-17 (Piatti, dettaglio) | Risolto, rinominato | Oggi Ricette (vedi sopra) |
+| FW-14 (`sortNutrients`) | Risolto | `core/utils/sortNutrients.ts` presente |
+| FW-15 (Supermercati) | Risolto | `SupermarketsView`, `SupermarketsList`, `SupermarketDetail`; colonna "Supermercati" in `FoodsList` |
+| FW-18 (auth localStorage) | Risolto | `core/http/tokenStorage.ts` usa `localStorage`; `useAuth` controlla la scadenza dal claim `exp` |
+| FW-19 (nutrienti, default grammi) | Da verificare | `NutrientDetail.vue` esiste; il comportamento del default "g" non è stato rieseguito |
+| FW-20 (colonne Kcal e Barcode rimosse da `FoodsList`) | Risolto | Nessuna colonna `calorie` o `barcode` in `FoodsList.vue` |
+| FW-21 (Categorie) | Risolto | `CategoriesView`, `CategoriesList`, `CategoryDetail`, rotta `/categories` |
+| FW-22 (Admin utenti) | Risolto | `AdminUsersView`, rotta `/admin/users` con `requiresAdmin` |
+| FW-23 (menu admin e username) | Risolto | Voci riservate agli admin in `App.vue`; il nome utente è un link al profilo |
+| FW-24 (confronto alimenti) | Risolto | `FoodCompareModal.vue`; `FoodsList` emette `compare` |
+| FW-25 (dropdown filtrabili) | Risolto in parte | `filterable` presente in `FoodDetail.vue`; ordinamento alfabetico Da verificare |
+| FW-26 (menu Configurazione) | Risolto, ampliato | Sei voci (vedi sopra) |
+| FW-27, FW-28, FW-29 (liste e griglie Piatti) | Da verificare | Oggi `RecipesList`/`RecipeDetail`; il riepilogo "Totale" in `n-data-table` (`summary`) è presente in `RecipeDetail` e `RecipeIngredientList` |
+| FW-30 (calorie nei DTO) | Da verificare | Il backend espone ancora `Calorie` nelle liste dashboard (calcolata dalle view) |
+| FW-31 (riordino nutrienti) | Risolto | `NutrientsReorderModal.vue` e `reorderNutrients` (`PUT /nutrients/reorder`); ruolo Admin richiesto dal backend |
+| FW-32 (clone con feedback) | Risolto in parte | `FoodsList` emette `clone` e applica la classe `row-highlight`; scroll e toast Da verificare |
+| FW-33, FW-34 (Simulazioni, grafico) | Risolto | `DailySimulationDetail.vue`, `DailySimulationChart.vue`; presente anche `DailySimulationCompareModal.vue` |
+
+### Anti-pattern: stato
+
+| Voce originale | Stato |
+|----------------|-------|
+| Logica async duplicata, errori non tipizzati | Risolto |
+| Refetch a ogni navigazione | Parzialmente risolto (vedi FW-03) |
+| Evento `select` senza consumer in `FoodsList` | Risolto: gli eventi emessi sono `compare`, `edit`, `clone`, `delete` |
+| Token via cookie cross-origin | Risolto (localStorage + header `Authorization`) |
+| Watcher deep su props | Risolto (vedi FW-04) |
+| Residui del template Vue starter | Parzialmente risolto (vedi FW-07) |
+| `Interfaces/foods/` in kebab-case vs PascalCase | Ancora aperto (vedi FW-08) |
+| Nessun test frontend | Ancora aperto (vedi FW-09) |
+
+### Rilievi nuovi emersi dal confronto
+
+- Il token JWT in `localStorage` è accessibile a qualsiasi script della pagina: scelta dichiarata (FW-18), da tenere presente nella valutazione dei rischi XSS.
+- `naive-ui` è dichiarato tra le `devDependencies` pur essendo usato a runtime: funziona perché Vite lo include nel bundle, ma la collocazione è atipica (**Da verificare** se voluta).
+- La cache a 60 secondi non è uniforme tra i moduli (vedi FW-03).
+
+---
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

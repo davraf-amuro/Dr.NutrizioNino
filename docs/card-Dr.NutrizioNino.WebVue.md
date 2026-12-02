@@ -7,16 +7,17 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.2.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
 
 ## Stack Tecnologico
-- **Linguaggio Principale:** TypeScript 5.9
+- **Linguaggio Principale:** TypeScript ~5.9
 - **Framework:** Vue 3.5
 - **Build tool:** Vite 8
-- **UI kit:** Naive UI 2.44
+- **UI kit:** Naive UI 2.45
+- **Node.js:** 22 in CI, 24 (`node:24-alpine`) nell'immagine Docker
 
 ## Dipendenze
 
@@ -25,35 +26,41 @@
 - Le interfacce TypeScript in `src/Interfaces/` rispecchiano i DTO di `Dr.NutrizioNino.Models`
 
 ### Pacchetti Esterni
+Intervalli dichiarati in `package.json`.
+
 | Pacchetto | Versione | Scopo |
 |-----------|----------|-------|
-| vue | ^3.5.30 | Framework UI |
-| vue-router | ^5.0.3 | Routing e navigation guard |
-| axios | ^1.13.6 | Client HTTP con interceptor JWT |
-| chart.js | ^4.5.1 | Grafici nutrienti |
-| vue-chartjs | ^5.3.3 | Wrapper Vue per Chart.js |
+| vue | ^3.5.46 | Framework UI |
+| vue-router | ^5.5.3 | Routing e navigation guard |
+| axios | ^1.21.1 | Client HTTP con interceptor JWT |
+| chart.js | ^4.6.2 | Grafici nutrienti |
+| vue-chartjs | ^5.3.7 | Wrapper Vue per Chart.js |
 | chartjs-plugin-annotation | ^3.1.0 | Soglie e annotazioni sui grafici |
 | vue-draggable-plus | ^0.6.1 | Riordino drag & drop (nutrienti, sezioni) |
-| naive-ui | ^2.44.1 | Componenti UI |
-| vite | ^8.0.0 | Dev server e build |
+| naive-ui | ^2.45.3 | Componenti UI (dichiarato tra le `devDependencies`) |
+| vite | ^8.4.0 | Dev server e build |
+| @vitejs/plugin-vue | ^6.0.11 | Plugin Vue per Vite |
 | typescript | ~5.9.3 | Tipizzazione statica |
-| vue-tsc | ^3.2.5 | Type-check dei componenti `.vue` |
-| eslint | ^10.0.3 | Lint |
-| prettier | ^3.8.1 | Formattazione |
+| vue-tsc | ^3.3.14 | Type-check dei componenti `.vue` |
+| eslint | ^10.15.0 | Lint |
+| prettier | ^3.10.1 | Formattazione |
 
 ## Struttura del codice
 
 | Cartella | Contenuto |
 |----------|-----------|
-| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Foods, Nutrients, Recipes, Supermarkets, Units, icons |
-| `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature |
+| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Diary, FoodIssues, Foods, Nutrients, Recipes, Supermarkets, Units, UserProfile, icons |
+| `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature (admin, auth, brands, categories, dailySimulations, diary, foodIssues, foods, nutrients, nutritionalTarget, recipes, sectionConfigs, supermarkets, units, userPreferences, userProfile) |
 | `src/modules/<feature>/composables/` | Stato e logica riusabile della feature |
 | `src/Interfaces/<dominio>/` | Tipi TypeScript allineati ai DTO del backend |
-| `src/core/http/` | `apiClient` Axios, interceptor, `ApiError` |
-| `src/core/composables/` | Composable trasversali (es. `useAsyncState`) |
+| `src/core/http/` | `apiClient` Axios, interceptor, `ApiError`, `tokenStorage` |
+| `src/core/composables/` | Composable trasversali (`useAsyncState`, `useListDetail`, `useRecipeCalculator`, `useTableSearch`) |
 | `src/core/utils/` | Helper generici |
 | `src/views/` | Pagine associate alle route |
 | `src/router/` | Definizione route e navigation guard |
+| `nginx/` | Template di configurazione nginx del container `fe` |
+
+Il router ha 16 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -66,15 +73,18 @@
 |---------|---------|
 | `npm run dev` | Dev server Vite |
 | `npm run build` | Type-check + build di produzione |
+| `npm run build-only` | Solo build di produzione (usato da Docker e CI) |
 | `npm run type-check` | Solo `vue-tsc --build --force` |
 | `npm run lint` | ESLint con `--fix` — gate obbligatorio prima della push |
 | `npm run format` | Prettier su `src/` |
+| `npm run preview` | Anteprima della build |
 
 ## Configurazione e Hosting
 - **Entrypoint:** `src/Dr.NutrizioNino.WebVue/src/main.ts`
-- **Variabile di configurazione:** `VITE_API_BASE_URL` (file `.env.development`)
+- **Variabile di configurazione:** `VITE_API_BASE_URL` (`.env.development`: `http://localhost:5083/api/v1`; `.env.production`: `/api/v1`)
+- **Container:** `src/Dr.NutrizioNino.WebVue/Dockerfile` (build Vite, poi `nginx:1.28-alpine`), servizio `fe` di `docker-compose.yml`; nginx inoltra `/api/` all'API (variabile `NUTRIZIONINO_API_URL`) ed espone `/healthz`; nessuna porta pubblicata
 - **Ambiente Test:** non pubblicato
-- **Ambiente Produzione:** non pubblicato
+- **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:57 — claude-sonnet-5-5 — pagine Diario e Problemi, container fe, versioni dal package.json*

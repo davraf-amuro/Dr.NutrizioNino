@@ -9,13 +9,15 @@ Il gruppo `Foods` gestisce gli alimenti, l'unità base del diario alimentare. Co
 - **File di mapping:** `Endpoints/FoodEndpoints.cs`, `Endpoints/FoodVisionMapping.cs`
 - **Versione API:** v1
 
-Il gruppo è mappato da due file distinti. `FoodEndpoints.cs` espone il CRUD e non richiede autenticazione sulle letture; `FoodVisionMapping.cs` monta un secondo `MapGroup` sulla stessa route base con `RequireAuthorization()` applicato all'intero gruppo.
+Il gruppo è mappato da due file distinti sulla stessa route base. `FoodEndpoints.cs` espone il CRUD: le letture sono anonime, le scritture richiedono un token JWT. `FoodVisionMapping.cs` monta un secondo `MapGroup` con `RequireAuthorization()` sull'intero gruppo.
+
+Gli alimenti si creano anche dal server MCP (vedi `endpoint-mcp.md`) e dalla pagina Problemi del backoffice si vedono i dubbi sui loro nutrienti (vedi `endpoint-food-issues.md`). I due percorsi usano gli stessi servizi (`FoodService`) di questi endpoint.
 
 ## 2. Architettura
 
 | Componente | Responsabilità |
 |------------|----------------|
-| `FoodEndpoints` | Mapping CRUD, controlli di ownership, risposte `ProblemDetails` |
+| `FoodEndpoints` | Mapping CRUD, controlli di ownership e di nome duplicato, risposte `ProblemDetails` |
 | `FoodVisionMapping` | Mapping dell'estrazione nutrienti da immagine |
 | `FoodService` | Logica applicativa: dashboard, dettaglio completo, nomi simili, insert/update/delete |
 | `VisionExtractionService` | Orchestrazione dell'estrazione: cache, scelta provider, normalizzazione risultato |
@@ -25,27 +27,46 @@ Il gruppo è mappato da due file distinti. `FoodEndpoints.cs` espone il CRUD e n
 | `FoodInfo`, `FoodDashboardInfo`, `FoodSuggestionDto`, `ExtractionResultDto` | Modelli di risposta |
 | `ClaimsPrincipalExtensions.GetUserId()` | Estrae l'id utente dal token per i controlli di ownership |
 
-Gli alimenti hanno un proprietario opzionale (`OwnerId`). Modifica ed eliminazione restituiscono `403 Forbidden` se il chiamante non è il proprietario. Gli alimenti senza proprietario restano modificabili da chiunque sia autenticato.
+Gli alimenti hanno un proprietario opzionale (`OwnerId`). Modifica ed eliminazione restituiscono `403 Forbidden` se l'alimento ha un proprietario diverso dal chiamante. Un alimento senza proprietario è modificabile ed eliminabile da qualunque utente autenticato.
 
 ## 3. Descrizione endpoint
 
-| Metodo | URL | Descrizione | Parametri | Risposta |
-|--------|-----|-------------|-----------|----------|
-| GET | `/api/v1/foods/{id}` | Dettaglio completo dell'alimento | `id` (route, Guid) | `200` `FoodInfo` · `404` |
-| GET | `/api/v1/foods/dashboard` | Elenco dashboard degli alimenti | `name` (query, opzionale, match parziale case-insensitive) | `200` lista dashboard · `404` |
-| GET | `/api/v1/foods/dashboard/{id}` | Singola riga dashboard | `id` (route, Guid) | `200` riga dashboard · `404` |
-| GET | `/api/v1/foods/similar` | Fino a 8 alimenti con nome simile, per evitare duplicati durante la digitazione | `query` (query, opzionale) | `200` `IList<FoodSuggestionDto>` · `429` |
-| GET | `/api/v1/foods/newgui` | Genera un nuovo Guid come stringa per l'inizializzazione della GUI | — | `200` `string` |
-| GET | `/api/v1/foods/getnewfood` | Template di alimento vuoto | — | `200` `FoodInfo` |
-| POST | `/api/v1/foods/Create` | Crea un alimento con i nutrienti collegati | body `FoodInfo` | `200` `Guid` · `400` · `409` nome duplicato |
-| PUT | `/api/v1/foods/{id}` | Aggiorna alimento e nutrienti | `id` (route, Guid), body `FoodInfo` | `200` · `400` · `403` · `404` · `409` |
-| DELETE | `/api/v1/foods/{id}` | Elimina alimento e nutrienti collegati | `id` (route, Guid) | `200` · `403` |
-| POST | `/api/v1/foods/{id}/clone` | Copia l'alimento assegnandolo all'utente corrente, con suffisso "(copia)" | `id` (route, Guid) | `201` `FoodInfo` · `404` |
-| POST | `/api/v1/foods/extract-nutrients` | Estrae i nutrienti da un'immagine di etichetta | body `{ Base64Image, ProviderKey, MediaType }` | `200` `ExtractionResultDto` · `400` · `422` etichetta non riconosciuta · `429` |
+| Metodo | URL | Auth | Descrizione | Parametri | Risposta |
+|--------|-----|------|-------------|-----------|----------|
+| GET | `/api/v1/foods/{id}` | anonima | Dettaglio completo (nutrienti, supermercati, categorie) | `id` (route, Guid) | `200` `FoodInfo` · `404` |
+| GET | `/api/v1/foods/dashboard` | anonima | Elenco dashboard; con token valorizza `isOwner` | `name` (query, opzionale, match parziale senza distinzione di maiuscole) | `200` lista dashboard · `404` se la lista è vuota |
+| GET | `/api/v1/foods/dashboard/{id}` | anonima | Singola riga dashboard | `id` (route, Guid) | `200` riga dashboard · `404` |
+| GET | `/api/v1/foods/similar` | anonima | Fino a 8 alimenti con nome simile. Con meno di 2 caratteri (dopo il trim) o query vuota restituisce lista vuota | `query` (query, opzionale) | `200` `IList<FoodSuggestionDto>` · `429` |
+| GET | `/api/v1/foods/newgui` | anonima | Genera un nuovo Guid come stringa per la GUI | — | `200` `string` |
+| GET | `/api/v1/foods/getnewfood` | anonima | Template di alimento vuoto, con l'elenco dei nutrienti | — | `200` `FoodInfo` |
+| POST | `/api/v1/foods/Create` | JWT | Crea un alimento con i nutrienti collegati; il proprietario è il chiamante | body `FoodInfo` | `200` `Guid` · `401` · `409` nome duplicato |
+| PUT | `/api/v1/foods/{id}` | JWT | Aggiorna alimento e nutrienti | `id` (route, Guid), body `FoodInfo` | `200` · `400` id di route diverso da quello del body · `401` · `403` · `404` · `409` |
+| DELETE | `/api/v1/foods/{id}` | JWT | Elimina alimento e nutrienti collegati | `id` (route, Guid) | `200` · `401` · `403` |
+| POST | `/api/v1/foods/{id}/clone` | JWT | Copia l'alimento assegnandolo al chiamante, con suffisso " (copia)" | `id` (route, Guid) | `201` `FoodInfo` (con l'id della copia) · `401` · `404` |
+| POST | `/api/v1/foods/extract-nutrients` | JWT | Estrae i nutrienti da un'immagine di etichetta | body `{ base64Image, providerKey, mediaType }` | `200` `ExtractionResultDto` · `400` · `401` · `422` · `429` |
 
-**Autenticazione:** richiesta su `POST Create`, `PUT {id}`, `DELETE {id}`, `POST {id}/clone` e su tutto il gruppo vision (`POST extract-nutrients`). Le letture sono anonime, ma `GET dashboard` usa il token, se presente, per calcolare il flag `IsOwner`.
+### Regole e codici di errore
 
-**Rate limiting:** `GET similar` usa la policy `food-search` (30 req/min). `POST extract-nutrients` usa la policy `vision` (3 req/min).
+- **Nome duplicato (`409`).** Creazione e aggiornamento confrontano il nome senza distinguere le maiuscole; in aggiornamento l'alimento stesso è escluso dal confronto (`excludeId` = id del body). Titolo `Nome duplicato`.
+- **Ownership (`403`).** `PUT` e `DELETE` leggono il proprietario dell'alimento: se esiste ed è diverso dal chiamante la risposta è `403` senza corpo. Per un id inesistente il proprietario risulta nullo: `DELETE` risponde comunque `200`, `PUT` prosegue e restituisce `404`.
+- **Coerenza degli id (`400`).** Un filtro sull'endpoint `PUT {id}` confronta l'id di route con `foodInfo.id` e risponde `400` (titolo `Invalid Request`) se differiscono. Il filtro scatta prima di ownership e controllo del nome.
+- **Clone.** Il nome della copia è `"<nome originale> (copia)"`. Non c'è un controllo di unicità né di lunghezza sul nome della copia: Da verificare cosa accade se il nome supera il limite della colonna o se esiste già una copia con lo stesso nome.
+- **Creazione.** Non c'è un validatore esplicito sul body di `POST Create`: oltre al nome duplicato il codice non controlla lunghezze o valori (Da verificare i limiti applicati dal database).
+- **Rate limiting.** `GET similar` usa la policy `food-search` (30 richieste al minuto, finestra scorrevole); `POST extract-nutrients` usa la policy `vision` (3 richieste al minuto). Superato il limite: `429`.
+- **Database non raggiungibile.** Le eccezioni di connessione SQL sono tradotte in `503` con titolo `Base Dati non pronta` dal `DatabaseExceptionHandler`.
+
+### POST extract-nutrients
+
+Body:
+
+```json
+{ "base64Image": "<immagine in base64>", "providerKey": "ollama", "mediaType": "image/jpeg" }
+```
+
+- `base64Image` e `providerKey` sono obbligatori: se vuoti o solo spazi la risposta è `400` con corpo `{ "error": "..." }` (non `ProblemDetails`). `mediaType` vale `image/jpeg` se omesso.
+- `providerKey` è una delle chiavi di `GET /api/v1/vision/providers` (vedi `endpoint-vision.md`). Una chiave sconosciuta ricade su `ollama`.
+- Se l'estrazione non produce nutrienti (immagine non riconosciuta, risposta vuota o errore del provider) la risposta è `422`: `Etichetta non riconosciuta. Verifica che l'immagine sia una tabella nutrizionale.` Le estrazioni senza nutrienti non entrano in cache.
+- `ExtractionResultDto`: `nutrients` (`name`, `value`, `unit`, `convertedValue`, `canonicalUnit`, `matchedNutrientId`, `confidenceScore`, `status`) e `rawJson`. `status` vale `Matched`, `IncompleteMatch` o `Unrecognized`.
 
 ## 4. Flusso endpoint
 
@@ -66,9 +87,11 @@ Creazione e aggiornamento:
 
 ```mermaid
 flowchart LR
-    A[POST /foods/Create<br/>PUT /foods/id] --> B{Endpoint filter:<br/>id route = id body}
+    A[POST /foods/Create<br/>PUT /foods/id] --> T{Token valido}
+    T -- no --> U[401]
+    T -- sì --> B{PUT: id route = id body}
     B -- no --> C[400 ProblemDetails]
-    B -- sì --> D{Ownership:<br/>chiamante = OwnerId}
+    B -- sì --> D{PUT: chiamante = OwnerId}
     D -- no --> E[403 Forbidden]
     D -- sì --> F{Nome già usato}
     F -- sì --> G[409 ProblemDetails]
@@ -76,9 +99,10 @@ flowchart LR
     H --> I[DrRepository]
     I --> J[(DrNutrizioNinoContext)]
     J --> K[200 / Guid creato]
+    I -.PUT: alimento assente.-> L[404]
 ```
 
-> Il progetto non usa `IValidator<T>`: la validazione avviene inline nell'handler e, per `PUT {id}`, tramite un `AddEndpointFilter` che verifica la coerenza tra id di route e id nel body.
+> Il gruppo non usa `IValidator<T>`: i controlli sono inline nell'handler e, per `PUT {id}`, in un `AddEndpointFilter`. I validatori espliciti del progetto riguardano ricette, diario, problemi e bozze MCP.
 
 Estrazione nutrienti da immagine:
 
@@ -87,7 +111,7 @@ flowchart LR
     A[POST /foods/extract-nutrients] --> B{Base64Image e<br/>ProviderKey valorizzati}
     B -- no --> C[400 BadRequest]
     B -- sì --> D[VisionExtractionService]
-    D --> E{Cache hit}
+    D --> E{Cache hit<br/>hash + provider}
     E -- sì --> F[ExtractionResultDto da cache]
     E -- no --> G[VisionProviderFactory]
     G --> H[IVisionProvider:<br/>Ollama / Claude / Azure]
@@ -102,4 +126,4 @@ flowchart LR
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http` e `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: auth per rotta, 400/403/404/409/422/429, rate limit, regole di clone ed estrazione*

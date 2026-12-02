@@ -6,7 +6,7 @@ Il gruppo `Auth` gestisce l'accesso al sistema e i dati dell'utente autenticato:
 
 - **Route base:** `api/v1/auth`
 - **Tag Scalar:** `Auth`
-- **File di mapping:** `Endpoints/AuthEndpoints.cs`
+- **File di mapping:** `src/Dr.NutrizioNino.Api/Endpoints/AuthEndpoints.cs`
 - **Versione API:** v1
 
 ## 2. Architettura
@@ -14,34 +14,44 @@ Il gruppo `Auth` gestisce l'accesso al sistema e i dati dell'utente autenticato:
 | Componente | Responsabilità |
 |------------|----------------|
 | `AuthEndpoints` | Mapping e risposte `ProblemDetails` |
-| `AuthService` | Verifica credenziali, emissione JWT, lettura e aggiornamento dati utente |
+| `AuthService` | Verifica credenziali (per `UserName`), emissione JWT, lettura e aggiornamento dati utente |
 | ASP.NET Core Identity | Store utenti e ruoli, hashing password (`ApplicationUser`, `IdentityRole<Guid>`) |
 | `DrNutrizioNinoContext` | Store Identity via `AddEntityFrameworkStores` |
-| `LoginRequest`, `LoginResponse`, `MeResponse`, `UpdateBirthdateRequest`, `UpdateThemeRequest` | DTO di richiesta e risposta |
+| `LoginRequest`, `LoginResponse`, `MeResponse`, `UpdateBirthdateRequest`, `UpdateThemeRequest` | DTO di richiesta e risposta (`src/Dr.NutrizioNino.Models/Dto/Auth/`) |
 
-**Configurazione del token** (da `Program.cs`):
+**Configurazione del token** (da `Program.cs` e `AuthService`):
 
 | Parametro | Valore |
 |-----------|--------|
-| Schema | JWT Bearer (sovrascrive gli schema default di Identity) |
-| Firma | HMAC-SHA256 con chiave da `Jwt:Secret` |
-| Validazione issuer | disattivata |
-| Validazione audience | disattivata |
+| Schema | JWT Bearer (sovrascrive gli schema predefiniti di Identity) |
+| Firma | HMAC-SHA256 con chiave da `Jwt:Secret` (configurazione, mai nel repository) |
+| Durata | 8 ore dall'emissione (claim `exp`) |
+| Claim | `sub` (id utente), `email`, nome utente, ruolo, `jti` |
+| Validazione issuer e audience | disattivata |
 | ClockSkew | 5 minuti |
 
-**Regole password Identity:** lunghezza minima 8, nessun requisito di caratteri non alfanumerici o maiuscole, email univoca obbligatoria.
+**Regole password Identity:** lunghezza minima 8, nessun obbligo di caratteri non alfanumerici o maiuscole, email univoca obbligatoria.
+
+Oltre allo schema JWT, `Program.cs` registra due schemi a chiave distinti, separati dagli utenti: `X-Api-Key` per l'endpoint MCP e `X-Service-Key` per gli endpoint `service/*` (app dr-photodrop). Non danno accesso agli endpoint di questo gruppo. Dettagli in `authentication.md`.
 
 ## 3. Descrizione endpoint
 
-| Metodo | URL | Descrizione | Parametri | Risposta |
-|--------|-----|-------------|-----------|----------|
-| POST | `/api/v1/auth/login` | Verifica le credenziali ed emette il token | body `LoginRequest` | `200` `LoginResponse` · `401` |
-| POST | `/api/v1/auth/logout` | Chiude la sessione lato server | — | `204` |
-| GET | `/api/v1/auth/me` | Dati dell'utente autenticato | — | `200` `MeResponse` · `404` |
-| PATCH | `/api/v1/auth/me/birthdate` | Aggiorna la data di nascita dell'utente autenticato | body `UpdateBirthdateRequest` | `204` · `404` |
-| PATCH | `/api/v1/auth/me/theme` | Aggiorna la preferenza di tema UI | body `UpdateThemeRequest` | `204` · `400` · `404` |
+| Metodo | URL | Auth | Body | Risposta |
+|--------|-----|------|------|----------|
+| POST | `/api/v1/auth/login` | anonimo | `LoginRequest { userName, password }` | `200` `LoginResponse { token, userName, role }` · `401` credenziali non valide |
+| POST | `/api/v1/auth/logout` | anonimo | — | `204` |
+| GET | `/api/v1/auth/me` | JWT | — | `200` `MeResponse { id, userName, email, dateOfBirth, role, themePreference }` · `401` · `404` |
+| PATCH | `/api/v1/auth/me/birthdate` | JWT | `UpdateBirthdateRequest { dateOfBirth }` | `204` · `401` · `404` |
+| PATCH | `/api/v1/auth/me/theme` | JWT | `UpdateThemeRequest { theme }` | `204` · `400` · `401` · `404` |
 
-**Autenticazione:** `login` e `logout` sono anonimi. `GET me`, `PATCH me/birthdate` e `PATCH me/theme` richiedono un token valido.
+### Validazioni e casi d'errore reali
+
+- **Login**: cerca l'utente per `UserName` (non per email) e controlla la password; utente inesistente e password errata sono indistinguibili (`401` "Credenziali non valide."). Se l'utente ha più ruoli, il token riporta il primo; senza ruoli il ruolo è `User`. La risposta non contiene la scadenza: il frontend la legge dal claim `exp` del token. Non è configurato il blocco account (lockout) nel codice del gruppo: comportamento di Identity predefinito, **Da verificare**.
+- **Logout**: non fa nulla sul server (restituisce `204` senza invalidare il token, che resta valido fino a scadenza). La sessione si chiude lato client rimuovendo il token.
+- **`me/theme`**: valori ammessi `light`, `dark`, `system`; altri valori danno `400` "Valore tema non valido. Usa: light, dark, system.". Il campo è anche `[Required]` nel DTO.
+- **`me/birthdate`**: nessun controllo sul valore (data futura o molto lontana comprese): **Da verificare** se serve un limite.
+- **`401` interno**: se il token è valido ma manca l'identificativo utente, l'handler risponde `401` "Utente non autenticato.". Utente cancellato dopo l'emissione del token: `404`.
+- **Body mancante o non deserializzabile (`400`)**: binding delle Minimal API.
 
 ## 4. Flusso endpoint
 
@@ -50,10 +60,10 @@ Login:
 ```mermaid
 flowchart LR
     A[POST /auth/login] --> B[AuthService]
-    B --> C[Identity UserManager:<br/>verifica password]
+    B --> C[Identity UserManager:<br/>FindByName + verifica password]
     C -- credenziali errate --> D[401 ProblemDetails]
-    C -- credenziali valide --> E[Genera JWT<br/>HMAC-SHA256]
-    E --> F[LoginResponse<br/>token + dati utente]
+    C -- credenziali valide --> E[Genera JWT<br/>HMAC-SHA256, 8 ore]
+    E --> F[LoginResponse<br/>token, userName, role]
     F --> G[200 OK]
 ```
 
@@ -63,20 +73,21 @@ Aggiornamento dati dell'utente autenticato:
 flowchart LR
     A[PATCH /auth/me/birthdate<br/>PATCH /auth/me/theme] --> B{Token valido}
     B -- no --> C[401]
-    B -- sì --> D{Controlli inline sul body}
-    D -- non validi --> E[400 ProblemDetails]
-    D -- validi --> F[AuthService]
+    B -- sì --> D{theme: light, dark, system}
+    D -- non valido --> E[400 ProblemDetails]
+    D -- valido --> F[AuthService]
     F --> G[Identity UserManager]
     G --> H[(DrNutrizioNinoContext)]
     H --> I[204 No Content]
     G -.utente assente.-> J[404]
 ```
 
-> Il progetto non usa `IValidator<T>`: i controlli sull'input sono inline nell'handler.
+> Il gruppo non usa `IValidator<T>`: i controlli (solo sul tema) sono inline nell'handler.
 
-## 5. Esempi
+## 5. Test ed esempi
 
-Nessun file `.http` dedicato a questo gruppo.
+- Test: nessun test dedicato al gruppo `Auth` nel progetto `test/Dr.NutrizioNino.Api.IntegrationTest`.
+- Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

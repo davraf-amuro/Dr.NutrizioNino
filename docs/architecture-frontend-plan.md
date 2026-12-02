@@ -73,4 +73,60 @@
 
 ---
 
-*Ultima revisione: 2026-04-04 — modello `claude-sonnet-4-6`*
+## Verifica sul codice attuale (2026-12-02)
+
+Il backlog sopra è storico (2026-04-04) e viene conservato com'è. Stato di ogni voce confrontato con `src/Dr.NutrizioNino.WebVue`. Legenda: **Risolto**, **Ancora aperto**, **Non più applicabile**, **Da verificare**. Dettagli ed evidenze: `architecture-frontend-findings.md`, sezione "Verifica sul codice attuale".
+
+| ID | Intervento | Stato al 2026-12-02 | Nota |
+|----|------------|---------------------|------|
+| FW-01 | `useAsyncState` condiviso | Risolto | |
+| FW-02 | `ApiError` tipizzato con interceptor | Risolto | |
+| FW-03 | Cache in-memory 60 s per dominio | Parzialmente risolto | Presente in 7 composable (marche, categorie, alimenti, nutrienti, ricette, sezioni, supermercati); non in `useUnits`, `useDailySimulations`, `useDiary`, `useFoodIssues` |
+| FW-04 | Refactor reattività form Foods | Risolto | Nessun watcher con `deep`; watch mirati |
+| FW-05 | Evento `select` morto rimosso da `FoodsList` | Risolto | Eventi emessi: `compare`, `edit`, `clone`, `delete` |
+| FW-06 | Tutti i form usano Naive UI | Da verificare | Non riverificato su tutti i form |
+| FW-07 | Rimuovere scaffold starter | Parzialmente risolto | `HomeView` non è più instradata, ma i file starter esistono ancora |
+| FW-08 | Naming `Interfaces/` su PascalCase | Ancora aperto | Cartelle miste |
+| FW-09 | Test frontend | Ancora aperto | Nessun test e nessun test runner |
+| FW-10 | Ricerca e sort tabelle | Risolto | |
+| FW-11 | Quick-add nel form Alimento | Risolto | Marca, unità, supermercato, categoria, nutriente |
+| FW-12 | Dominio Piatti | Risolto, rinominato | Oggi Ricette |
+| FW-14 | `sortNutrients` | Risolto | |
+| FW-15 | Dominio Supermercati | Risolto | |
+| FW-17 | Dettaglio piatto read-only | Risolto, rinominato | Oggi `RecipeDetail` |
+| FW-18 | Auth su localStorage + Bearer | Risolto | |
+| FW-19 | Nutrienti, default grammi | Da verificare | |
+| FW-20 | Colonne Kcal e Barcode rimosse | Risolto | |
+| FW-21 | Dominio Categorie | Risolto | |
+| FW-22 | Admin utenti con guard di rotta | Risolto | `requiresAdmin` |
+| FW-23 | Menu admin e username in header | Risolto | |
+| FW-24 | Confronto alimenti | Risolto | |
+| FW-25 | Dropdown filtrabili e ordinati | Risolto in parte | `filterable` presente; ordine Da verificare |
+| FW-26 | Menu "Configurazione" raggruppato | Risolto, ampliato | Sei voci invece di cinque |
+| FW-27 | Bottoni azioni uniformati | Da verificare | Oggi `RecipesList` |
+| FW-28 | Peso totale in footer griglia | Risolto | `summary` in `RecipeDetail` e `RecipeIngredientList` |
+| FW-29 | Colonne dashboard piatti | Da verificare | Oggi `RecipesList` |
+| FW-30 | Calorie fuori da `FoodDto`/`DishDetailDto` | Da verificare | Le liste dashboard conservano `Calorie` |
+
+### KPI: stato
+
+| KPI | Stato al 2026-12-02 |
+|-----|---------------------|
+| Blocchi async/error duplicati | Rispettato (`useAsyncState`) |
+| Refetch per revisit nella stessa sessione = 0 | Non rispettato per i moduli senza cache (vedi FW-03) |
+| Evento emesso senza consumer = 0 | Non riverificato su tutti i componenti (**Da verificare**) |
+| Ricerca e sort su tutte le tabelle | Da verificare sulle tabelle nuove (diario, problemi) |
+| Watcher deep su object props = 0 | Rispettato |
+| Scaffold starter nel flusso utente = 0 | Rispettato (non instradato), file residui |
+| Cartelle `Interfaces/` in PascalCase = 100% | Non rispettato |
+| Test composable >= 8 | Non rispettato (0) |
+
+### Priorità residue
+
+1. **FW-09**: introdurre un test runner e i primi test sui composable.
+2. **FW-08**: unificare il naming di `Interfaces/` e aggiornare gli import.
+3. **FW-07**: eliminare i file starter inutilizzati.
+4. **FW-03**: decidere se estendere la cache ai moduli che ne sono privi.
+
+---
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

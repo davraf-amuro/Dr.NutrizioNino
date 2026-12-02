@@ -2,7 +2,7 @@
 
 L'API espone un server MCP (Model Context Protocol) su `/mcp`. Serve a creare e correggere alimenti partendo dalle foto delle confezioni.
 
-Il flusso tipico parte dal telefono. Invii le foto nella chat remota con Claude Code, che gira su questo PC. Claude legge l'etichetta con la propria visione e chiama i tool in locale. Nessuna immagine passa dall'API.
+Il flusso tipico parte dal telefono: l'app Android dr-photodrop deposita le foto degli alimenti nella cartella `inbox/alimenti`, la skill `dr-inbox-alimenti` le legge con la visione di Claude Code (che gira su questo PC) e chiama i tool MCP `nutrizionino` in locale, che a loro volta usano i servizi dell'API. Si può anche inviare le foto nella chat remota con Claude Code. Nessuna immagine passa dall'API. I problemi sui nutrienti si vedono solo nel backoffice (pagina Problemi), mai sul telefono.
 
 ## Flusso
 
@@ -55,7 +55,7 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 
 ### Valori a zero
 
-`Foods_Nutrients` contiene sempre tutti i 45 nutrienti: quelli non dichiarati valgono 0. `get_food` nasconde gli zeri dei nutrienti facoltativi ma mostra sempre Energia, Grassi, Grassi Saturi, Carboidrati, Zuccheri, Proteine e Sale, così la rilettura dopo il salvataggio li confronta con l'etichetta. Un nutriente assente da una lettura vale 0. Distinguere "dichiarato 0" da "non dichiarato" richiederebbe una modifica allo schema (fuori scope).
+`Foods_Nutrients` contiene sempre tutti i nutrienti del catalogo: quelli non dichiarati valgono 0. `get_food` nasconde gli zeri dei nutrienti facoltativi ma mostra sempre Energia, Grassi, Grassi Saturi, Carboidrati, Zuccheri, Proteine e Sale, così la rilettura dopo il salvataggio li confronta con l'etichetta. Un nutriente assente da una lettura vale 0. Distinguere "dichiarato 0" da "non dichiarato" richiederebbe una modifica allo schema (fuori scope).
 
 ### Normalizzazione
 
@@ -72,6 +72,36 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 - Valori marcati `uncertain` e conversione da porzione.
 - Ogni avviso ha un codice stabile (tabella sopra).
 
+### Validazione e errori dei tool
+
+I tool validano gli argomenti con un validatore esplicito prima di toccare i dati. Un errore diventa un `McpException` il cui messaggio arriva intatto al modello: `Invalid input: <errori>` per la validazione, il testo dell'errore di dominio negli altri casi (messaggi in inglese).
+
+Bozza (`FoodDraftValidator`, per `preview_food`, `create_food`, `update_food`):
+
+| Campo | Regola |
+|-------|--------|
+| `name` | se presente, 1-50 caratteri dopo il trim |
+| `referenceUnit` | se presente, `g` o `ml` |
+| `basis` | obbligatoria se ci sono nutrienti: `per100` o `perServing` |
+| `servingSize` | con `perServing`, maggiore di 0 e al massimo 10000 |
+| `nutrients` | al massimo 60; ognuno con nome e unità; valore tra 0 e 100000 |
+| `barcode` | se presente, solo lettere e cifre, al massimo 50 caratteri |
+| `categoryIds`, `supermarketIds` | nessun Guid vuoto |
+| `batchId` (`create_food`, `update_food`) | se presente, non vuoto (tutti zeri rifiutato) |
+
+Errori di dominio:
+
+| Tool | Errore |
+|------|--------|
+| `create_food` | `A food named "<nome>" already exists: choose another name or use update_food.` |
+| `update_food` | `This food belongs to another user and cannot be updated.`; `Another food named "<nome>" already exists.`; `Food <id> not found.` |
+| `create_food`, `update_food` | `Confirmation token missing or not matching this data: ...` se il token manca o non corrisponde ai dati |
+| `preview_food`, `create_food`, `update_food` | errori di costruzione della bozza, uniti in un solo messaggio che termina con `Check names and ids with get_catalogs.`: nome mancante per un nuovo alimento, `Unknown nutrient '<testo>'.`, nutriente indicato due volte, conversione di unità impossibile, valore per 100 oltre il massimo memorizzabile, marca/categoria/supermercato non trovati, alimento esistente salvato su una quantità diversa da 100 con nutrienti passati |
+| `quick_add_brand`, `quick_add_supermarket` | nome vuoto o oltre 50 caratteri |
+| `report_food_issue` | validazione descritta in `endpoint-food-issues.md`; alimento o nutriente inesistente |
+| `list_food_issues` | `status` diverso da `open`, `resolved`, `all` |
+| `preview_food`, `create_food`, `update_food` | `MCP is not configured.` se `Mcp:ApiKey` manca (serve per firmare il token) |
+
 ### Regole di salvataggio
 
 - Nome unico, controllato lato server sia in creazione sia in modifica.
@@ -85,7 +115,7 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 | `Mcp:ApiKey` (`Mcp__ApiKey` nel `.env`) | ✅ | Valore atteso nell'header `X-Api-Key`, almeno 32 caratteri. Senza chiave `/mcp` risponde 401 a tutto |
 | `Mcp:OwnerId` (`Mcp__OwnerId`) | — | Id `AspNetUsers` del proprietario di ciò che si crea via MCP |
 
-Rete: in Docker la porta è pubblicata come `127.0.0.1:5070:8080`, quindi è raggiungibile solo da questo PC. Non esiste una rotta in nginx-proxy. Rate limit `mcp`: 60 richieste al minuto.
+Rete: in Docker la porta è pubblicata come `127.0.0.1:5070:8080`, quindi è raggiungibile solo da questo PC. Non esiste una rotta in nginx-proxy. Rate limit `mcp`: 60 richieste al minuto (oltre: `429`). Trasporto HTTP in modalità stateless. Autenticazione: policy `McpApiKey` con header `X-Api-Key`; chiave mancante, errata o `Mcp:ApiKey` non configurata → `401`. La chiave di servizio di dr-photodrop (`X-Service-Key`) e il token JWT non sono accettati su `/mcp`.
 
 ## Registrazione in Claude Code
 
@@ -101,4 +131,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.2 — 2026-12-01 — claude-sonnet-5-5 — quick_add_supermarket, report_food_issue, list_food_issues, batchId, avvisi strutturati, zeri obbligatori in get_food*
+*Revisione v1.3 — 2026-12-02 03:43 — claude-sonnet-5-5 — validazione della bozza, errori di dominio dei tool, autenticazione e rate limit*

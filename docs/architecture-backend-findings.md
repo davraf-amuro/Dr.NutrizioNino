@@ -121,4 +121,64 @@ Rimangono aperti: uniformità `CancellationToken`, logging con redaction, integr
 
 ---
 
-*Ultima revisione: 2026-04-06 — modello `claude-sonnet-4-6`*
+## Verifica sul codice attuale (2026-12-02)
+
+Il documento sopra è un'analisi storica ferma al 2026-04-06 e viene conservato com'è. Questa sezione confronta ogni rilievo con il codice di `src/Dr.NutrizioNino.Api` alla data indicata. Legenda: **Risolto**, **Ancora aperto**, **Non più applicabile**, **Da verificare** (non dimostrabile dal solo codice).
+
+### Cambiamenti di contesto che rendono datati i riferimenti
+
+- Il dominio **Piatti (Dish)** è stato rinominato **Ricette (Recipe)** (migration `schema-migrations/2026-08-15_dish-to-recipe-rename.sql`): oggi esistono `RecipeEndpoints`, `RecipeService`, `DrRepository.Recipe`, route `api/v1/recipes`. I riferimenti a `Dishes`, `DishService`, `DishEndpoints` vanno letti con questo nome.
+- La struttura è ora `src/` (Api, Models, WebVue) e `test/`. Il percorso `Endopints/` citato nella mappa è un refuso storico: la cartella reale è `Endpoints/`.
+- Nuovi elementi non presenti nell'analisi: gruppi `Diary`, `FoodIssues`, `Service` (dr-photodrop), `FoodVision`, `NutritionalTarget`, sezioni delle simulazioni, scheda Sciaudone, server MCP (`Mcp/`), autenticazione a chiave per MCP e servizio (`ServiceAuth/`), validatori `IValidator<T>` (`Validators/`), tabelle `FoodIssues` e `FoodDiaryEntries` (migration `2026-12-01_food-issues-and-diary.sql`).
+- Le migration SQL stanno in `schema-migrations/` (43 file); `docs/migrations/` contiene solo due script storici.
+
+### Stato dei rischi
+
+| ID | Rilievo originale | Stato al 2026-12-02 | Evidenza nel codice |
+|----|-------------------|---------------------|---------------------|
+| B01 | Versioning API | Risolto | Tutti i gruppi usano `api/v{version:apiVersion}/...` con `ApiVersionSet` in `Program.cs` |
+| B02 | `ValidatorMiddleware` allineato a `/api` | Non più applicabile | `Middleware/` contiene solo `DatabaseExceptionHandler` e `HttpContextLogger`: il middleware non esiste più. La validazione degli input passa da `IValidator<T>` negli handler (profilo, diario, ricette, segnalazioni, bozze alimento) |
+| B03 | CORS con `PUT`/`DELETE`, senza `AllowCredentials` | Parzialmente difforme | I metodi consentiti sono `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, ma la policy chiama ancora `.AllowCredentials()` (origini da `AllowedOrigins`). Il rilievo "non richiede più AllowCredentials" non è più vero: serve verificare se è necessario con il JWT in header |
+| B04 | CRUD completo, duplicati, FK protection | Risolto | Controlli di duplicato e `409` in uso presenti per marche, supermercati, categorie, nutrienti, unità. Per le unità non esiste `is-in-use` dedicato |
+| B05 | `CancellationToken` mancante nei repository | Risolto | In `Infrastructure/DrRepository*.cs` tutti i 111 metodi `public ... Async` rilevati accettano `CancellationToken` (verifica a scansione del sorgente). Nei servizi applicativi non verificato metodo per metodo |
+| B06 | `EnableSensitiveDataLogging` | Parzialmente risolto | In `Program.cs` è attivo solo con `IsDevelopment()`. Resta una chiamata in `DrNutrizioNinoContext.OnConfiguring`, eseguita solo se il contesto non è configurato e c'è un `ILoggerFactory`: se si possa raggiungere in produzione è **Da verificare**. `HttpContextLogger` filtra gli header `authorization`, `cookie`, `set-cookie`, `internal-authorization` |
+| B08 | Copertura integration test minima | Ancora aperto (migliorato) | Il progetto `test/Dr.NutrizioNino.Api.IntegrationTest` ha 7 file di test: autorizzazione delle scritture sui cataloghi (`401`), servizio e diario, validatori (diario, segnalazioni, ricette), calcolo bozza alimento. Mancano ancora i casi `404` e `409` per gli endpoint CRUD, `Auth`, `Admin` e le scritture di `Brands` |
+| B09 | Baseline metriche P95 | Ancora aperto | Nessuna misura o strumentazione trovata nel codice o nei documenti oltre al presente rilievo |
+
+### Funzionalità e correzioni elencate (B10-B31)
+
+| ID | Stato | Nota |
+|----|-------|------|
+| B10 (precisione `Foods_Nutrients.Quantity`) | Da verificare | È una modifica di schema: non dimostrabile dal codice C#. Controllare `schema-migrations/` |
+| B11, B13, B14, B18 (Piatti) | Risolto, rinominato | Oggi `Recipe` (vedi sopra) |
+| B15 (Supermercati) | Risolto | CRUD con `409` su nome duplicato; dal 2026-12-01 anche vincolo `UNIQUE` e collation `CI_AI` sul nome. "9 catene in seed": **Da verificare** |
+| B17 (`contributions` per `NutrientId`) | Da verificare | Dettaglio interno del calcolo, non ricontrollato |
+| B19 (login con localStorage) | Risolto | `LoginResponse { token, userName, role }`, token Bearer. Il token dura 8 ore |
+| B20 (Categorie) | Risolto | `CategoriesEndpoints` con `is-in-use` |
+| B21 (Admin CRUD) | Risolto | `AdminEndpoints` protetto da `AdminOnly`. Restano non protetti l'auto-declassamento e l'eliminazione dell'ultimo admin (vedi `endpoint-admin.md`) |
+| B22 (nutrienti con unità, ordine, quantità) | Risolto | `CreateNutrientDto` con `DefaultUnitOfMeasureId`, `PositionOrder`, `DefaultQuantity` |
+| B23 (503 su errore DB) | Risolto | `DatabaseExceptionHandler` registrato in `Program.cs`. Inoltre `/api/v1/status` e `retry-database` per l'avvio resiliente |
+| B24, B25 (colonna `Calorie` rimossa da tabelle, calcolata nelle view) | Risolto per i DTO, schema Da verificare | Le liste dashboard espongono ancora `Calorie` (`FoodEndpoints`, `RecipeEndpoints`), calcolata dalle view |
+| B26 (FK pre-check su DELETE) | Risolto | Presente per marche, supermercati, categorie, nutrienti, unità |
+| B27 (`Foods.BrandId` nullable) | Da verificare | Modifica di schema |
+| B28 (concorrenza `DbContext` in `AdminUserService`) | Risolto | `GetUsersAsync` usa `await` sequenziali |
+| B29, B30 (reorder e nuovo nutriente in coda) | Risolto | `PUT /nutrients/reorder` (AdminOnly), `MAX(PositionOrder) + 1` alla creazione |
+| B31 (ordinamento dashboard) | Risolto | `OrderBy(f => f.Name)` in `DrRepository.Food` |
+
+### Anti-pattern ancora presenti: stato
+
+| Voce originale | Stato |
+|----------------|-------|
+| Metodi `async` repository senza `CancellationToken` | Risolto nel repository (vedi B05) |
+| `EnableSensitiveDataLogging` in `Program.cs` | Risolto in `Program.cs` (solo sviluppo); fallback in `OnConfiguring` da verificare (vedi B06) |
+| Test di integrazione con copertura insufficiente | Ancora aperto, in miglioramento (vedi B08) |
+
+### Rilievi nuovi emersi dal confronto
+
+- `AllowCredentials()` ancora attivo nel CORS (vedi B03).
+- Le scritture dei cataloghi (marche, supermercati, categorie, nutrienti, unità) richiedono ora un JWT (`401` anonimo, coperto da `CatalogWriteAuthorizationTest`, tranne le marche).
+- Endpoint di stato anonimi che espongono il messaggio d'errore del database (`lastError`): vedi `endpoint-status.md`.
+- Cambio ruolo e creazione utente non sono atomici (vedi `endpoint-admin.md`).
+
+---
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

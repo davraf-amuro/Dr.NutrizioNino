@@ -1,60 +1,78 @@
 # Dr.NutrizioNino.WebVue
 
-This template should help get you started developing with Vue 3 in Vite.
+Frontend SPA di Dr.NutrizioNino: Vue 3 (Composition API), TypeScript ~5.9, Vite 8 e Naive UI. Parla con l'API `Dr.NutrizioNino.Api` via HTTP con token JWT.
 
-## Recommended IDE Setup
+Scheda di progetto: [`docs/card-Dr.NutrizioNino.WebVue.md`](../../docs/card-Dr.NutrizioNino.WebVue.md). Guida di ingresso: [`docs/onboarding.md`](../../docs/onboarding.md).
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Editor consigliato
 
-## Type Support for `.vue` Imports in TS
+[VS Code](https://code.visualstudio.com/) con l'estensione [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar), già nota come Volar. Il type-check dei file `.vue` usa `vue-tsc`, non `tsc`.
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vitejs.dev/config/).
-
-## Project Setup
+## Installazione
 
 ```sh
 npm install
 ```
 
-### Environment configuration
+## Configurazione
 
-Set API endpoint via Vite env variable:
+L'URL base dell'API si imposta con la variabile Vite `VITE_API_BASE_URL`.
 
-```sh
-VITE_API_BASE_URL=http://localhost:5083
-```
+| File | Valore | Uso |
+|------|--------|-----|
+| `.env.development` | `http://localhost:5083/api/v1` | Sviluppo locale con `dotnet run` |
+| `.env.production` | `/api/v1` | Build per il container: nginx inoltra `/api/` all'API |
+| `.env.example` | stesso valore di sviluppo | Modello da copiare |
 
-Available files:
+Il dev server Vite inoltra inoltre `/api` a `https://localhost:7048` (`vite.config.ts`, certificato di sviluppo accettato).
 
-- `.env.development`
-- `.env.production`
-- `.env.example`
+## Comandi
 
-## Frontend architecture
+| Comando | Effetto |
+|---------|---------|
+| `npm run dev` | Dev server Vite con hot reload |
+| `npm run build` | Type-check e build di produzione |
+| `npm run build-only` | Solo build, senza type-check (usato da Docker e CI) |
+| `npm run type-check` | `vue-tsc --build --force` |
+| `npm run lint` | ESLint con `--fix`: riscrive i file |
+| `npm run format` | Prettier su `src/` |
+| `npm run preview` | Anteprima della build |
 
-- `src/core/http/`: shared HTTP client and interceptors
-- `src/modules/<domain>/api/`: domain API calls
-- `src/modules/<domain>/composables/`: domain state and orchestration
-- `src/components/`: presentational UI components
+La CI usa ESLint senza `--fix` (`npx eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts`), poi `type-check` e `build-only`.
 
-### Compile and Hot-Reload for Development
+## Pagine
 
-```sh
-npm run dev
-```
+Tutte le route richiedono il login, tranne `/login`. Le route sono in `src/router/index.ts`.
 
-### Type-Check, Compile and Minify for Production
+| Route | Pagina | Accesso |
+|-------|--------|---------|
+| `/login` | Accesso | Pubblica |
+| `/` | Reindirizza a `/foods` | Utente autenticato |
+| `/diary` | Diario | Utente autenticato |
+| `/foods`, `/recipes`, `/recipes/compare` | Alimenti, ricette, confronto ricette | Utente autenticato |
+| `/daily-simulations` | Simulazioni di giornata | Utente autenticato |
+| `/nutrients`, `/units`, `/brands`, `/supermarkets`, `/categories` | Cataloghi | Utente autenticato |
+| `/profile` | Profilo utente | Utente autenticato |
+| `/food-issues` | Problemi sugli alimenti | Solo `Admin` |
+| `/section-configs` | Sezioni della simulazione | Solo `Admin` |
+| `/admin/users` | Gestione utenti | Solo `Admin` |
 
-```sh
-npm run build
-```
+I problemi sugli alimenti si vedono solo qui, mai sul telefono.
 
-### Lint with [ESLint](https://eslint.org/)
+## Architettura
 
-```sh
-npm run lint
-```
+- `src/core/http/`: client Axios condiviso, interceptor JWT, `ApiError`, `tokenStorage`
+- `src/core/composables/`, `src/core/utils/`: composable e helper trasversali
+- `src/modules/<dominio>/api/`: chiamate HTTP del dominio
+- `src/modules/<dominio>/composables/`: stato e orchestrazione del dominio
+- `src/components/<Dominio>/`: componenti UI (tra gli altri `Diary` e `FoodIssues`)
+- `src/Interfaces/<dominio>/`: tipi TypeScript allineati ai DTO del backend
+- `src/views/`: una pagina per route
+
+## Container
+
+Il `Dockerfile` costruisce con `node:24-alpine` e serve i file statici con nginx (`nginx/default.conf.template`). nginx inoltra `/api/` al container `api` (variabile `NUTRIZIONINO_API_URL`) ed espone `/healthz`. L'orchestrazione è nel `docker-compose.yml` in radice.
+
+---
+
+*Revisione v1.0 — 2026-12-02 03:46 — claude-sonnet-5-5*

@@ -2,43 +2,58 @@
 
 ## 1. Introduzione
 
-Il gruppo `DailySimulations` gestisce le simulazioni di giornata alimentare: insiemi di alimenti e ricette distribuiti nelle sezioni del giorno (colazione, pranzo, cena e così via) di cui il sistema calcola l'apporto nutrizionale complessivo. Oltre al CRUD, espone la gestione delle singole voci e il confronto tra due simulazioni.
+Il gruppo `DailySimulations` gestisce le simulazioni di giornata alimentare: insiemi di alimenti e ricette distribuiti nelle sezioni del giorno (colazione, pranzo, cena e così via) di cui si vedono i nutrienti voce per voce. Oltre al CRUD, espone la gestione delle singole voci, la clonazione e il confronto dei nutrienti tra due simulazioni.
 
 - **Route base:** `api/v1/daily-simulations`
 - **Tag Scalar:** `DailySimulations`
 - **File di mapping:** `Endpoints/DailySimulationEndpoints.cs`
 - **Versione API:** v1
+- **Autenticazione:** JWT su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`)
+
+Le simulazioni sono **separate dal diario alimentare** (`endpoint-diary.md`): il diario registra ciò che l'utente ha mangiato, le simulazioni sono prove di giornata.
 
 ## 2. Architettura
 
 | Componente | Responsabilità |
 |------------|----------------|
-| `DailySimulationEndpoints` | Mapping e risposte `ProblemDetails` |
-| `DailySimulationService` | Logica applicativa: CRUD, voci, ricalcolo nutrienti, confronto |
-| `UnitConversionService` | Conversione delle quantità durante il calcolo |
+| `DailySimulationEndpoints` | Mapping, controlli di ownership e di quantità, risposte `ProblemDetails` |
+| `DailySimulationService` | Logica applicativa: CRUD, voci, creazione della copia dei nutrienti, confronto |
 | `DrRepository` (`DrRepository.DailySimulation.cs`) | Accesso dati EF Core |
 | `DailySimulation`, `DailySimulationEntry`, `DailySimulationEntryNutrient` | Entità EF Core |
 | `DailySimulationListItemDto`, `DailySimulationDetailDto`, `DailySimulationCompareDto` | DTO di risposta |
 | `CreateDailySimulationDto`, `RenameDailySimulationDto`, `AddSimulationEntryDto`, `UpdateEntryQuantityDto` | DTO di richiesta |
 
-Le sezioni in cui si organizzano le voci sono gestite dal gruppo `Sections`. Le soglie di confronto mostrate nei grafici provengono dal gruppo `NutritionalTarget`.
+**Copia propria dei nutrienti.** Ogni voce salva `SourceType` (0 = alimento, 1 = ricetta), `SourceId`, `SourceName` e le righe `DailySimulationEntryNutrient` calcolate al momento dell'inserimento (quantità × nutriente ÷ quantità di riferimento, arrotondata a 4 decimali). Se l'alimento o la ricetta cambiano dopo, le voci già inserite **non cambiano**: nome e nutrienti restano quelli della copia. La copia si ricalcola solo quando si cambia la quantità della voce (`PUT .../entries/{entryId}`), e in quel caso si usano i dati *attuali* della sorgente.
+
+Le sezioni sono gestite dal gruppo `Sections` (`endpoint-sections.md`); le soglie dei grafici dal gruppo `NutritionalTarget`.
 
 ## 3. Descrizione endpoint
 
 | Metodo | URL | Descrizione | Parametri | Risposta |
 |--------|-----|-------------|-----------|----------|
-| GET | `/api/v1/daily-simulations` | Elenco delle simulazioni dell'utente | — | `200` `IList<DailySimulationListItemDto>` |
-| POST | `/api/v1/daily-simulations` | Crea una simulazione | body `CreateDailySimulationDto` | `201` · `400` |
-| GET | `/api/v1/daily-simulations/{id}` | Dettaglio con sezioni, voci e totali nutrizionali | `id` (route, Guid) | `200` `DailySimulationDetailDto` · `404` |
-| PUT | `/api/v1/daily-simulations/{id}` | Rinomina una simulazione | `id` (route, Guid), body `RenameDailySimulationDto` | `200` · `404` |
-| DELETE | `/api/v1/daily-simulations/{id}` | Elimina una simulazione | `id` (route, Guid) | `200` · `404` |
-| POST | `/api/v1/daily-simulations/{id}/clone` | Copia una simulazione esistente | `id` (route, Guid) | `201` · `404` |
-| POST | `/api/v1/daily-simulations/{id}/entries` | Aggiunge una voce a una sezione | `id` (route, Guid), body `AddSimulationEntryDto` | `201` · `400` · `404` |
-| PUT | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Aggiorna la quantità di una voce | `id`, `entryId` (route, Guid), body `UpdateEntryQuantityDto` | `200` · `400` · `404` · `422` |
-| DELETE | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Rimuove una voce | `id`, `entryId` (route, Guid) | `200` · `404` |
+| GET | `/api/v1/daily-simulations` | Elenco delle simulazioni dell'utente | — | `200` `IList<DailySimulationListItemDto>` (`id`, `name`, `createdAt`, `entryCount`) · `403` se il token non ha un id utente |
+| POST | `/api/v1/daily-simulations` | Crea una simulazione vuota | body `{ name }` | `201` `{ id }` · `403` |
+| GET | `/api/v1/daily-simulations/{id}` | Dettaglio con sezioni, voci e nutrienti di ogni voce | `id` (route, Guid) | `200` `DailySimulationDetailDto` · `403` · `404` |
+| PUT | `/api/v1/daily-simulations/{id}` | Rinomina una simulazione | `id`, body `{ name }` | `200` · `403` · `404` |
+| DELETE | `/api/v1/daily-simulations/{id}` | Elimina una simulazione | `id` | `200` · `403` · `404` |
+| POST | `/api/v1/daily-simulations/{id}/clone` | Copia la simulazione (voci e nutrienti) con nome `"<nome> (copia)"` | `id` | `201` `{ id }` · `403` · `404` |
+| POST | `/api/v1/daily-simulations/{id}/entries` | Aggiunge una voce a una sezione | `id`, body `{ sectionId, sourceType, sourceId, quantityGrams }` | `201` `{ id }` · `400` · `403` · `404` |
+| PUT | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Cambia la quantità di una voce e ricalcola i nutrienti | `id`, `entryId`, body `{ quantityGrams }` | `200` · `400` · `403` · `404` · `422` |
+| DELETE | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Rimuove una voce | `id`, `entryId` | `200` · `403` · `404` |
 | GET | `/api/v1/daily-simulations/compare` | Confronta i nutrienti di due simulazioni | `id1`, `id2` (query, Guid) | `200` `DailySimulationCompareDto` · `404` |
 
-**Autenticazione:** richiesta su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`). Ogni simulazione appartiene all'utente ricavato dal token.
+Tutte le rotte rispondono anche `401` senza token valido.
+
+### Regole e codici di errore
+
+- **Ownership.** Ogni rotta con `{id}` legge il proprietario: simulazione inesistente → `404` (`Simulazione non trovata.`), di un altro utente → `403` senza corpo. `GET` elenco, `POST` e `compare` usano l'id utente del token e rispondono `403` se manca.
+- **`sourceType`:** `0` = alimento, `1` = ricetta. Nel dettaglio e nell'elenco delle voci il campo è restituito come numero.
+- **Aggiunta voce.** `quantityGrams` deve essere maggiore di 0 (`400` `Quantità non valida`). Alimento o ricetta inesistente → `404` `Sorgente non trovata` (`Alimento non trovato.` / `Ricetta non trovata.`). Il codice non verifica che `sectionId` esista né che `sourceType` sia 0 o 1: Da verificare il comportamento con valori non validi (un valore diverso da 0 è trattato come ricetta).
+- **Modifica quantità.** `quantityGrams` maggiore di 0 (`400`). Voce non trovata (o di un'altra simulazione) → `404` `Voce non trovata.`. Se la sorgente è stata eliminata o non esiste più → `422` `Ricalcolo non eseguito`, `Sorgente originale eliminata: impossibile ricalcolare.` La voce resta com'era.
+- **Rinomina e creazione.** Il nome viene troncato dagli spazi ai bordi; non c'è un controllo esplicito di lunghezza o di nome vuoto nel codice: Da verificare i limiti applicati dal database.
+- **Clone.** Copia voci e nutrienti così come sono (nessun ricalcolo dalle sorgenti) in una transazione; la copia appartiene al chiamante.
+- **Confronto.** Considera solo le simulazioni dell'utente: se una delle due non esiste o non è sua la risposta è `404` (`Una o entrambe le simulazioni non trovate.`), non `403`. Per ogni nutriente restituisce `sim1Quantity` e `sim2Quantity` (nulli se assenti in quella simulazione) e l'unità.
+- **Dettaglio.** Le voci sono raggruppate per sezione (ordine di `DisplayOrder`), con la sezione eliminata mostrata come `Sezione eliminata`. Non include totali aggregati: il dettaglio riporta i nutrienti per voce.
 
 ## 4. Flusso endpoint
 
@@ -48,15 +63,17 @@ Aggiunta di una voce:
 flowchart LR
     A[POST /daily-simulations/id/entries] --> B{Token valido}
     B -- no --> C[401]
-    B -- sì --> D{Controlli inline:<br/>sezione, alimento, quantità}
-    D -- non validi --> E[400 ProblemDetails]
-    D -- validi --> F[DailySimulationService]
-    F --> G[UnitConversionService]
-    G --> H[Calcola DailySimulationEntryNutrient]
-    H --> I[DrRepository]
-    I --> J[(DrNutrizioNinoContext)]
-    J --> K[201 Created]
-    F -.simulazione assente.-> L[404]
+    B -- sì --> D{Proprietario}
+    D -- assente --> E[404]
+    D -- altro utente --> F[403]
+    D -- ok --> G{quantityGrams > 0}
+    G -- no --> H[400 ProblemDetails]
+    G -- sì --> I[DailySimulationService]
+    I --> J[DrRepository]
+    J --> K[(DrNutrizioNinoContext)]
+    K --> L[Copia nutrienti della sorgente]
+    L --> M[201 Created]
+    I -.sorgente assente.-> N[404]
 ```
 
 Confronto tra due simulazioni:
@@ -64,17 +81,17 @@ Confronto tra due simulazioni:
 ```mermaid
 flowchart LR
     A[GET /daily-simulations/compare<br/>id1, id2] --> B[DailySimulationService]
-    B --> C[Carica totali nutrienti<br/>delle due simulazioni]
+    B --> C[Carica i nutrienti<br/>delle due simulazioni dell'utente]
     C --> D[DailySimulationCompareDto]
     D --> E[200 OK]
-    C -.una delle due assente.-> F[404 ProblemDetails]
+    C -.una delle due assente o non sua.-> F[404 ProblemDetails]
 ```
 
-> Il progetto non usa `IValidator<T>`: i controlli sull'input sono inline nell'handler. L'aggiornamento della quantità restituisce `422` quando la conversione tra unità di misura non è possibile.
+> Il gruppo non usa `IValidator<T>`: i controlli sull'input sono inline nell'handler.
 
 ## 5. Esempi
 
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: ownership 403/404, copia propria dei nutrienti, regole delle voci, confronto*

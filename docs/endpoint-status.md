@@ -6,7 +6,7 @@ Il gruppo `Status` espone lo stato di raggiungibilità del database e permette d
 
 - **Route base:** `api/v1/status`
 - **Tag Scalar:** `Status`
-- **File di mapping:** `Endpoints/HealthMapping.cs`
+- **File di mapping:** `src/Dr.NutrizioNino.Api/Endpoints/HealthMapping.cs`
 - **Versione API:** v1
 
 ## 2. Architettura
@@ -14,20 +14,26 @@ Il gruppo `Status` espone lo stato di raggiungibilità del database e permette d
 | Componente | Responsabilità |
 |------------|----------------|
 | `HealthMapping` | Mapping degli endpoint di stato |
-| `DatabaseStartupService` | Verifica connessione, seed dei ruoli, memorizza ultimo errore e istante del controllo |
-| `DatabaseStatusResponse` | DTO di risposta: `DatabaseReady`, `LastError`, `LastCheckedUtc` |
-| `DatabaseExceptionHandler` | Traduce le eccezioni del database in `ProblemDetails` sugli altri endpoint |
+| `DatabaseStartupService` | Singleton: verifica connessione, seed dei ruoli, memorizza ultimo errore e istante del controllo |
+| `DatabaseStatusResponse` | DTO di risposta: `DatabaseReady`, `LastError`, `LastCheckedUtc` (definito in `HealthMapping.cs`) |
+| `DatabaseExceptionHandler` | Traduce gli errori di connessione al database in `503 ProblemDetails` "Base Dati non pronta" sugli altri endpoint |
 
 Entrambi gli endpoint sono dichiarati `AllowAnonymous()`: l'autenticazione dipende dal database, quindi devono restare raggiungibili proprio quando il database è giù.
 
 ## 3. Descrizione endpoint
 
-| Metodo | URL | Descrizione | Parametri | Risposta |
-|--------|-----|-------------|-----------|----------|
-| GET | `/api/v1/status` | Verifica live la raggiungibilità del database e restituisce stato, ultimo errore e istante del controllo | — | `200` `DatabaseStatusResponse` (anche a database non raggiungibile) |
-| POST | `/api/v1/status/retry-database` | Ritenta la connessione ed esegue il seed dei ruoli | — | `200` `DatabaseStatusResponse` · `503` database ancora non raggiungibile |
+| Metodo | URL | Auth | Risposta |
+|--------|-----|------|----------|
+| GET | `/api/v1/status` | anonimo | `200` `DatabaseStatusResponse { databaseReady, lastError, lastCheckedUtc }`, sempre `200` anche a database non raggiungibile |
+| POST | `/api/v1/status/retry-database` | anonimo | `200` `DatabaseStatusResponse` (con `lastError` nullo) · `503` `ProblemDetails` "Base Dati non pronta" se ancora non raggiungibile |
 
-**Autenticazione:** nessuna. Il gruppo è esplicitamente anonimo.
+### Comportamento reale
+
+- `GET` esegue un controllo **live** (`CheckConnectionAsync`): oltre a `CanConnect` fa una lettura reale su una tabella, quindi un database che accetta connessioni ma ha dati illeggibili risulta non pronto. Non esegue il seed dei ruoli.
+- `POST retry-database` esegue `TryInitializeAsync`: connessione più seed dei ruoli `User` e `Admin`. In caso di fallimento il `detail` del `503` contiene l'ultimo errore.
+- **Esposizione dell'errore**: `lastError` e il `detail` del `503` riportano il messaggio dell'eccezione (`ex.Message`) a chiunque, senza autenticazione. Può contenere nomi di server o database: valutare se mascherarlo fuori dallo sviluppo (**Da verificare**).
+- **Nessun limite di frequenza** sull'endpoint di retry: il rate limiter definisce solo le policy `vision`, `aliases`, `food-search`, `mcp`.
+- Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Il criterio di esito dello script (solo risposta HTTP o anche `databaseReady`) è **Da verificare**.
 
 ## 4. Flusso endpoint
 
@@ -49,9 +55,10 @@ flowchart LR
 
 Allo startup `Program.cs` invoca `TryInitializeAsync`: in caso di esito negativo scrive un warning e prosegue, lasciando all'operatore la scelta di chiamare `retry-database`.
 
-## 5. Esempi
+## 5. Test ed esempi
 
-Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Health.http`.
+- Test: nessun test dedicato nel progetto `test/Dr.NutrizioNino.Api.IntegrationTest`.
+- Esempi di chiamata: `src/Dr.NutrizioNino.Api/Health.http`.
 
 ---
-*Revisione v1.0 — 2026-07-29 22:24 — claude-opus-5*
+*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*

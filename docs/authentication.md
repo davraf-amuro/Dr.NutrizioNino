@@ -159,7 +159,7 @@ Navigazione verso rotta protetta
 ```
 
 La rotta `/login` è l'unica marcata `meta: { public: true }`.
-La rotta `/admin/users` è marcata `meta: { requiresAdmin: true }`.
+Le rotte `/admin/users`, `/food-issues` (pagina Problemi) e `/section-configs` sono marcate `meta: { requiresAdmin: true }`.
 
 ---
 
@@ -173,6 +173,12 @@ Qualsiasi utente con token valido (`User` o `Admin`).
 |---|---|---|
 | `GET /api/v1/auth/me` | `RequireAuthorization()` | Dati utente corrente |
 | `PATCH /api/v1/auth/me/birthdate` | `RequireAuthorization()` | Aggiorna data di nascita |
+| `PATCH /api/v1/auth/me/theme` | `RequireAuthorization()` | Aggiorna la preferenza di tema |
+| Scritture dei cataloghi | `RequireAuthorization()` | Creazione, modifica ed eliminazione di alimenti, ricette, marche, categorie, supermercati, unità di misura e nutrienti |
+| `api/v1/diary/*` | `RequireAuthorization()` | Diario: ogni utente vede solo le proprie voci |
+| `api/v1/users/me/*`, `api/v1/daily-simulations/*` | `RequireAuthorization()` | Profilo, fabbisogno, preferenze e simulazioni dell'utente |
+
+Le letture dei cataloghi e delle ricette possono essere anonime: il dettaglio per endpoint è nei file `docs/endpoint-*.md`.
 
 ### Policy AdminOnly
 
@@ -189,6 +195,9 @@ opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
 | `PUT /api/v1/admin/users/{id}` | Aggiorna utente |
 | `DELETE /api/v1/admin/users/{id}` | Elimina utente |
 | `PATCH /api/v1/admin/users/{id}/role` | Cambia ruolo |
+| `GET /api/v1/food-issues`, `GET /api/v1/food-issues/open-counts`, `POST /api/v1/food-issues/{id}/resolve` | Pagina Problemi del backoffice |
+| `PUT /api/v1/nutrients/reorder` | Riordino dei nutrienti |
+| `POST`, `PUT`, `DELETE` su `api/v1/sections` | Gestione delle sezioni della giornata |
 
 ### Endpoint pubblici
 
@@ -214,8 +223,10 @@ L'interceptor Axios su 401 chiama `resetAuth()` e redirige a `/login?redirect=<p
 | `Jwt:Secret` | Chiave simmetrica HMAC-SHA256 (min. 32 caratteri) | **Sì** |
 | `AllowedOrigins` | Array origini CORS (es. `http://localhost:5173`) | No |
 | `ConnectionStrings:DrNutrizioNinoSql` | Connection string SQL Server | **Sì** |
+| `Mcp:ApiKey`, `Mcp:OwnerId` | Chiave (min. 32 caratteri) e utente proprietario per `/mcp` | **Sì** |
+| `Service:ApiKey`, `Service:OwnerId` | Chiave (min. 32 caratteri) e utente per `api/v1/service/*` | **Sì** |
 
-Il file `appsettings.local.json` non viene committato.
+Il file `appsettings.local.json` non viene committato. Con `docker compose` le stesse chiavi stanno nel `.env` (non committato) con il separatore `__`, per esempio `Jwt__Secret`; il modello è `.env.example`.
 
 ### Frontend — `.env.development`
 
@@ -223,9 +234,11 @@ Il file `appsettings.local.json` non viene committato.
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:5083/api/v1` | URL base API |
 
+In produzione (`.env.production`, container `fe`) vale `/api/v1`: nginx inoltra `/api/` al container `api`, quindi il browser parla con una sola origine.
+
 ### CORS
 
-La policy CORS ammette le origini in `AllowedOrigins`. Non richiede più `.AllowCredentials()` perché i cookie non sono in uso.
+La policy `permitGetPost` ammette le origini in `AllowedOrigins` con i metodi `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` e `.AllowCredentials()`. Il token viaggia nell'header `Authorization`, non in un cookie: le credenziali CORS restano abilitate nel codice ma non servono al flusso JWT.
 
 ---
 
@@ -254,8 +267,25 @@ Gli endpoint `api/v1/service/*` non usano il JWT degli utenti ma lo schema `Serv
 | Identità | claim `NameIdentifier` = `Service:OwnerId`: le voci di diario del telefono appartengono a quell'utente |
 | Separazione | chiave diversa da `Mcp__ApiKey`; la chiave di servizio non apre gli endpoint JWT e viceversa |
 
-Dettagli degli endpoint: `endpoint-service.md`.
+Dettagli degli endpoint: [endpoint-service.md](endpoint-service.md).
 
 ---
 
-*Documento aggiornato il 2026-12-01 — modello `claude-sonnet-5-5` (sezione accesso di servizio); resto del documento 2026-04-03*
+## Accesso MCP (server `nutrizionino`)
+
+L'endpoint `/mcp` non usa il JWT degli utenti ma lo schema `McpApiKey`, con l'omonima policy.
+
+| Aspetto | Valore |
+|---|---|
+| Header | `X-Api-Key`, confronto a tempo costante (digest SHA-256) |
+| Configurazione | `Mcp:ApiKey` (`Mcp__ApiKey` nel `.env`, almeno 32 caratteri) e `Mcp:OwnerId` (`Mcp__OwnerId`, Id `AspNetUsers`) |
+| Chiave mancante | `/mcp` rifiuta ogni richiesta; sotto i 32 caratteri l'avvio fallisce |
+| Identità | claim `NameIdentifier` = `Mcp:OwnerId`: alimenti e marche creati via MCP appartengono a quell'utente |
+| Rete | in Docker la porta è pubblicata solo su `127.0.0.1:5070`: raggiungibile solo dal PC di sviluppo |
+| Limite | rate limiting `mcp`: 60 richieste al minuto, oltre `429` |
+
+Dettagli dei tool: [endpoint-mcp.md](endpoint-mcp.md).
+
+---
+
+*Revisione v1.0 — 2026-12-02 03:52 — claude-sonnet-5-5*
