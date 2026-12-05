@@ -2,20 +2,21 @@
 
 Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette, li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero.
 
-I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app Android dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`.
+I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`. Un'app Android offline-first (`src/Dr.NutrizioNino.Android`) tiene il diario e crea ricette sul telefono e si sincronizza con il PC quando il telefono è nella Wi-Fi di casa.
 
-Backend Minimal API .NET 11 con EF Core e SQL Server 2025, frontend SPA Vue 3 con Naive UI, autenticazione JWT con ruoli `User` e `Admin`. API e frontend girano in due container Docker (`api` e `fe`, vedi `docker-compose.yml`).
+Backend Minimal API .NET 11 con EF Core e SQL Server 2025, frontend SPA Vue 3 con Naive UI, autenticazione JWT con ruoli `User` e `Admin` (più chiavi dedicate per app Android, dr-photodrop e MCP). API e frontend girano in due container Docker (`api` e `fe`, vedi `docker-compose.yml`).
 
-Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onboarding.md`](docs/onboarding.md).
+Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onboarding.md`](docs/onboarding.md). Per come sono fatti i componenti e perché: [`docs/architettura.md`](docs/architettura.md).
 
 ## Struttura del repository
 
 | Cartella | Contenuto |
 |----------|-----------|
-| `src/Dr.NutrizioNino.Api` | Backend Minimal API, server MCP su `/mcp`, `Dockerfile` |
+| `src/Dr.NutrizioNino.Api` | Backend Minimal API, server MCP su `/mcp`, sincronizzazione `api/v1/sync/*`, `Dockerfile` |
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (131); richiedono SQL Server raggiungibile e in CI non girano |
+| `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (204 casi da 105 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
@@ -30,6 +31,7 @@ Prerequisiti, configurazione locale e comandi completi sono in [`docs/onboarding
 | API in sviluppo (Scalar su `http://localhost:5083/scalar`) | `dotnet run --project src/Dr.NutrizioNino.Api` |
 | Frontend in sviluppo | `npm install` e `npm run dev` in `src/Dr.NutrizioNino.WebVue` |
 | API e frontend in Docker | `docker compose up -d --build` (serve un `.env`, modello in `.env.example`) |
+| App Android (APK di debug) | `.\gradlew.bat assembleDebug testDebugUnitTest lint` in `src/Dr.NutrizioNino.Android` (JDK 21 e Android SDK) |
 
 ## Integrazione continua
 
@@ -40,9 +42,9 @@ Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master
 | Backend (.NET 11) | `dotnet restore`, `dotnet format --verify-no-changes`, build in Release della solution |
 | Frontend (Vue 3) | `npm ci`, ESLint senza `--fix`, `npm run type-check`, `npm run build-only` |
 
-I test di integrazione non sono nel workflow: servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): Da verificare, in `.github/workflows/` c'è solo `ci.yml`.
+I test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-Ultimo tag: `v1.2.0`.
+Ultimo tag: `v1.2.1`.
 
 ## Documentazione
 
@@ -52,8 +54,10 @@ Ultimo tag: `v1.2.0`.
 |------|-----------|
 | [docs/card-Dr.NutrizioNino.Api.md](docs/card-Dr.NutrizioNino.Api.md) | Scheda del backend: stack, dipendenze, endpoint group, database, servizi esterni, hosting |
 | [docs/card-Dr.NutrizioNino.WebVue.md](docs/card-Dr.NutrizioNino.WebVue.md) | Scheda del frontend: stack, dipendenze, struttura, comandi |
+| [docs/card-Dr.NutrizioNino.Android.md](docs/card-Dr.NutrizioNino.Android.md) | Scheda dell'app Android: stack, dipendenze, database locale, regole, comandi |
+| [docs/architettura.md](docs/architettura.md) | Componenti, decisioni, flussi principali, modello dati, limiti noti |
 | [docs/onboarding.md](docs/onboarding.md) | Guida di ingresso: stack, avvio, struttura del codice, convenzioni, flusso di lavoro |
-| [docs/authentication.md](docs/authentication.md) | Flusso JWT, navigation guard, endpoint protetti, accesso di servizio |
+| [docs/authentication.md](docs/authentication.md) | Flusso JWT, navigation guard, endpoint protetti, chiavi di servizio, MCP e dispositivi |
 
 ### Endpoint API
 
@@ -76,6 +80,8 @@ Ultimo tag: `v1.2.0`.
 | [docs/endpoint-diary.md](docs/endpoint-diary.md) | Diario alimentare: voci, totali giornalieri, voci provvisorie da riconciliare |
 | [docs/endpoint-food-issues.md](docs/endpoint-food-issues.md) | Problemi sugli alimenti (solo backoffice, solo amministratori) |
 | [docs/endpoint-service.md](docs/endpoint-service.md) | Accesso di servizio per l'app dr-photodrop (header `X-Service-Key`) |
+| [docs/endpoint-sync.md](docs/endpoint-sync.md) | Sincronizzazione dell'app Android: pull incrementale con cursore, push idempotente (header `X-Device-Key`) |
+| [docs/endpoint-device-tokens.md](docs/endpoint-device-tokens.md) | Token dei dispositivi: genera, elenca, revoca |
 | [docs/endpoint-mcp.md](docs/endpoint-mcp.md) | Server MCP `nutrizionino` su `/mcp`: tool, autenticazione, flusso dalle foto |
 | [docs/endpoint-vision.md](docs/endpoint-vision.md) | Elenco dei provider LLM disponibili |
 | [docs/endpoint-status.md](docs/endpoint-status.md) | Stato del database e retry della connessione |
@@ -93,4 +99,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.1 — 2026-12-02 03:45 — claude-sonnet-5-5*
+*Revisione v2.2 — 2026-12-05 20:30 — claude-sonnet-5-5*

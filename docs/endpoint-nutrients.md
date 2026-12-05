@@ -46,7 +46,7 @@ Gli errori degli endpoint CRUD sono `ProblemDetails`; quelli di `aliases` sono o
 - **Riordino**: aggiorna `PositionOrder` solo per gli id trovati; id sconosciuti sono ignorati. Un `403` arriva a un utente autenticato non Admin. Non c'è un controllo esplicito di body vuoto o di valori duplicati.
 - **Eliminazione (`409`)**: il nutriente presente in almeno un alimento (`FoodsNutrients`) non si elimina ("Il nutriente è in uso e non può essere eliminato.").
 - **Alias**: `aiName` obbligatorio e al massimo 200 caratteri (`400` "AiName obbligatorio, max 200 caratteri."), `nutrientId` diverso da `Guid.Empty` (`400`), nutriente esistente (`404` "Nutriente non trovato."). Il nome viene normalizzato con `Trim`. È idempotente: se l'alias esiste già (indice `UNIQUE` su `AiName`) restituisce `201` con l'id esistente; in caso di richieste concorrenti recupera quello vincente.
-- **Rate limiting**: `POST /aliases` usa la policy `aliases` (10 richieste al minuto, finestra scorrevole), poi `429`.
+- **Rate limiting**: `POST /aliases` usa la policy `aliases` (10 richieste al minuto, finestra scorrevole **condivisa da tutti gli utenti**, non per utente), poi `429`.
 
 ## 4. Accesso di servizio e MCP
 
@@ -96,4 +96,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-05 19:55 — claude-sonnet-5-5 — limite di frequenza dichiarato come globale, non per utente*

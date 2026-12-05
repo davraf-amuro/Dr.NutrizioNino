@@ -31,7 +31,7 @@ I dati stanno nella tabella `FoodDiaryEntries`; i totali giornalieri vengono dal
 | GET | `/api/v1/diary/unresolved` | Voci provvisorie dell'utente, dalla più vecchia | — | `200` stesso formato della lista · `403` |
 | POST | `/api/v1/diary/entries` | Registra una voce. Come l'endpoint di servizio, ma `id` facoltativo (generato se manca); origine `web` | body `DiaryEntryRequest` | `201` `{ id, created }` · `400` · `403` · `409` |
 | PUT | `/api/v1/diary/entries/{id}` | Corregge o riconcilia una voce; i campi assenti restano invariati | `id` (route, Guid), body `DiaryEntryUpdateRequest` | `200` voce aggiornata · `400` · `403` · `404` |
-| DELETE | `/api/v1/diary/entries/{id}` | Elimina la voce | `id` (route, Guid) | `200` · `403` · `404` |
+| DELETE | `/api/v1/diary/entries/{id}` | Elimina la voce (cancellazione logica) | `id` (route, Guid) | `200` · `403` · `404` |
 
 Tutte le rotte rispondono anche `401` senza token. Con un `day` mancante o non valido il binding della query dà `400` (Da verificare il corpo della risposta).
 
@@ -68,7 +68,8 @@ Eseguite per prime, prima di leggere i dati; errore → `400` `ValidationProblem
 - **Errori di dominio (`400` `Voce di diario non valida`).** `foodId` inesistente o non visibile all'utente (alimenti senza proprietario o suoi), `sectionId` inesistente, `foodName` su una voce già riconciliata (per cambiare alimento si passa `foodId`).
 - **Idempotenza (`POST`).** Se l'`id` esiste già per lo stesso utente non si scrive nulla e la risposta riporta `created: false`; se appartiene a un altro utente → `409`. Nota: sul web la risposta di una voce già esistente ha comunque status `201` (il codice serializza sempre `201`); è l'endpoint di servizio a distinguere `201`/`200`.
 - **Voce di un altro utente.** `PUT` e `DELETE` rispondono `404`, come se non esistesse.
-- **Sezione.** Se `sectionId` manca la sezione si deduce dall'ora locale di `eatenAt` (Colazione < 11, Pranzo 11-15, Spuntino 15-18, Cena dalle 18) cercando per nome fra le sezioni attive; se il nome non c'è resta nulla. In `PUT`, una `sectionId` data deve esistere.
+- **Sezione.** Se `sectionId` manca la sezione si deduce con `Services/SectionClock.cs` dall'ora locale di `eatenAt` (con il suo offset): vince la sezione attiva con l'orario di inizio (`StartTime`) più alto non oltre l'ora del pasto. Se l'ora precede la prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario non si deduce nulla e la voce resta senza sezione. Esempio con gli orari attuali (solo indicativi): Colazione 05:00, Spuntino 10:00, Pranzo 12:00, Merenda 16:00, Cena 19:00, Pasto notturno 22:30; un pasto alle 13:05 va in Pranzo, uno alle 03:00 in Pasto notturno. In `PUT`, una `sectionId` data deve esistere.
+- **Cancellazione logica.** `DELETE` non rimuove la riga: imposta `IsDeleted` e un interceptor aggiorna `UpdatedAt`. La voce sparisce da tutte le letture (filtro globale) e il telefono la riceve come tombstone (`isDeleted`) nel pull del diario. L'`id` resta occupato: un `POST` con lo stesso `id` dello stesso utente risponde `created: false`.
 - **Riconciliazione.** `PUT` con `foodId` imposta l'alimento e copia il suo nome in `foodName`. `kcal` diventa valorizzato.
 - **`totals`.** Dalla vista `vw_DiaryDailyTotals`, ordinato per posizione del nutriente nella scheda alimento, solo valori maggiori di 0, arrotondati a 3 decimali; l'unità è quella di catalogo del nutriente. `target` viene dal fabbisogno dell'utente (`NutritionalTargets`) ed è `null` se non impostato.
 - **`kcal` di una voce.** Nutriente `Energia` dell'alimento × grammi ÷ quantità di riferimento dell'alimento; nullo per le voci provvisorie.
@@ -98,4 +99,4 @@ flowchart LR
 `DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio).
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: tabella delle validazioni, 400/403/404/409, deduzione della sezione, idempotenza*
+*Revisione v1.2 — 2026-12-05 19:30 — claude-sonnet-5-5 — regola di deduzione sezione con StartTime (SectionClock), cancellazione logica*

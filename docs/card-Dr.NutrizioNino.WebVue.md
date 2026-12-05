@@ -7,7 +7,7 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.2.0`
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.2.1`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -50,7 +50,7 @@ Intervalli dichiarati in `package.json`.
 | Cartella | Contenuto |
 |----------|-----------|
 | `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Diary, FoodIssues, Foods, Nutrients, Recipes, Supermarkets, Units, UserProfile, icons |
-| `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature (admin, auth, brands, categories, dailySimulations, diary, foodIssues, foods, nutrients, nutritionalTarget, recipes, sectionConfigs, supermarkets, units, userPreferences, userProfile) |
+| `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature (admin, auth, brands, categories, dailySimulations, deviceTokens, diary, foodIssues, foods, nutrients, nutritionalTarget, recipes, sectionConfigs, supermarkets, units, userPreferences, userProfile) |
 | `src/modules/<feature>/composables/` | Stato e logica riusabile della feature |
 | `src/Interfaces/<dominio>/` | Tipi TypeScript allineati ai DTO del backend |
 | `src/core/http/` | `apiClient` Axios, interceptor, `ApiError`, `tokenStorage` |
@@ -61,6 +61,8 @@ Intervalli dichiarati in `package.json`.
 | `nginx/` | Template di configurazione nginx del container `fe` |
 
 Il router ha 16 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
+
+La pagina profilo (`/profile`) contiene il pannello **Dispositivi** (`components/UserProfile/DeviceTokensPanel.vue`, modulo `modules/deviceTokens/`): genera, elenca e revoca i token `X-Device-Key` dell'app Android tramite `api/v1/device-tokens`. Il token in chiaro compare una sola volta, alla generazione. La pagina `/section-configs` (solo `Admin`) gestisce anche l'orario di inizio di ogni sezione del pasto, che l'API e l'app Android usano per proporre la sezione di un pasto. Il frontend non è un client dell'API `api/v1/sync/*`: la usa solo l'app Android ([card](card-Dr.NutrizioNino.Android.md)).
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -87,4 +89,4 @@ Il router ha 16 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pa
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.1 — 2026-12-02 03:57 — claude-sonnet-5-5 — pagine Diario e Problemi, container fe, versioni dal package.json*
+*Revisione v1.2 — 2026-12-05 19:34 — claude-sonnet-5-5*

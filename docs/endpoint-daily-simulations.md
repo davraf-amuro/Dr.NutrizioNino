@@ -40,7 +40,7 @@ Le sezioni sono gestite dal gruppo `Sections` (`endpoint-sections.md`); le sogli
 | POST | `/api/v1/daily-simulations/{id}/entries` | Aggiunge una voce a una sezione | `id`, body `{ sectionId, sourceType, sourceId, quantityGrams }` | `201` `{ id }` · `400` · `403` · `404` |
 | PUT | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Cambia la quantità di una voce e ricalcola i nutrienti | `id`, `entryId`, body `{ quantityGrams }` | `200` · `400` · `403` · `404` · `422` |
 | DELETE | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Rimuove una voce | `id`, `entryId` | `200` · `403` · `404` |
-| GET | `/api/v1/daily-simulations/compare` | Confronta i nutrienti di due simulazioni | `id1`, `id2` (query, Guid) | `200` `DailySimulationCompareDto` · `404` |
+| GET | `/api/v1/daily-simulations/compare` | Confronta i nutrienti di due simulazioni | `id1`, `id2` (query, Guid) | `200` `DailySimulationCompareDto` · `403` · `404` |
 
 Tutte le rotte rispondono anche `401` senza token valido.
 
@@ -94,4 +94,4 @@ flowchart LR
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: ownership 403/404, copia propria dei nutrienti, regole delle voci, confronto*
+*Revisione v1.2 — 2026-12-05 19:32 — claude-sonnet-5-5 — aggiunto 403 su compare (token senza id utente)*

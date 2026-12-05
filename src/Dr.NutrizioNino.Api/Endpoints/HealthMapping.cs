@@ -21,14 +21,14 @@ public static class HealthMapping
 
         group.MapGet("/", GetStatusAsync)
             .Produces<DatabaseStatusResponse>(StatusCodes.Status200OK)
-            .WithSummary("Stato del database")
+            .WithSummary("Database status")
             .WithDescription("Verifica live la raggiungibilità del database e restituisce lo stato corrente, l'ultimo errore e l'istante del controllo.")
             .WithName("GetStatus");
 
         group.MapPost("retry-database", RetryDatabaseAsync)
             .Produces<DatabaseStatusResponse>(StatusCodes.Status200OK)
             .Produces<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)
-            .WithSummary("Ritenta connessione al database")
+            .WithSummary("Retry the database connection")
             .WithDescription("Ritenta la connessione al database ed esegue il seed dei ruoli. 200 se il database è ora pronto, 503 se ancora non raggiungibile.")
             .WithName("RetryDatabase");
 

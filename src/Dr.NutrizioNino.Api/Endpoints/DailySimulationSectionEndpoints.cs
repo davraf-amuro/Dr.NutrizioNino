@@ -30,6 +30,7 @@ public static class DailySimulationSectionEndpoints
         })
             .WithName("GetSections")
             .WithSummary("Get all simulation sections")
+            .WithDescription("Returns all sections, active or not, ordered by display order. Requires JWT Bearer.")
             .Produces<IList<SimulationSectionDto>>(StatusCodes.Status200OK);
 
         // GET /active — solo sezioni attive — autenticato
@@ -40,6 +41,7 @@ public static class DailySimulationSectionEndpoints
         })
             .WithName("GetActiveSections")
             .WithSummary("Get active simulation sections")
+            .WithDescription("Returns only active sections, with their start time (null = never deduced). Requires JWT Bearer.")
             .Produces<IList<SimulationSectionDto>>(StatusCodes.Status200OK);
 
         // POST / — crea sezione — AdminOnly
@@ -82,6 +84,7 @@ public static class DailySimulationSectionEndpoints
         })
             .WithName("ReorderSections")
             .WithSummary("Reorder simulation sections")
+            .WithDescription("Sets the display order from the list of section ids and positions. Admin only.")
             .Produces(StatusCodes.Status200OK)
             .RequireAuthorization("AdminOnly");
 
@@ -125,6 +128,7 @@ public static class DailySimulationSectionEndpoints
         })
             .WithName("DeleteSection")
             .WithSummary("Soft-delete a simulation section")
+            .WithDescription("Deactivates the section (logical delete): it frees its start time and no longer appears among the active ones. 404 when it does not exist. Admin only.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization("AdminOnly");

@@ -62,6 +62,9 @@ try
         options.AddDocumentTransformer<AddDocumentInformations>();
         //avviso Openapi che deve tener conto degli headers di sicurezza (per la UI)
         options.AddOperationTransformer<AddHeaders>();
+        //documento gli schemi di autenticazione (JWT, X-Device-Key, X-Service-Key) e quale vale per ogni operazione
+        options.AddDocumentTransformer<AddSecurity>();
+        options.AddOperationTransformer<AddSecurity>();
         options.AddOperationTransformer<AddGenericsInformations>();
         options.AddDefaultProblemDetailsResponse();
     });

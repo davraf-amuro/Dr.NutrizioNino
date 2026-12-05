@@ -1,7 +1,7 @@
 # Card: Dr.NutrizioNino.Api
 
-**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM e un server MCP per caricare alimenti dalle foto.
-Espone 19 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of Measures`, `Supermarkets`, `Categories`, `Auth`, `Admin`, `UserProfile`, `Users`, `NutritionalTarget`, `DailySimulations`, `Sections`, `Diary`, `FoodIssues`, `Service`, `Vision`, `Status`) più l'endpoint MCP `/mcp`.
+**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM, un server MCP per caricare alimenti dalle foto e la sincronizzazione offline-first con l'app Android.
+Espone 21 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of Measures`, `Supermarkets`, `Categories`, `Auth`, `Admin`, `UserProfile`, `Users`, `NutritionalTarget`, `DailySimulations`, `Sections`, `Diary`, `FoodIssues`, `Service`, `DeviceTokens`, `Sync`, `Vision`, `Status`) più l'endpoint MCP `/mcp`.
 
 ## Identificazione
 - **Progetto:** Dr.NutrizioNino.Api
@@ -10,7 +10,7 @@ Espone 19 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Minimal API (.NET 11)
 - **Pattern Architetturale:** Minimal API + Service + Repository + Scalar
-- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.2.0`
+- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.2.1`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -42,6 +42,8 @@ Espone 19 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 | `Diary` | `Endpoints/DiaryEndpoints.cs` | `api/v1/diary` | Diary |
 | `FoodIssues` | `Endpoints/FoodIssuesEndpoints.cs` | `api/v1/food-issues` | FoodIssues |
 | `Service` | `Endpoints/ServiceEndpoints.cs` | `api/v1/service` | Service |
+| `DeviceTokens` | `Endpoints/DeviceTokenEndpoints.cs` | `api/v1/device-tokens` | DeviceTokens |
+| `Sync` | `Endpoints/SyncEndpoints.cs` | `api/v1/sync` | Sync |
 | `Vision` | `Endpoints/VisionProvidersMapping.cs` | `api/v1/vision` | Vision |
 | `Status` | `Endpoints/HealthMapping.cs` | `api/v1/status` | Status |
 | MCP (10 tool, vedi [endpoint-mcp.md](endpoint-mcp.md)) | `Mcp/NutrizioNinoTools.cs` | `/mcp` | — |
@@ -77,7 +79,7 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 |-----------------------|---------------|------|-------------|----------|--------------|
 | `ConnectionStrings:DrNutrizioNinoSql` | `DrNutrizioNino` | SQL Server 2025 | da `appsettings.local.json` o `.env` | da `appsettings.local.json` o `.env` | EF Core 11 |
 
-> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>`. In ambiente Development sono attivi `EnableSensitiveDataLogging` e `EnableDetailedErrors`. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF. Tabelle recenti: `FoodIssues`, `FoodDiaryEntries` e la vista `vw_DiaryDailyTotals`.
+> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>` con `EnableRetryOnFailure` (6 tentativi, attesa massima 30 s, costanti in `Infrastructure/SqlResilience.cs`): le transazioni manuali stanno dentro la execution strategy. `EnableSensitiveDataLogging`, `EnableDetailedErrors` e il log SQL su console sono attivi solo in Development, perché stampano i valori dei parametri. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF (ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time`, `2026-12-05_section-start-time-unique`). Tabelle recenti: `FoodIssues`, `FoodDiaryEntries`, `DeviceTokens` e la vista `vw_DiaryDailyTotals`. `Foods`, `Recipes` e `FoodDiaryEntries` hanno `UpdatedAt` e `IsDeleted` (cancellazione logica con filtro globale EF): `SyncTimestampInterceptor` aggiorna `UpdatedAt` a ogni salvataggio, anche sul padre quando cambia una riga figlia.
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -91,11 +93,13 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 |--------|---------|------|
 | Frontend `Dr.NutrizioNino.WebVue` | JWT Bearer | Backoffice e app web |
 | App Android dr-photodrop | header `X-Service-Key`, policy `ServiceOnly` | Endpoint `api/v1/service/*`: elenchi di scelta e voci di diario |
+| App Android Dr.NutrizioNino ([card](card-Dr.NutrizioNino.Android.md)) | header `X-Device-Key`, policy `DeviceOnly` | Endpoint `api/v1/sync/*`, in LAN sulla porta `5076`; il token si genera dalla pagina profilo (`api/v1/device-tokens`, JWT) |
 | Claude Code (skill `dr-inbox-alimenti`, server MCP `nutrizionino`) | header `X-Api-Key`, policy `McpApiKey` | Endpoint `/mcp`, solo da `127.0.0.1` |
 
 ## Configurazione e Hosting
 - **Entrypoint:** `src/Dr.NutrizioNino.Api/Program.cs`
-- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porta 8080), servizio `api` di `docker-compose.yml`, porta `127.0.0.1:5070` → `8080`; nel container l'ambiente è `Production`
+- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porta 8080), servizio `api` di `docker-compose.yml`; nel container l'ambiente è `Production`
+- **Porte pubblicate:** `127.0.0.1:5070` → `8080` (solo da questo PC, usata dal server MCP) e `5076` → `8080` in LAN per il telefono, con regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato
 - **Ambiente Test:** non pubblicato
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`, accesso dal browser tramite il container `fe` di nginx); ambiente dedicato: Da verificare
 - **URL Scalar (dev):** `http://localhost:5083/scalar` (profilo `http`), `https://localhost:7048` (profilo `https`)
@@ -110,13 +114,14 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 ## Sicurezza e resilienza
 - **Autenticazione utenti:** JWT Bearer HMAC-SHA256, chiave da `Jwt:Secret`, `ClockSkew` 5 minuti
 - **Autenticazione MCP:** schema `McpApiKey`, header `X-Api-Key` confrontato a tempo costante con `Mcp:ApiKey`; vale solo per `/mcp`
+- **Autenticazione dispositivi (app Android):** schema `DeviceKey`, header `X-Device-Key`; il token (256 bit casuali, Base64Url) è confrontato per hash SHA-256 con la tabella `DeviceTokens` (nel DB non c'è mai il token in chiaro); un token revocato o sconosciuto non autentica; il claim `NameIdentifier` è l'utente del token, mai un `userId` del body. Dettagli in [authentication.md](authentication.md)
 - **Autenticazione di servizio:** schema `ServiceApiKey`, header `X-Service-Key`, chiave `Service:ApiKey` e utente `Service:OwnerId`; senza uno dei due gli endpoint `service/*` rispondono `401`
-- **Autorizzazione:** policy `AdminOnly` (ruolo `Admin`), `McpApiKey`, `ServiceOnly`; ruoli seedati all'avvio. Le scritture dei cataloghi richiedono autenticazione
-- **Validazione input:** validatori espliciti `IValidator<T>` in `Validators/` (diario, problemi, ricette, bozza alimento, confronto ricette, profilo)
+- **Autorizzazione:** policy `AdminOnly` (ruolo `Admin`), `McpApiKey`, `ServiceOnly`, `DeviceOnly`; ruoli seedati all'avvio. Le scritture dei cataloghi richiedono autenticazione
+- **Validazione input:** validatori espliciti `IValidator<T>` in `Validators/` (diario, problemi, ricette, bozza alimento, confronto ricette, profilo, nome del dispositivo, query e batch di sincronizzazione)
 - **CORS:** policy `permitGetPost`, origini da `AllowedOrigins`, credenziali ammesse
-- **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min, `mcp` 60 req/min; rifiuto con `429`
+- **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min, `mcp` 60 req/min; rifiuto con `429`. Gli endpoint `sync/*` non hanno un limite dedicato
 - **Avvio degradato:** se il database non è raggiungibile l'API parte comunque; stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`
 - **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi
 
 ---
-*Revisione v1.2 — 2026-12-02 03:55 — claude-sonnet-5-5 — .NET 11, 19 endpoint group, 10 tool MCP, accesso di servizio, Docker*
+*Revisione v1.3 — 2026-12-05 19:30 — claude-sonnet-5-5*

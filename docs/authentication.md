@@ -6,6 +6,15 @@ Il sistema di autenticazione si basa su **JWT (JSON Web Token)** trasportato via
 
 L'autorizzazione è basata su **ruoli**: `User` e `Admin`. Gli endpoint protetti usano `.RequireAuthorization()` o la policy `AdminOnly`.
 
+Accanto al JWT degli utenti ci sono tre schemi a chiave, ciascuno valido per un solo gruppo di endpoint e con una chiave diversa:
+
+| Schema | Header | Endpoint | Chi lo usa | Identità |
+|--------|--------|----------|------------|----------|
+| JWT Bearer | `Authorization: Bearer` | tutti gli altri | Frontend web | l'utente che ha fatto login |
+| `DeviceKey` (policy `DeviceOnly`) | `X-Device-Key` | `api/v1/sync/*` | App Android Dr.NutrizioNino | l'utente proprietario del token del dispositivo |
+| `ServiceApiKey` (policy `ServiceOnly`) | `X-Service-Key` | `api/v1/service/*` | App dr-photodrop | `Service:OwnerId` |
+| `McpApiKey` (policy `McpApiKey`) | `X-Api-Key` | `/mcp` | Server MCP `nutrizionino` (Claude Code) | `Mcp:OwnerId` |
+
 > **Nota:** La versione precedente usava cookie `httpOnly`. Il sistema è stato migrato a localStorage + header per semplificare il flusso cross-origin in sviluppo. Le implicazioni di sicurezza sono descritte in fondo.
 
 ---
@@ -212,6 +221,18 @@ Il middleware Identity non redirige a `/Account/Login`. Restituisce `401` o `403
 
 L'interceptor Axios su 401 chiama `resetAuth()` e redirige a `/login?redirect=<path>&reason=session_expired`.
 
+### Come l'OpenAPI descrive l'autenticazione
+
+Il transformer `src/Dr.NutrizioNino.Api/Transformers/AddSecurity.cs` dichiara nel documento `/openapi/v1.json` tre schemi di sicurezza e assegna a ogni operazione quello che vale davvero, leggendo i metadati di autorizzazione dell'endpoint.
+
+| Schema OpenAPI | Header | Usato da |
+|---|---|---|
+| `Bearer` | `Authorization: Bearer <jwt>` | Frontend web, endpoint standard e `AdminOnly` |
+| `DeviceKey` | `X-Device-Key` | App Android, `api/v1/sync/*` |
+| `ServiceKey` | `X-Service-Key` | dr-photodrop, endpoint di servizio |
+
+Le operazioni protette dichiarano anche la risposta `401`; quelle `AdminOnly` anche `403`. Gli endpoint anonimi restano senza schema. Così Scalar mostra il campo giusto per provare ogni chiamata.
+
 ---
 
 ## Configurazione
@@ -247,11 +268,12 @@ La policy `permitGetPost` ammette le origini in `AllowedOrigins` con i metodi `G
 | Aspetto | Stato attuale | Impatto |
 |---|---|---|
 | XSS e localStorage | Token leggibile da JS — rischio se XSS presente | Medio |
-| Revoca token | I JWT emessi non sono revocabili prima della scadenza | Medio |
+| Revoca token | I JWT emessi non sono revocabili prima della scadenza; i token dei dispositivi invece si revocano subito | Medio |
 | Refresh token | Nessuno — re-login manuale dopo 8 ore | Basso |
 | Brute-force login | Nessun rate limiting sull'endpoint `/login` | Medio |
 | Issuer/Audience | `ValidateIssuer` e `ValidateAudience` disabilitati | Basso |
 | Audit log | Login/logout/cambio ruolo non tracciati separatamente | Basso |
+| Rete del telefono | `api/v1/sync/*` viaggia in HTTP in chiaro nella LAN domestica; nessun rate limit dedicato | Basso |
 
 ---
 
@@ -268,6 +290,30 @@ Gli endpoint `api/v1/service/*` non usano il JWT degli utenti ma lo schema `Serv
 | Separazione | chiave diversa da `Mcp__ApiKey`; la chiave di servizio non apre gli endpoint JWT e viceversa |
 
 Dettagli degli endpoint: [endpoint-service.md](endpoint-service.md).
+
+---
+
+## Accesso dei dispositivi (app Android)
+
+Gli endpoint `api/v1/sync/*` non usano il JWT degli utenti ma lo schema `DeviceKey`, con la policy `DeviceOnly`. A differenza della chiave di servizio, ogni dispositivo ha un **token proprio**, legato a un utente e revocabile.
+
+| Aspetto | Valore |
+|---|---|
+| Header | `X-Device-Key` |
+| Generazione | pagina profilo del web, sezione "Dispositivi" (`POST api/v1/device-tokens`, con il JWT dell'utente): 32 byte casuali in Base64Url (43 caratteri) |
+| Conservazione | nel DB c'è solo l'**SHA-256** del token (`DeviceTokens.TokenHash`, indice univoco); il token in chiaro compare **una sola volta**, nella risposta di creazione, e non si può più recuperare |
+| Verifica | l'handler (`DeviceAuth/DeviceKeyAuthenticationHandler.cs`) calcola l'hash dell'header e cerca la riga con `RevokedAt` nullo; header assente, ripetuto, vuoto o più lungo di 128 caratteri: non autenticato |
+| Identità | claim `NameIdentifier` = utente del token, claim `Name` = nome del dispositivo; il perimetro (tutti gli alimenti e le ricette, solo il proprio diario) si ricava da qui, mai da un `userId` nel body |
+| Revoca | `DELETE api/v1/device-tokens/{id}` (o il pulsante nella pagina profilo): dalla richiesta successiva l'app riceve 401 e mostra "Token non valido o revocato". Si revoca solo un dispositivo proprio; un id altrui dà 404 |
+| Elenco | `GET api/v1/device-tokens`: dispositivi dell'utente, anche revocati, senza mai il token |
+| Limite | al massimo 10 dispositivi attivi per utente (oltre, 409); nome da 1 a 50 caratteri |
+| Ultimo uso | `LastUsedAt` si aggiorna al massimo una volta ogni 5 minuti, per non scrivere a ogni richiesta |
+| Cancellazione utente | i token dell'utente si cancellano a cascata |
+| Rete | l'API è in LAN sulla porta `5076`, in HTTP senza cifratura: scelta dichiarata del piano per la rete domestica |
+
+Il token resta sul telefono cifrato con una chiave dell'Android Keystore e non viene mai scritto nei log.
+
+Dettagli degli endpoint: [endpoint-sync.md](endpoint-sync.md) (sincronizzazione) e [endpoint-device-tokens.md](endpoint-device-tokens.md) (gestione dei token).
 
 ---
 
@@ -288,4 +334,4 @@ Dettagli dei tool: [endpoint-mcp.md](endpoint-mcp.md).
 
 ---
 
-*Revisione v1.0 — 2026-12-02 03:52 — claude-sonnet-5-5*
+*Revisione v1.1 — 2026-12-05 20:22 — claude-sonnet-5-5*

@@ -139,7 +139,7 @@ public static class SyncEndpoints
         })
             .WithName("PostSyncDiary")
             .WithSummary("Push diary changes from the phone")
-            .WithDescription("Batch of 1 to 200 changes (add, correct, delete), idempotent on entry id; the owner is always the token's user and source is android. Per item result in the same order: created, updated, deleted, unchanged (already applied, or the server version is newer than modifiedAt) or rejected (invalid data, or id used by another user). Without foodId the entry is provisional and foodName is required; section is deduced from the local hour of eatenAt when missing. Requires X-Device-Key.")
+            .WithDescription("Batch of 1 to 200 changes (add, correct, delete), idempotent on entry id; the owner is always the token's user and source is android. Per item result in the same order: created, updated, deleted, unchanged (already applied, or the server version is newer than modifiedAt) or rejected (invalid data, or id used by another user). Without foodId the entry is provisional and foodName is required; when sectionId is missing the section is deduced from the local time of eatenAt: the active section with the highest start time not after it (before the first one, the last one applies; sections without start time are never deduced). Requires X-Device-Key.")
             .Produces<SyncPushResultDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 

@@ -53,8 +53,8 @@ public static class FoodVisionMapping
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .ProducesProblem(StatusCodes.Status429TooManyRequests)
-        .WithSummary("Estrai nutrienti da immagine")
-        .WithDescription("Invia un'immagine in base64 e il provider LLM scelto; riceve i nutrienti estratti con ExtractionStatus e il JSON grezzo del provider. Max 3 richieste al minuto per utente.")
+        .WithSummary("Extract nutrients from an image")
+        .WithDescription("Sends a base64 image and the chosen LLM provider; returns the extracted nutrients with ExtractionStatus and the raw provider JSON. 400 when image or provider key is missing, 422 when no nutrient is recognised. Rate limit: 3 requests per minute, shared by all users (429 beyond). Requires JWT Bearer.")
         .WithName("ExtractNutrientsFromImage");
 
         return endpoints;
