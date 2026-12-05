@@ -16,5 +16,11 @@ public class DailySimulationSectionConfiguration : IEntityTypeConfiguration<Dail
         entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
         entity.Property(e => e.IsActive).HasDefaultValue(true);
         entity.Property(e => e.StartTime).HasColumnType("time(0)");
+
+        // Sezioni globali: due sezioni attive non possono avere lo stesso orario di inizio (SectionClock).
+        // Indice creato da schema-migrations/2026-12-05_section-start-time-unique.sql
+        entity.HasIndex(e => e.StartTime, "UX_DailySimulationSections_StartTime")
+            .IsUnique()
+            .HasFilter("[StartTime] IS NOT NULL AND [IsActive] = 1");
     }
 }

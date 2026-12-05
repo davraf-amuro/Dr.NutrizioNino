@@ -30,6 +30,9 @@ data class NutrientLine(
     val positionOrder: Int,
 )
 
+/** Id e nome di una ricetta, per i controlli sui nomi. */
+data class RecipeIdName(val id: String, val name: String)
+
 @Dao
 interface LookupDao {
     @Query("SELECT * FROM sections ORDER BY sortOrder") fun observeSections(): Flow<List<SectionEntity>>
@@ -160,8 +163,11 @@ interface RecipeDao {
 
     @Query("SELECT COUNT(*) FROM recipes WHERE pending = 1") fun observePendingCount(): Flow<Int>
 
-    @Query("UPDATE recipes SET pending = 0, lastError = :error WHERE id = :id")
-    suspend fun clearPending(id: String, error: String?)
+    /** Toglie dall'outbox solo se la ricetta non è stata modificata di nuovo nel frattempo; ritorna le righe toccate. */
+    @Query("UPDATE recipes SET pending = 0, lastError = :error WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun clearPending(id: String, updatedAt: Long, error: String?): Int
+
+    @Query("SELECT id, name FROM recipes") suspend fun idsAndNames(): List<RecipeIdName>
 }
 
 @Dao

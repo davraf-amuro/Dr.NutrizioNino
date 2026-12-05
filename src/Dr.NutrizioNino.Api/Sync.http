@@ -27,20 +27,21 @@ X-Device-Key: {{deviceKey}}
 
 ###
 
-### Alimenti (tutti) dopo un istante — atteso 200; senza since restituisce tutto
-GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/foods?since=2026-12-01T00:00:00Z&page=0
+### Alimenti (tutti) dopo un istante — atteso 200; senza since restituisce tutto.
+### Pagina successiva: aggiungere &cursor=<nextCursor della risposta> (keyset; page è ignorato se c'è il cursore)
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/foods?since=2026-12-01T00:00:00Z
 X-Device-Key: {{deviceKey}}
 
 ###
 
 ### Ricette (tutte) dopo un istante — atteso 200
-GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/recipes?since=2026-12-01T00:00:00Z&page=0
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/recipes?since=2026-12-01T00:00:00Z
 X-Device-Key: {{deviceKey}}
 
 ###
 
 ### Diario dell'utente del token dopo un istante — atteso 200
-GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/diary?since=2026-12-01T00:00:00Z&page=0
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/diary?since=2026-12-01T00:00:00Z
 X-Device-Key: {{deviceKey}}
 
 ###

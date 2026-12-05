@@ -86,8 +86,10 @@ try
         options.AddInterceptors(new SyncTimestampInterceptor());
         if (builder.Environment.IsDevelopment())
         {
+            // Valori dei parametri SQL e log su console: solo in Development, mai in produzione (dati personali nei log)
             options.EnableSensitiveDataLogging();
             options.EnableDetailedErrors();
+            options.LogTo(Console.WriteLine, LogLevel.Information);
         }
     });
 

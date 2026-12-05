@@ -1,11 +1,25 @@
 using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Models.Dto;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace Dr.NutrizioNino.Api.Services;
 
 public class DailySimulationSectionService(DrRepository drRepository)
 {
+    /// <summary>Nome dell'indice univoco filtrato sull'orario delle sezioni attive (schema-migrations/2026-12-05_section-start-time-unique.sql).</summary>
+    public const string StartTimeUniqueIndexName = "UX_DailySimulationSections_StartTime";
+
+    // Numeri SQL Server di violazione di indice univoco / vincolo UNIQUE
+    private const int SqlUniqueIndexViolation = 2601;
+    private const int SqlUniqueConstraintViolation = 2627;
+
+    /// <summary>True se l'eccezione di salvataggio è la violazione dell'indice univoco sull'orario di inizio (race fra due richieste).</summary>
+    public static bool IsStartTimeConflict(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: SqlUniqueIndexViolation or SqlUniqueConstraintViolation } sql
+        && sql.Message.Contains(StartTimeUniqueIndexName, StringComparison.OrdinalIgnoreCase);
+
     public async Task<IList<SimulationSectionDto>> GetAllAsync(CancellationToken ct = default) =>
         await drRepository.GetSectionsAsync(ct).ConfigureAwait(false);
 

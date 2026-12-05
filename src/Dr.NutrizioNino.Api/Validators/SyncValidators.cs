@@ -3,11 +3,15 @@ using Dr.NutrizioNino.Api.Models;
 
 namespace Dr.NutrizioNino.Api.Validators;
 
-/// <summary>Parametri di un pull (<c>since</c> e <c>page</c>) così come arrivano dalla query string.</summary>
-public sealed record SyncPullQuery(string? Since, int Page)
+/// <summary>Parametri di un pull (<c>since</c>, <c>page</c>, <c>cursor</c>) così come arrivano dalla query string.</summary>
+public sealed record SyncPullQuery(string? Since, int Page, string? Cursor = null)
 {
     /// <summary>Tetto alla pagina richiesta: oltre non si arriverebbe mai con il volume dei dati di casa.</summary>
     public const int MaxPage = 100_000;
+
+    /// <summary>Cursore keyset interpretato; null se assente o non valido (vedi il validatore). Se presente, <see cref="Page"/> è ignorato.</summary>
+    public SyncCursor? CursorValue =>
+        !string.IsNullOrWhiteSpace(Cursor) && SyncCursor.TryParse(Cursor, out var parsed) ? parsed : null;
 
     /// <summary>Interpreta <see cref="Since"/> come istante UTC; null se assente o non valido (vedi il validatore).</summary>
     public DateTime? SinceUtc =>
@@ -28,6 +32,11 @@ public class SyncPullQueryValidator : IValidator<SyncPullQuery>
         if (!string.IsNullOrWhiteSpace(input.Since) && input.SinceUtc is null)
         {
             errors["since"] = ["since must be an ISO 8601 date-time (UTC, e.g. 2026-12-04T10:00:00Z)."];
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Cursor) && input.CursorValue is null)
+        {
+            errors["cursor"] = ["cursor must be the nextCursor value returned by the previous page (e.g. 2026-12-04T10:00:00.0000000Z|3f2b8c1e-0000-0000-0000-000000000001)."];
         }
 
         if (input.Page is < 0 or > SyncPullQuery.MaxPage)

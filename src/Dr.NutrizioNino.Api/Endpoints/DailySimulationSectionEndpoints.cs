@@ -3,12 +3,17 @@ using Asp.Versioning.Builder;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Models.Dto;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TinyHelpers.AspNetCore.Extensions;
 
 namespace Dr.NutrizioNino.Api.Endpoints;
 
 public static class DailySimulationSectionEndpoints
 {
+    // Stesso 400 per il controllo applicativo e per la violazione dell'indice univoco (race fra due richieste)
+    private static IResult StartTimeConflictProblem() =>
+        TypedResults.Problem(new ProblemDetails { Title = "Orario non valido", Status = 400, Detail = "Un'altra sezione attiva ha già questo orario di inizio." });
+
     public static IEndpointRouteBuilder MapsDailySimulationSectionEndpoints(this IEndpointRouteBuilder endpoints, ApiVersionSet versionSet)
     {
         var group = endpoints.MapGroup("api/v{version:apiVersion}/sections")
@@ -48,11 +53,19 @@ public static class DailySimulationSectionEndpoints
             // Due sezioni attive con lo stesso orario renderebbero ambigua la deduzione dall'ora
             if (await service.HasStartTimeConflictAsync(dto.StartTime, null, ct))
             {
-                return TypedResults.Problem(new ProblemDetails { Title = "Orario non valido", Status = 400, Detail = "Un'altra sezione attiva ha già questo orario di inizio." });
+                return StartTimeConflictProblem();
             }
 
-            var id = await service.CreateAsync(dto.Name, dto.StartTime, ct);
-            return Results.Created($"api/v1/sections/{id}", new { id });
+            try
+            {
+                var id = await service.CreateAsync(dto.Name, dto.StartTime, ct);
+                return Results.Created($"api/v1/sections/{id}", new { id });
+            }
+            catch (DbUpdateException ex) when (DailySimulationSectionService.IsStartTimeConflict(ex))
+            {
+                // Race: un'altra richiesta ha preso lo stesso orario fra il controllo e il salvataggio
+                return StartTimeConflictProblem();
+            }
         })
             .WithName("CreateSection")
             .WithSummary("Create a new simulation section")
@@ -82,10 +95,19 @@ public static class DailySimulationSectionEndpoints
 
             if (await service.HasStartTimeConflictAsync(dto.StartTime, id, ct))
             {
-                return TypedResults.Problem(new ProblemDetails { Title = "Orario non valido", Status = 400, Detail = "Un'altra sezione attiva ha già questo orario di inizio." });
+                return StartTimeConflictProblem();
             }
 
-            var found = await service.UpdateAsync(id, dto.Name, dto.StartTime, ct);
+            bool found;
+            try
+            {
+                found = await service.UpdateAsync(id, dto.Name, dto.StartTime, ct);
+            }
+            catch (DbUpdateException ex) when (DailySimulationSectionService.IsStartTimeConflict(ex))
+            {
+                return StartTimeConflictProblem();
+            }
+
             return found ? Results.Ok() : TypedResults.Problem(new ProblemDetails { Title = "Not Found", Status = 404, Detail = "Sezione non trovata." });
         })
             .WithName("UpdateSection")

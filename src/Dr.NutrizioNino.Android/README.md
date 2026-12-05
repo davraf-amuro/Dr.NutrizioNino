@@ -47,7 +47,7 @@ Contratto: `api/v1/sync/*` con header `X-Device-Key` (vedi `src/Dr.NutrizioNino.
 Ordine di un giro: push diario, push ricette, pull lookups, pull alimenti, pull ricette, pull diario.
 
 - **Modifiche locali**: ogni voce di diario o ricetta nuova/corretta/eliminata resta "da inviare" (outbox = flag `pending` su Room) finché il PC non risponde. Esiti `created/updated/deleted/unchanged` la tolgono dall'outbox; `rejected` la toglie ma mostra il motivo sulla voce. `unchanged` (il PC ha una versione più recente) fa rifare il pull completo del diario.
-- **Pull incrementale**: `since` = `serverTime` della pagina 0, salvato solo a giro finito. Le righe `isDeleted` vengono rimosse in locale. Una voce con modifiche ancora in outbox non viene mai sovrascritta dal pull.
+- **Pull incrementale**: pagine richieste con `?since=<ISO>&cursor=<opaco>` (prima pagina senza cursore, poi `nextCursor` finché `hasMore`); `since` = `serverTime` della prima pagina, salvato solo a giro finito. Una riga illeggibile viene registrata nel log (tipo e id) e fa fallire il giro. Limiti locali allineati al server: grammi del diario 0,1-5000; ricette fino a 9999,99 g e 100 ingredienti, nome univoco. Una ricetta rifiutata dal PC si può correggere e reinviare oppure eliminare (solo sul telefono). Le righe `isDeleted` vengono rimosse in locale. Una voce con modifiche ancora in outbox non viene mai sovrascritta dal pull.
 - **Quando**: WorkManager, rete non a consumo (Wi-Fi): un lavoro dopo ogni modifica e uno periodico ogni 30 minuti; più il pulsante manuale.
 - **PC spento o irraggiungibile**: nessun errore invasivo, solo l'indicatore "N da inviare · Ultima sincronizzazione: ...". **401**: messaggio "Token non valido o revocato" nelle impostazioni, senza ritentare a raffica.
 

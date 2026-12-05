@@ -72,8 +72,6 @@ fun formatNumber(value: Double, maxDecimals: Int = 1): String {
 
 fun formatKcal(value: Double): String = "${formatNumber(value, 0)} kcal"
 
-fun parseGrams(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-
 private val dateTimeFormat = DateTimeFormatter.ofPattern("d MMM yyyy 'alle' HH:mm", ItalianLocale)
 private val dateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", ItalianLocale)
 
@@ -115,12 +113,20 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun GramsField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = "Quantità (g)") {
+fun GramsField(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Quantità (g)",
+    error: String? = null,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { msg -> { Text(msg) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
     )

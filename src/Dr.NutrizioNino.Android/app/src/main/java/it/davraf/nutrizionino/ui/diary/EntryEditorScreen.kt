@@ -37,13 +37,13 @@ import it.davraf.nutrizionino.Config
 import it.davraf.nutrizionino.NutrizioNinoApp
 import it.davraf.nutrizionino.data.AppRepository
 import it.davraf.nutrizionino.data.db.FoodEntity
+import it.davraf.nutrizionino.domain.GramsRules
 import it.davraf.nutrizionino.domain.SectionPicker
 import it.davraf.nutrizionino.domain.SectionRef
 import it.davraf.nutrizionino.ui.components.FoodPicker
 import it.davraf.nutrizionino.ui.components.GramsField
 import it.davraf.nutrizionino.ui.components.containerViewModel
 import it.davraf.nutrizionino.ui.components.formatNumber
-import it.davraf.nutrizionino.ui.components.parseGrams
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -117,11 +117,11 @@ class EntryEditorViewModel(
     }
 
     fun canSave(f: EntryForm = _form.value): Boolean =
-        parseGrams(f.gramsText) != null && (f.food != null || (f.provisional && f.provisionalName.isNotBlank()))
+        GramsRules.parseDiary(f.gramsText) != null && (f.food != null || (f.provisional && f.provisionalName.isNotBlank()))
 
     fun save(onDone: () -> Unit) {
         val f = _form.value
-        val grams = parseGrams(f.gramsText) ?: return
+        val grams = GramsRules.parseDiary(f.gramsText) ?: return
         if (!canSave(f)) return
         viewModelScope.launch {
             repo.saveEntry(entryId, day, f.time, f.sectionId, f.food, f.provisionalName, grams)
@@ -184,7 +184,7 @@ fun EntryEditorScreen(day: LocalDate, entryId: String?, onClose: () -> Unit, con
                     Text(form.food?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
                 }
                 TextButton(onClick = vm::changeFood, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cambia alimento") }
-                GramsField(form.gramsText, vm::setGrams, Modifier.fillMaxWidth())
+                GramsField(form.gramsText, vm::setGrams, Modifier.fillMaxWidth(), error = GramsRules.diaryError(form.gramsText))
 
                 Column {
                     Text("Pasto", style = MaterialTheme.typography.labelLarge)

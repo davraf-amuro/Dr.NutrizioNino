@@ -34,7 +34,7 @@ public static class SyncEndpoints
         })
             .WithName("GetSyncLookups")
             .WithSummary("Lookups for the Android app")
-            .WithDescription("Active meal sections (display order), units of measure, nutrient catalog (card order) and brands, always complete, plus serverTime. Requires X-Device-Key.")
+            .WithDescription("Active meal sections (display order), units of measure, nutrient catalog (card order) and brands, always complete, plus serverTime (now minus a few seconds of safety margin). Requires X-Device-Key.")
             .Produces<SyncLookupsDto>(StatusCodes.Status200OK);
 
         group.MapGet("foods", async (
@@ -43,9 +43,10 @@ public static class SyncEndpoints
             ClaimsPrincipal user,
             [FromQuery] string? since,
             [FromQuery] int? page,
+            [FromQuery] string? cursor,
             CancellationToken ct) =>
         {
-            var query = new SyncPullQuery(since, page ?? 0);
+            var query = new SyncPullQuery(since, page ?? 0, cursor);
             var validation = validator.Validate(query);
             if (!validation.IsValid)
             {
@@ -54,12 +55,12 @@ public static class SyncEndpoints
 
             var userId = user.GetUserId();
             return userId.HasValue
-                ? Results.Ok(await service.GetFoodsAsync(userId.Value, query.SinceUtc, query.Page, ct))
+                ? Results.Ok(await service.GetFoodsAsync(userId.Value, query.SinceUtc, query.Page, query.CursorValue, ct))
                 : Results.Forbid();
         })
             .WithName("GetSyncFoods")
             .WithSummary("Foods changed since a point in time")
-            .WithDescription("All foods (including private ones of other users, read-only) with updatedAt > since, deleted ones included as tombstones (isDeleted = true), ordered by (updatedAt, id), 500 per page. Without since returns everything. Use serverTime of the first page as the next since and keep asking pages while hasMore. Requires X-Device-Key.")
+            .WithDescription("All foods (including private ones of other users, read-only) with updatedAt > since, deleted ones included as tombstones (isDeleted = true), ordered by (updatedAt, id), 500 per page (keyset pagination). Without since returns everything. Pass nextCursor of the previous page as cursor (page is ignored when cursor is present; malformed cursor = 400) and keep asking while hasMore. Use serverTime of the first page as the next since. Requires X-Device-Key.")
             .Produces<SyncPageDto<SyncFoodDto>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
@@ -69,9 +70,10 @@ public static class SyncEndpoints
             ClaimsPrincipal user,
             [FromQuery] string? since,
             [FromQuery] int? page,
+            [FromQuery] string? cursor,
             CancellationToken ct) =>
         {
-            var query = new SyncPullQuery(since, page ?? 0);
+            var query = new SyncPullQuery(since, page ?? 0, cursor);
             var validation = validator.Validate(query);
             if (!validation.IsValid)
             {
@@ -80,12 +82,12 @@ public static class SyncEndpoints
 
             var userId = user.GetUserId();
             return userId.HasValue
-                ? Results.Ok(await service.GetRecipesAsync(userId.Value, query.SinceUtc, query.Page, ct))
+                ? Results.Ok(await service.GetRecipesAsync(userId.Value, query.SinceUtc, query.Page, query.CursorValue, ct))
                 : Results.Forbid();
         })
             .WithName("GetSyncRecipes")
             .WithSummary("Recipes changed since a point in time")
-            .WithDescription("All recipes (of any owner) with ingredients and server-calculated nutrients, updatedAt > since, deleted ones included as tombstones, ordered by (updatedAt, id), 500 per page. Requires X-Device-Key.")
+            .WithDescription("All recipes (of any owner) with ingredients and server-calculated nutrients, updatedAt > since, deleted ones included as tombstones, ordered by (updatedAt, id), 500 per page (keyset: pass nextCursor as cursor, page is ignored when cursor is present; malformed cursor = 400). Requires X-Device-Key.")
             .Produces<SyncPageDto<SyncRecipeDto>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
@@ -95,9 +97,10 @@ public static class SyncEndpoints
             ClaimsPrincipal user,
             [FromQuery] string? since,
             [FromQuery] int? page,
+            [FromQuery] string? cursor,
             CancellationToken ct) =>
         {
-            var query = new SyncPullQuery(since, page ?? 0);
+            var query = new SyncPullQuery(since, page ?? 0, cursor);
             var validation = validator.Validate(query);
             if (!validation.IsValid)
             {
@@ -106,12 +109,12 @@ public static class SyncEndpoints
 
             var userId = user.GetUserId();
             return userId.HasValue
-                ? Results.Ok(await service.GetDiaryAsync(userId.Value, query.SinceUtc, query.Page, ct))
+                ? Results.Ok(await service.GetDiaryAsync(userId.Value, query.SinceUtc, query.Page, query.CursorValue, ct))
                 : Results.Forbid();
         })
             .WithName("GetSyncDiary")
             .WithSummary("Diary entries changed since a point in time")
-            .WithDescription("Only the diary of the user the device token belongs to, with updatedAt > since, deleted entries included as tombstones, ordered by (updatedAt, id), 500 per page. Requires X-Device-Key.")
+            .WithDescription("Only the diary of the user the device token belongs to, with updatedAt > since, deleted entries included as tombstones, ordered by (updatedAt, id), 500 per page (keyset: pass nextCursor as cursor, page is ignored when cursor is present; malformed cursor = 400). Requires X-Device-Key.")
             .Produces<SyncPageDto<SyncDiaryEntryDto>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 

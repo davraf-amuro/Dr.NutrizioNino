@@ -9,6 +9,9 @@ import it.davraf.nutrizionino.data.db.FoodListItem
 import it.davraf.nutrizionino.data.db.NutrientLine
 import it.davraf.nutrizionino.data.db.RecipeEntity
 import it.davraf.nutrizionino.data.db.RecipeIngredientEntity
+import it.davraf.nutrizionino.data.db.isRejectedLocal
+import it.davraf.nutrizionino.data.sync.Timestamps
+import androidx.room.withTransaction
 import it.davraf.nutrizionino.domain.DiaryGroup
 import it.davraf.nutrizionino.domain.DiaryGrouping
 import it.davraf.nutrizionino.domain.DiaryItem
@@ -16,6 +19,7 @@ import it.davraf.nutrizionino.domain.FoodNutrition
 import it.davraf.nutrizionino.domain.IngredientInput
 import it.davraf.nutrizionino.domain.NutrientAmount
 import it.davraf.nutrizionino.domain.NutrientMath
+import it.davraf.nutrizionino.domain.RecipeRules
 import it.davraf.nutrizionino.domain.RecipeNutrition
 import it.davraf.nutrizionino.domain.SectionRef
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +33,17 @@ import java.util.UUID
 
 /** Giornata del diario pronta per la UI. */
 data class DiaryDay(val groups: List<DiaryGroup>, val totalKcal: Double, val entryCount: Int)
+
+/** Esito del salvataggio di una ricetta sul telefono. */
+sealed interface SaveRecipeResult {
+    data class Saved(val id: String) : SaveRecipeResult
+    /** Esiste già una ricetta locale con lo stesso nome (senza maiuscole). */
+    data object NameTaken : SaveRecipeResult
+    /** La ricetta da correggere non c'è più o non è una ricetta locale rifiutata. */
+    data object NotEditable : SaveRecipeResult
+    /** Ricetta fuori dai limiti (peso totale o numero di ingredienti). */
+    data class OutOfLimits(val message: String) : SaveRecipeResult
+}
 
 /** Stato di sincronizzazione mostrato in modo discreto. */
 data class SyncStatusInfo(val pendingCount: Int, val lastSuccessMillis: Long?, val lastStatus: String?)
@@ -124,6 +139,7 @@ class AppRepository(
     ) {
         val z = zone()
         val at = LocalDateTime.of(day, time).atZone(z)
+        val previous = existingId?.let { diaryDao.get(it) }
         diaryDao.upsert(
             DiaryEntryEntity(
                 id = existingId ?: UUID.randomUUID().toString(),
@@ -134,7 +150,7 @@ class AppRepository(
                 foodName = food?.name ?: provisionalName.trim().take(Config.DIARY_FOOD_NAME_MAX_LENGTH),
                 grams = grams,
                 isDeleted = false,
-                modifiedAt = clock(),
+                modifiedAt = Timestamps.nextModified(clock(), previous?.modifiedAt),
                 pending = true,
                 lastError = null,
             ),
@@ -145,7 +161,7 @@ class AppRepository(
     /** Eliminazione logica: la voce sparisce subito e la cancellazione viaggia verso il PC. */
     suspend fun deleteEntry(id: String) {
         val entry = diaryDao.get(id) ?: return
-        diaryDao.upsert(entry.copy(isDeleted = true, pending = true, modifiedAt = clock(), lastError = null))
+        diaryDao.upsert(entry.copy(isDeleted = true, pending = true, modifiedAt = Timestamps.nextModified(clock(), entry.modifiedAt), lastError = null))
         onChanged()
     }
 
@@ -199,27 +215,56 @@ class AppRepository(
         }.sortedBy { it.positionOrder }
     }
 
-    /** Salva SEMPRE una ricetta nuova (nuovo UUID): il telefono non sovrascrive mai ricette del PC. */
-    suspend fun saveNewRecipe(name: String, ingredients: List<Pair<String, Double>>): String {
-        val id = UUID.randomUUID().toString()
-        recipeDao.upsert(
-            RecipeEntity(
-                id = id,
-                name = name.trim().take(Config.RECIPE_NAME_MAX_LENGTH),
-                weightGrams = ingredients.sumOf { it.second },
-                unitId = null,
-                ownerId = null,
-                isNutritionStale = false,
-                updatedAt = clock(),
-                isLocal = true,
-                pending = true,
-                lastError = null,
-            ),
-        )
-        recipeDao.insertIngredients(ingredients.mapIndexed { i, (foodId, grams) -> RecipeIngredientEntity(id, i, foodId, grams) })
+    /**
+     * Salva una ricetta sul telefono. Con [editingId] nullo è SEMPRE una ricetta nuova (nuovo UUID): il telefono
+     * non sovrascrive mai ricette del PC. Con [editingId] si corregge una ricetta locale rifiutata dal PC
+     * (stesso id, di nuovo in outbox, errore azzerato).
+     */
+    suspend fun saveRecipe(editingId: String?, name: String, ingredients: List<Pair<String, Double>>): SaveRecipeResult {
+        val cleanName = name.trim().take(Config.RECIPE_NAME_MAX_LENGTH)
+        val merged = RecipeRules.mergeIngredients(ingredients)
+        val totalGrams = merged.sumOf { it.second }
+        RecipeRules.limitError(merged.size, totalGrams)?.let { return SaveRecipeResult.OutOfLimits(it) }
+        val others = recipeDao.idsAndNames().filter { it.id != editingId }.map { it.name }
+        if (RecipeRules.nameExists(cleanName, others)) return SaveRecipeResult.NameTaken
+        val previous = editingId?.let { recipeDao.get(it) }
+        if (editingId != null && (previous == null || !previous.isRejectedLocal())) return SaveRecipeResult.NotEditable
+        val id = editingId ?: UUID.randomUUID().toString()
+        db.withTransaction {
+            recipeDao.upsert(
+                RecipeEntity(
+                    id = id,
+                    name = cleanName,
+                    weightGrams = totalGrams,
+                    unitId = null,
+                    ownerId = null,
+                    isNutritionStale = false,
+                    updatedAt = Timestamps.nextModified(clock(), previous?.updatedAt),
+                    isLocal = true,
+                    pending = true,
+                    lastError = null,
+                ),
+            )
+            recipeDao.deleteIngredients(id)
+            recipeDao.insertIngredients(merged.mapIndexed { i, (foodId, grams) -> RecipeIngredientEntity(id, i, foodId, grams) })
+        }
         onChanged()
-        return id
+        return SaveRecipeResult.Saved(id)
     }
+
+    /** Elimina una ricetta rifiutata dal PC: solo sul telefono, nessuna chiamata al server. Ritorna false se non applicabile. */
+    suspend fun deleteRejectedRecipe(id: String): Boolean {
+        val recipe = recipeDao.get(id) ?: return false
+        if (!recipe.isRejectedLocal()) return false
+        db.withTransaction {
+            recipeDao.deleteIngredients(id)
+            recipeDao.deleteNutrients(id)
+            recipeDao.delete(id)
+        }
+        return true
+    }
+
+    suspend fun recipeNames(): List<String> = recipeDao.idsAndNames().map { it.name }
 
     suspend fun recipeIngredientsOf(id: String): List<IngredientLine> {
         val ingredients = recipeDao.ingredients(id)

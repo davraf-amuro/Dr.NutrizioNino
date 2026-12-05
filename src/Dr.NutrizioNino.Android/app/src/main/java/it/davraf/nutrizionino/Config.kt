@@ -24,6 +24,12 @@ object Config {
     const val RECIPE_NAME_MAX_LENGTH = 50
     const val DIARY_FOOD_NAME_MAX_LENGTH = 100
 
+    /** Limiti allineati alla validazione del server. */
+    const val RECIPE_MAX_WEIGHT_GRAMS = 9999.99
+    const val RECIPE_MAX_INGREDIENTS = 100
+    const val DIARY_GRAMS_MIN = 0.1
+    const val DIARY_GRAMS_MAX = 5000.0
+
     const val RECENT_FOODS_COUNT = 15
     const val SEARCH_RESULTS_LIMIT = 100
 
@@ -40,6 +46,8 @@ object ApiContract {
     const val PATH_FOODS = "foods"
     const val PATH_RECIPES = "recipes"
     const val PATH_DIARY = "diary"
+    const val QUERY_SINCE = "since"
+    const val QUERY_CURSOR = "cursor"
 }
 
 /** Esiti di un elemento inviato (SyncItemStatus del server). */
