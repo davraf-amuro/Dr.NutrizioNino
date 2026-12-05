@@ -1,4 +1,5 @@
 using Dr.NutrizioNino.Api.DeviceAuth;
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.ServiceAuth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -15,7 +16,6 @@ public class AddSecurity : IOpenApiDocumentTransformer, IOpenApiOperationTransfo
     private const string BearerScheme = "Bearer";
     private const string DeviceKeyScheme = "DeviceKey";
     private const string ServiceKeyScheme = "ServiceKey";
-    private const string AdminPolicy = "AdminOnly";
 
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
@@ -73,7 +73,7 @@ public class AddSecurity : IOpenApiDocumentTransformer, IOpenApiOperationTransfo
 
         operation.Responses ??= new OpenApiResponses();
         operation.Responses.TryAdd("401", new OpenApiResponse { Description = "Unauthorized: credentials missing or not valid." });
-        if (policies.Contains(AdminPolicy))
+        if (policies.Contains(AuthPolicies.AdminOnly))
         {
             operation.Responses.TryAdd("403", new OpenApiResponse { Description = "Forbidden: the Admin role is required." });
         }

@@ -260,7 +260,7 @@ public class SyncService(
     // ServerTime dei pull: ora UTC meno un margine. UpdatedAt è assegnato al SaveChanges, non al commit: una scrittura
     // iniziata prima di serverTime può fare commit dopo e sfuggire al since successivo. Il margine crea una
     // sovrapposizione di pochi secondi, innocua perché l'upsert sul telefono è idempotente.
-    private DateTime PullServerTime() => UtcNow().AddSeconds(-SyncLimits.ServerTimeMarginSeconds);
+    public DateTime PullServerTime() => UtcNow().AddSeconds(-SyncLimits.ServerTimeMarginSeconds);
 
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
 

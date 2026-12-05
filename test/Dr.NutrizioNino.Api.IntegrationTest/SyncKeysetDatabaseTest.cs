@@ -4,15 +4,17 @@ using Dr.NutrizioNino.Api.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit.Abstractions;
 
 namespace Dr.NutrizioNino.Api.IntegrationTest;
 
 /// <summary>
 /// Paginazione keyset dei pull su SQL Server reale: crea un database temporaneo (EnsureCreated), lo elimina a fine
-/// test. Se SQL Server locale non è raggiungibile i test escono senza verificare nulla (esito "verde" vuoto, dichiarato):
-/// non toccano mai il database applicativo.
+/// test. xUnit 2.9 non ha lo skip dinamico: se SQL Server locale non è raggiungibile il test esce senza verificare nulla
+/// (esito verde) e scrive il motivo nell'output del test (<see cref="ITestOutputHelper"/>), visibile con verbosità normal/detailed.
+/// Non toccano mai il database applicativo.
 /// </summary>
-public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
+public sealed class SyncKeysetDatabaseTest(ITestOutputHelper output) : IAsyncLifetime
 {
     private const string ServerConnection = "Server=localhost;Integrated Security=true;TrustServerCertificate=true;Encrypt=true;Connect Timeout=5";
 
@@ -25,6 +27,16 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
     Task IAsyncLifetime.InitializeAsync() => InitializeCoreAsync();
 
     Task IAsyncLifetime.DisposeAsync() => DropAsync();
+
+    private bool IsUnavailable()
+    {
+        if (!_available)
+        {
+            output.WriteLine("SALTATO: SQL Server locale non raggiungibile, il test non ha verificato nulla.");
+        }
+
+        return !_available;
+    }
 
     private async Task InitializeCoreAsync()
     {
@@ -98,7 +110,7 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
     [Fact]
     public async Task Keyset_RowModifiedBetweenPages_DoesNotSkipAnyRowAsync()
     {
-        if (!_available)
+        if (IsUnavailable())
         {
             return;
         }
@@ -148,7 +160,7 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
     [Fact]
     public async Task Keyset_TiedUpdatedAt_AreOrderedByIdAndNeverRepeatedAsync()
     {
-        if (!_available)
+        if (IsUnavailable())
         {
             return;
         }
@@ -177,7 +189,7 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
     [Fact]
     public async Task Keyset_GuidComparisonIsTranslatedToSqlAsync()
     {
-        if (!_available)
+        if (IsUnavailable())
         {
             return;
         }
@@ -197,7 +209,7 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
     [Fact]
     public async Task Keyset_NextCursor_IsNullOnLastPageAndFormattedOtherwiseAsync()
     {
-        if (!_available)
+        if (IsUnavailable())
         {
             return;
         }
@@ -213,27 +225,5 @@ public sealed class SyncKeysetDatabaseTest : IAsyncLifetime
         var (_, lastHasMore, lastNext) = await repository.GetSyncFoodsPageAsync(null, 0, null);
         Assert.False(lastHasMore);
         Assert.Null(lastNext);
-    }
-
-    [Fact]
-    public async Task PullServerTime_IsNowMinusMarginAsync()
-    {
-        if (!_available)
-        {
-            return;
-        }
-
-        var now = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
-        await using var context = NewContext();
-        var service = new SyncService(new DrRepository(context), null!, null!, null!, null!, null!, new FixedTimeProvider(now), NullLogger<SyncService>.Instance);
-
-        var page = await service.GetFoodsAsync(Guid.NewGuid(), null, 0, null, CancellationToken.None);
-
-        Assert.Equal(now.UtcDateTime.AddSeconds(-SyncLimits.ServerTimeMarginSeconds), page.ServerTime);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

@@ -211,6 +211,8 @@ class SyncEngine(
     private inline fun <R> readRow(kind: String, id: String, block: () -> R): R = try {
         block()
     } catch (e: Exception) {
+        // Eccezione alla regola dei placeholder: android.util.Log non li supporta (nessun logging strutturato).
+        // Messaggio fisso + coppie chiave=valore; mai il token.
         Log.w(TAG, "Riga illeggibile: tipo=$kind id=$id (${e.javaClass.simpleName})")
         throw e
     }

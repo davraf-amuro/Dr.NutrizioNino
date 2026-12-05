@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.Builder;
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Models.Dto;
 using Microsoft.AspNetCore.Mvc;
@@ -74,7 +75,7 @@ public static class DailySimulationSectionEndpoints
             .WithDescription("Creates a section with an optional start time (HH:mm:ss), used to deduce the meal section from the local hour. 400 when another active section has the same start time.")
             .Produces(StatusCodes.Status201Created)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         // PUT /reorder — riordina sezioni — AdminOnly (deve stare prima di {id:guid})
         group.MapPut("reorder", async (DailySimulationSectionService service, IList<SimulationSectionReorderItem> items, CancellationToken ct) =>
@@ -86,7 +87,7 @@ public static class DailySimulationSectionEndpoints
             .WithSummary("Reorder simulation sections")
             .WithDescription("Sets the display order from the list of section ids and positions. Admin only.")
             .Produces(StatusCodes.Status200OK)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         // PUT /{id:guid} — rinomina sezione — AdminOnly
         group.MapPut("{id:guid}", async (DailySimulationSectionService service, Guid id, UpdateSimulationSectionDto dto, CancellationToken ct) =>
@@ -118,7 +119,7 @@ public static class DailySimulationSectionEndpoints
             .WithDescription("Replaces name and start time (null clears it). 400 when another active section has the same start time.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         // DELETE /{id:guid} — soft delete — AdminOnly
         group.MapDelete("{id:guid}", async (DailySimulationSectionService service, Guid id, CancellationToken ct) =>
@@ -131,7 +132,7 @@ public static class DailySimulationSectionEndpoints
             .WithDescription("Deactivates the section (logical delete): it frees its start time and no longer appears among the active ones. 404 when it does not exist. Admin only.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         return endpoints;
     }

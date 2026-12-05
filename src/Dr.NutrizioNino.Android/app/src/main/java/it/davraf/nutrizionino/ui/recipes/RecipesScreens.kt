@@ -304,7 +304,7 @@ class RecipeEditorViewModel(
                 is SaveRecipeResult.Saved -> onSaved(result.id)
                 SaveRecipeResult.NameTaken -> _form.value = _form.value.copy(nameError = RecipeRules.MSG_NAME_TAKEN)
                 is SaveRecipeResult.OutOfLimits -> _form.value = _form.value.copy(limitError = result.message)
-                SaveRecipeResult.NotEditable -> _form.value = _form.value.copy(nameError = "Questa ricetta non si può più correggere")
+                SaveRecipeResult.NotEditable -> _form.value = _form.value.copy(nameError = RecipeRules.MSG_NOT_EDITABLE)
             }
         }
     }

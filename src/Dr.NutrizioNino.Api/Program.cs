@@ -135,7 +135,7 @@ try
     // Authorization
     builder.Services.AddAuthorization(opt =>
     {
-        opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+        opt.AddPolicy(AuthPolicies.AdminOnly, p => p.RequireRole("Admin"));
         opt.AddPolicy(ServiceApiKeyAuthenticationHandler.PolicyName, p => p
             .AddAuthenticationSchemes(ServiceApiKeyAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser());

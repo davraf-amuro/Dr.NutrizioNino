@@ -8,6 +8,7 @@ import java.math.RoundingMode
 object RecipeRules {
     const val COPY_WORD = "copia"
     const val MSG_NAME_TAKEN = "Esiste già una ricetta con questo nome"
+    const val MSG_NOT_EDITABLE = "Questa ricetta non si può più correggere"
 
     private fun key(name: String) = name.trim().lowercase()
 
@@ -37,7 +38,7 @@ object RecipeRules {
         ingredientCount > Config.RECIPE_MAX_INGREDIENTS ->
             "Troppi ingredienti: al massimo ${Config.RECIPE_MAX_INGREDIENTS}"
         BigDecimal.valueOf(totalGrams).setScale(2, RoundingMode.HALF_UP) > BigDecimal.valueOf(Config.RECIPE_MAX_WEIGHT_GRAMS) ->
-            "Peso totale troppo alto: al massimo 9999,99 g"
+            "Peso totale troppo alto: al massimo ${GramsRules.formatLimit(Config.RECIPE_MAX_WEIGHT_GRAMS)} g"
         else -> null
     }
 
@@ -55,20 +56,4 @@ object RecipeRules {
         if (b == 0.0) return existing
         return BigDecimal.valueOf(a + b).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
     }
-}
-
-/** Lettura e limiti dei grammi digitati. */
-object GramsRules {
-    const val MSG_DIARY_RANGE = "Inserisci da 0,1 a 5000 grammi"
-
-    /** Numero positivo (virgola o punto), altrimenti null. */
-    fun parse(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
-
-    /** Grammi di una voce di diario: validi solo tra il minimo e il massimo del server. */
-    fun parseDiary(text: String): Double? =
-        parse(text)?.takeIf { it >= Config.DIARY_GRAMS_MIN && it <= Config.DIARY_GRAMS_MAX }
-
-    /** Messaggio da mostrare nell'editor del diario: null se il campo è vuoto o valido. */
-    fun diaryError(text: String): String? =
-        if (text.isBlank() || parseDiary(text) != null) null else MSG_DIARY_RANGE
 }

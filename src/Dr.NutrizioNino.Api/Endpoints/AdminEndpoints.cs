@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.Builder;
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Models.Dto.Auth;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,7 @@ public static class AdminEndpoints
             .WithTags("Admin")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(ApiVersionFactory.Version1)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         group.MapGet("/", async (AdminUserService service, CancellationToken ct) =>
         {

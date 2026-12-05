@@ -58,7 +58,7 @@ Test unitari: nome della copia, limiti, `modifiedAt` monotono, cursore.
 - **Stato**: [x] — verdetto "funziona" (2 note basse: rilettura righe per il margine di 5 s, arrotondamento grammi < 0,005 g non raggiungibile)
 - **Verifica**: verdetto "funziona"
 ### Fase 5: Documentazione — `/dr-professor`
-- **Stato**: [ ]
+- **Stato**: [x] — commit ec03991: 4 documenti nuovi, 14 aggiornati, OpenAPI 113 operazioni con summary/description + Transformers/AddSecurity.cs (schemi Bearer/DeviceKey/ServiceKey); nessun documento OpenAPI esportato nel repo (generato a runtime)
 - Ricostruzione di tutta la documentazione (`docs/`, README, guida dell'app Android) e dell'OpenAPI (summary/description degli endpoint, documento esportato se il progetto ne prevede uno); segue la soglia del piano della skill
 ### Fase 6: Gate di push, PR verso master, merge, cancellazione del branch
 - **Stato**: [ ]
@@ -70,3 +70,11 @@ Test unitari: nome della copia, limiti, `modifiedAt` monotono, cursore.
 - [ ] Ri-audit con verdetto "funziona"
 - [ ] Documentazione e OpenAPI rigenerate
 - [ ] Merge su master, nessun altro branch
+
+## Verifica a freddo (dr-verify-plan, opus) — 2026-12-05
+Nessuna affermazione dei documenti DIVERGENTE (10 confermate).
+- ⚠️ Divergenza: manca il test di integrazione dell'indice univoco `UX_DailySimulationSections_StartTime` (richiesto a riga 19); i test su DB passano senza verificare nulla se SQL Server non risponde, anche quello del margine `serverTime` che non ha bisogno del DB
+- ⚠️ Divergenza: `logging` — `SyncEngine.kt` `readRow` usa interpolazione nel `Log.w`
+- ⚠️ Divergenza: `code-organization` R1 — `RecipeRules.kt` (RecipeRules + GramsRules), `AppRepository.kt` (`SaveRecipeResult`), `Daos.kt` (`RecipeIdName`)
+- ⚠️ Divergenza: `no-hardcoded-values` — messaggi con 9999,99 e 0,1–5000 in `RecipeRules.kt`, letterale in `RecipesScreens.kt`, `"AdminOnly"` duplicato in `AddSecurity.cs`
+- Fuori perimetro, preesistente: `tools/dr-mcp-dbschema` modificato nel working tree (binari locali) — non incluso nei commit

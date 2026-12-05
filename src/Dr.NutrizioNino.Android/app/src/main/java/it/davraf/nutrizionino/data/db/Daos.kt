@@ -30,9 +30,6 @@ data class NutrientLine(
     val positionOrder: Int,
 )
 
-/** Id e nome di una ricetta, per i controlli sui nomi. */
-data class RecipeIdName(val id: String, val name: String)
-
 @Dao
 interface LookupDao {
     @Query("SELECT * FROM sections ORDER BY sortOrder") fun observeSections(): Flow<List<SectionEntity>>
