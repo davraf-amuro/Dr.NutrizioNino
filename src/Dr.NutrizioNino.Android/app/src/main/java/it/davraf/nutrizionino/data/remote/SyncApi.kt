@@ -43,6 +43,10 @@ object BaseUrl {
         if (trimmed.isEmpty()) return ""
         return if (trimmed.contains("://")) trimmed else "http://$trimmed"
     }
+
+    /** Indirizzo salvato, oppure quello predefinito della build se non ne è stato salvato nessuno. */
+    fun orDefault(saved: String?, default: String): String =
+        normalize(saved.orEmpty()).ifEmpty { normalize(default) }
 }
 
 /** Client HTTP del contratto di sincronizzazione. Non logga mai il token né i contenuti. */

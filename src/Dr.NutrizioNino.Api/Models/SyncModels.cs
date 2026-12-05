@@ -84,9 +84,16 @@ public sealed record SyncUnitDto(Guid Id, string Name, string Abbreviation);
 /// <summary>Nutriente del catalogo, nell'ordine della scheda.</summary>
 public sealed record SyncNutrientDto(Guid Id, string Name, Guid? DefaultUnitOfMeasureId, int PositionOrder);
 
+/// <summary>
+/// Sezione dei pasti attiva. <see cref="StartTime"/> (JSON "HH:mm:ss", null = mai dedotta) serve al telefono
+/// per proporre la sezione con la stessa regola del server (SectionClock): orario più alto &lt;= ora del pasto,
+/// altrimenti quello più alto in assoluto (giro di mezzanotte).
+/// </summary>
+public sealed record SyncSectionDto(Guid Id, string Name, int DisplayOrder, TimeOnly? StartTime);
+
 /// <summary>Elenchi piccoli, sempre completi: sezioni dei pasti, unità, nutrienti, marche.</summary>
 public sealed record SyncLookupsDto(
-    IList<NamedLookupDto> Sections,
+    IList<SyncSectionDto> Sections,
     IList<SyncUnitDto> Units,
     IList<SyncNutrientDto> Nutrients,
     IList<NamedLookupDto> Brands,

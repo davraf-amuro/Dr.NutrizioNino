@@ -10,6 +10,16 @@
             :disabled="isAdding"
             @keyup.enter="handleAdd"
           />
+          <n-time-picker
+            v-model:formatted-value="newStartTime"
+            value-format="HH:mm"
+            format="HH:mm"
+            clearable
+            placeholder="Inizio"
+            aria-label="Orario di inizio della nuova sezione"
+            :disabled="isAdding"
+            class="time-input"
+          />
           <n-button type="primary" :loading="isAdding" :disabled="!newName.trim()" @click="handleAdd">
             Aggiungi
           </n-button>
@@ -19,6 +29,10 @@
       <!-- Lista drag & drop con azioni inline -->
       <n-text depth="3" style="font-size: 12px">
         Trascina ⠿ per riordinare · ↑↓ per accessibilità da tastiera · Salva per confermare l'ordine
+      </n-text>
+      <n-text depth="3" style="font-size: 12px">
+        Orario di inizio: un pasto senza sezione va nella sezione con l'orario più vicino che non lo supera
+        (prima della prima sezione si usa l'ultima, es. il pasto notturno). Senza orario la sezione non viene mai proposta.
       </n-text>
 
       <VueDraggable v-model="localItems" handle=".drag-handle" :animation="150">
@@ -39,6 +53,16 @@
               @keyup.enter="handleSaveEdit(item.id)"
               @keyup.escape="cancelEdit"
             />
+            <n-time-picker
+              v-model:formatted-value="editingStartTime"
+              value-format="HH:mm"
+              format="HH:mm"
+              clearable
+              size="small"
+              placeholder="Inizio"
+              :aria-label="`Orario di inizio di ${item.name}`"
+              class="time-input"
+            />
             <n-space size="small" class="row-actions">
               <n-button size="tiny" type="primary" @click="handleSaveEdit(item.id)">✓</n-button>
               <n-button size="tiny" @click="cancelEdit">✕</n-button>
@@ -48,6 +72,7 @@
             <span class="item-name" :style="!item.isActive ? 'text-decoration: line-through; opacity: 0.5' : ''">
               {{ item.name }}
             </span>
+            <span class="item-time">{{ item.startTime ? `dalle ${toHourMinute(item.startTime)}` : 'senza orario' }}</span>
             <n-space size="small" class="row-actions">
               <n-button size="tiny" :disabled="index === 0" :aria-label="`Sposta ${item.name} su`" @click="moveUp(index)">↑</n-button>
               <n-button size="tiny" :disabled="index === localItems.length - 1" :aria-label="`Sposta ${item.name} giù`" @click="moveDown(index)">↓</n-button>
@@ -74,7 +99,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { NButton, NCard, NInput, NSpace, NText, useDialog, useNotification } from 'naive-ui'
+import { NButton, NCard, NInput, NSpace, NText, NTimePicker, useDialog, useNotification } from 'naive-ui'
 import { VueDraggable } from 'vue-draggable-plus'
 import { useSectionConfigs } from '@/modules/sectionConfigs/composables/useSectionConfigs'
 import type { SimulationSectionDto } from '@/Interfaces/sectionConfigs/SectionConfigDto'
@@ -89,6 +114,12 @@ const isAdding = ref(false)
 const isSaving = ref(false)
 const editingId = ref<string | null>(null)
 const editingName = ref('')
+// Orari nel formato del time picker ("HH:mm"); l'API usa "HH:mm:ss"
+const newStartTime = ref<string | null>(null)
+const editingStartTime = ref<string | null>(null)
+
+const toHourMinute = (time: string) => time.slice(0, 5)
+const toApiTime = (time: string | null) => (time ? `${time}:00` : null)
 
 onMounted(async () => {
   await loadSectionConfigs()
@@ -101,8 +132,9 @@ const handleAdd = async () => {
   if (!name) return
   isAdding.value = true
   try {
-    await createSection(name)
+    await createSection(name, toApiTime(newStartTime.value))
     newName.value = ''
+    newStartTime.value = null
     localItems.value = [...sections.value]
     notification.success({ title: 'Sezione aggiunta', duration: 2000 })
   } finally {
@@ -114,17 +146,19 @@ const handleAdd = async () => {
 const startEdit = (item: SimulationSectionDto) => {
   editingId.value = item.id
   editingName.value = item.name
+  editingStartTime.value = item.startTime ? toHourMinute(item.startTime) : null
 }
 
 const cancelEdit = () => {
   editingId.value = null
   editingName.value = ''
+  editingStartTime.value = null
 }
 
 const handleSaveEdit = async (id: string) => {
   const name = editingName.value.trim()
   if (!name) return
-  await updateSection(id, name)
+  await updateSection(id, name, toApiTime(editingStartTime.value))
   localItems.value = [...sections.value]
   cancelEdit()
   notification.success({ title: 'Sezione aggiornata', duration: 2000 })
@@ -206,6 +240,17 @@ const handleSaveOrder = async () => {
 }
 
 .row-actions {
+  flex-shrink: 0;
+}
+
+.item-time {
+  flex-shrink: 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.time-input {
+  width: 110px;
   flex-shrink: 0;
 }
 </style>

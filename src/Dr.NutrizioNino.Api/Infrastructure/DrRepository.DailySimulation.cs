@@ -13,7 +13,7 @@ public partial class DrRepository
             .AsNoTracking()
             .OrderBy(s => s.DisplayOrder)
             .ThenBy(s => s.Name)
-            .Select(s => new SimulationSectionDto(s.Id, s.Name, s.DisplayOrder, s.IsActive))
+            .Select(s => new SimulationSectionDto(s.Id, s.Name, s.DisplayOrder, s.IsActive, s.StartTime))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -23,7 +23,7 @@ public partial class DrRepository
             .Where(s => s.IsActive)
             .OrderBy(s => s.DisplayOrder)
             .ThenBy(s => s.Name)
-            .Select(s => new SimulationSectionDto(s.Id, s.Name, s.DisplayOrder, s.IsActive))
+            .Select(s => new SimulationSectionDto(s.Id, s.Name, s.DisplayOrder, s.IsActive, s.StartTime))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -34,7 +34,8 @@ public partial class DrRepository
         return section.Id;
     }
 
-    public async Task<bool> UpdateSectionAsync(Guid id, string name, CancellationToken ct = default)
+    /// <summary>Aggiorna nome e orario di inizio della sezione; false se non esiste.</summary>
+    public async Task<bool> UpdateSectionAsync(Guid id, string name, TimeOnly? startTime, CancellationToken ct = default)
     {
         var section = await drContext.DailySimulationSections
             .FirstOrDefaultAsync(s => s.Id == id, ct)
@@ -46,6 +47,7 @@ public partial class DrRepository
         }
 
         section.Name = name;
+        section.StartTime = startTime;
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
         return true;
     }

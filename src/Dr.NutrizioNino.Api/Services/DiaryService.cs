@@ -168,7 +168,8 @@ public class DiaryService(
         return (null, foodName!.Trim());
     }
 
-    // Sezione esplicita: deve esistere. Altrimenti si deduce dall'ora locale, se c'è una sezione attiva con quel nome.
+    // Sezione esplicita: deve esistere. Altrimenti si deduce dall'ora locale (offset del dispositivo) con gli orari
+    // di inizio delle sezioni attive (SectionClock); nessuna sezione con orario → voce senza sezione.
     internal async Task<Guid?> ResolveSectionAsync(Guid? sectionId, DateTimeOffset eatenAt, CancellationToken ct)
     {
         if (sectionId is { } id)
@@ -178,8 +179,7 @@ public class DiaryService(
                 : throw new DiaryException($"Section {id} not found.");
         }
 
-        var wanted = DiarySectionNames.ForHour(eatenAt.Hour);
         var active = await sections.GetActiveAsync(ct).ConfigureAwait(false);
-        return active.FirstOrDefault(s => string.Equals(s.Name.Trim(), wanted, StringComparison.OrdinalIgnoreCase))?.Id;
+        return SectionClock.Pick(active, TimeOnly.FromDateTime(eatenAt.DateTime))?.Id;
     }
 }

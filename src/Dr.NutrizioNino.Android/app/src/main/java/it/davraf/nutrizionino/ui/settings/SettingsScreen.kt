@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import it.davraf.nutrizionino.BuildConfig
 import it.davraf.nutrizionino.Config
+import it.davraf.nutrizionino.data.remote.BaseUrl
 import it.davraf.nutrizionino.SyncKeys
 import it.davraf.nutrizionino.data.AppRepository
 import it.davraf.nutrizionino.data.SettingsStore
@@ -66,6 +68,11 @@ class SettingsViewModel(
     fun setUrl(v: String) { _ui.value = _ui.value.copy(url = v, message = null) }
     fun setToken(v: String) { _ui.value = _ui.value.copy(token = v, message = null) }
     fun toggleToken() { _ui.value = _ui.value.copy(showToken = !_ui.value.showToken) }
+
+    /** Rimette nel campo l'indirizzo preimpostato nella build; si salva con "Salva" o "Prova connessione". */
+    fun resetUrl() {
+        _ui.value = _ui.value.copy(url = BaseUrl.normalize(BuildConfig.DEFAULT_SERVER_URL), message = null)
+    }
 
     private fun persist() {
         settings.baseUrl = _ui.value.url
@@ -129,6 +136,9 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
+        TextButton(onClick = vm::resetUrl, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Ripristina indirizzo predefinito")
+        }
         OutlinedTextField(
             value = ui.token,
             onValueChange = vm::setToken,

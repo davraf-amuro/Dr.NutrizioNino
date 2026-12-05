@@ -17,5 +17,8 @@ public class DailySimulationSection
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Orario di inizio (ora locale) per dedurre la sezione di un pasto; null = mai dedotta.</summary>
+    public TimeOnly? StartTime { get; set; }
+
     public virtual ICollection<DailySimulationEntry> Entries { get; set; } = [];
 }

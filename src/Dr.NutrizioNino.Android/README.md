@@ -3,6 +3,7 @@
 Versione ridotta e offline-first di Dr.NutrizioNino per il telefono. Si sincronizza con il PC quando il telefono è nella Wi-Fi di casa e il PC è acceso.
 
 - **Alimenti**: sola consultazione (ricerca per nome o marca, scheda con i nutrienti per 100 g/ml, data dell'ultimo aggiornamento dal PC).
+- **Sezione del pasto**: proposta dall'orario di inizio di ogni sezione (scaricato dal PC, modificabile dalla pagina Sezioni), con la stessa regola del server: vince la sezione con l'orario più alto non oltre l'ora del pasto; prima della prima sezione vale l'ultima (giro di mezzanotte); senza orari si propone la prima per ordine di visualizzazione. L'utente può sempre cambiarla.
 - **Diario**: giornata, pasti raggruppati per sezione, totale kcal calcolato sul telefono; inserimento rapido con alimenti recenti, voce provvisoria a testo libero, correzione ed eliminazione (anche delle voci scaricate dal PC).
 - **Ricette**: elenco di tutte le ricette, creazione dagli alimenti con anteprima dei nutrienti. "Modifica" salva sempre una **nuova** ricetta (copia): il telefono non sovrascrive mai una ricetta del PC.
 - **Impostazioni**: indirizzo del PC, token del dispositivo, prova connessione, sincronizzazione manuale.
@@ -16,7 +17,7 @@ $env:JAVA_HOME = 'C:\Program Files\Android\openjdk\jdk-21.0.8'
 .\gradlew.bat assembleDebug testDebugUnitTest lint
 ```
 
-L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Versioni: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.9.2 (wrapper), Compose BOM 2026.11.01, Room 2.8.5, WorkManager 2.12.0, OkHttp 5.5.1, Navigation Compose 2.10.2; minSdk 26, targetSdk 36; package `it.davraf.nutrizionino`. Lo schema Room è esportato in `app/schemas/`.
+L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Versioni: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.9.2 (wrapper), Compose BOM 2026.11.01, Room 2.8.5, WorkManager 2.12.0, OkHttp 5.5.1, Navigation Compose 2.10.2; minSdk 26, targetSdk 36; package `it.davraf.nutrizionino`. Lo schema Room è esportato in `app/schemas/` (versione 2: migrazione `MIGRATION_1_2` aggiunge `sections.startSeconds`).
 
 ## Installazione dell'APK
 
@@ -26,10 +27,18 @@ L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Versioni: AGP 9.5.3, Ko
 ## Configurazione
 
 1. Nell'app web, pagina profilo, sezione "Dispositivi": genera un token (viene mostrato una sola volta).
-2. Sul telefono, scheda **Impostazioni**: scrivi l'indirizzo del PC (es. `http://192.168.1.10:5000`) e incolla il token (campo password, con "Mostra token").
+2. Sul telefono, scheda **Impostazioni**: l'indirizzo del PC è già compilato (vedi sotto); incolla il token (campo password, con "Mostra token").
 3. Tocca **Prova connessione**, poi **Sincronizza ora**.
 
-L'indirizzo e il token restano solo sul telefono (il token è cifrato con una chiave dell'Android Keystore) e non sono mai scritti nel codice né nei log.
+**Indirizzo preimpostato.** Viene dalla proprietà `nutrizionino.defaultServerUrl` in `gradle.properties` (oggi `http://192.168.178.42:5076`) ed entra nella build come `BuildConfig.DEFAULT_SERVER_URL`. Se cambia l'IP del PC, si corregge nelle Impostazioni dell'app (il valore salvato vince) oppure in `gradle.properties` prima della build; "Ripristina indirizzo predefinito" rimette quello della build. Conviene una prenotazione DHCP sul router per il PC.
+
+**Lato PC.** L'API è raggiungibile dal telefono sulla porta `5076` (`docker-compose.yml`, `5076:8080`), con una regola del firewall di Windows in ingresso limitata al profilo di rete Privato:
+
+```powershell
+New-NetFirewallRule -DisplayName "Dr.NutrizioNino API 5076" -Direction Inbound -Protocol TCP -LocalPort 5076 -Profile Private -Action Allow
+```
+
+Il token resta solo sul telefono (cifrato con una chiave dell'Android Keystore) e non è mai scritto nel codice né nei log.
 
 ## Come funziona la sincronizzazione
 

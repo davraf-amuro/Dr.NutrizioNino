@@ -15,6 +15,7 @@ import it.davraf.nutrizionino.data.db.RecipeNutrientEntity
 import it.davraf.nutrizionino.data.db.SectionEntity
 import it.davraf.nutrizionino.data.db.SyncStateEntity
 import it.davraf.nutrizionino.data.db.UnitEntity
+import it.davraf.nutrizionino.domain.SectionPicker
 import it.davraf.nutrizionino.data.remote.ApiResult
 import it.davraf.nutrizionino.data.remote.DiaryChangeDto
 import it.davraf.nutrizionino.data.remote.DiaryEntryDto
@@ -174,7 +175,9 @@ class SyncEngine(
         val lookups = unwrap(api.lookups())
         db.withTransaction {
             lookupDao.clearSections()
-            lookupDao.insertSections(lookups.sections.mapIndexed { i, s -> SectionEntity(s.id.lowercase(), s.name, i) })
+            lookupDao.insertSections(lookups.sections.map { s ->
+                    SectionEntity(s.id.lowercase(), s.name, s.displayOrder, SectionPicker.parseStartSeconds(s.startTime))
+                })
             lookupDao.clearUnits()
             lookupDao.insertUnits(lookups.units.map { UnitEntity(it.id.lowercase(), it.name, it.abbreviation) })
             lookupDao.clearNutrients()

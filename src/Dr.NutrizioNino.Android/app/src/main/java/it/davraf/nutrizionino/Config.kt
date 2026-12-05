@@ -5,7 +5,8 @@ object Config {
     const val DB_NAME = "nutrizionino.db"
     const val SECURE_PREFS_NAME = "nutrizionino_secure_prefs"
 
-    const val ADDRESS_HINT = "http://192.168.1.10:5000"
+    // Esempio mostrato nel campo vuoto; l'indirizzo vero preimpostato è BuildConfig.DEFAULT_SERVER_URL (gradle.properties)
+    const val ADDRESS_HINT = "http://192.168.1.10:5076"
 
     const val CONNECT_TIMEOUT_SECONDS = 5L
     const val CALL_TIMEOUT_SECONDS = 60L

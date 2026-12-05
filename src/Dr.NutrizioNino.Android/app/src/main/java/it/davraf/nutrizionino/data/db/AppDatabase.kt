@@ -2,6 +2,9 @@ package it.davraf.nutrizionino.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 @Database(
     entities = [
@@ -17,7 +20,7 @@ import androidx.room.RoomDatabase
         DiaryEntryEntity::class,
         SyncStateEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,4 +29,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun diaryDao(): DiaryDao
     abstract fun recipeDao(): RecipeDao
     abstract fun syncStateDao(): SyncStateDao
+}
+
+/** Migrazione 1 -> 2: orario di inizio della sezione (secondi dalla mezzanotte, nullable). */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `sections` ADD COLUMN `startSeconds` INTEGER")
+    }
 }

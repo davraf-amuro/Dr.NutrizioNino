@@ -1,28 +1,5 @@
 namespace Dr.NutrizioNino.Api.Models;
 
-/// <summary>Nomi delle sezioni del diario usate per dedurre il pasto dall'ora locale.</summary>
-public static class DiarySectionNames
-{
-    public const string Breakfast = "Colazione";
-    public const string Lunch = "Pranzo";
-    public const string Snack = "Spuntino";
-    public const string Dinner = "Cena";
-
-    // Fasce orarie (ora locale di EatenAt): Colazione < 11, Pranzo 11-15, Spuntino 15-18, Cena >= 18.
-    private const int LunchStartHour = 11;
-    private const int SnackStartHour = 15;
-    private const int DinnerStartHour = 18;
-
-    /// <summary>Nome della sezione per l'ora locale (0-23).</summary>
-    public static string ForHour(int hour) => hour switch
-    {
-        < LunchStartHour => Breakfast,
-        < SnackStartHour => Lunch,
-        < DinnerStartHour => Snack,
-        _ => Dinner,
-    };
-}
-
 /// <summary>Corpo di POST diary/entries (servizio e web). Il servizio richiede l'id, il web lo genera se manca.</summary>
 public sealed record DiaryEntryRequest(
     Guid? Id,

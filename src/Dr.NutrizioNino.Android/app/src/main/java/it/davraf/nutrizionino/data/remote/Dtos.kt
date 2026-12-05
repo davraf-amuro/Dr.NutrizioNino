@@ -59,12 +59,16 @@ data class DiaryEntryDto(
 )
 
 @Serializable data class NamedLookupDto(val id: String, val name: String)
+/** Sezione del pasto; startTime è "HH:mm:ss" (o "HH:mm") oppure null. */
+@Serializable
+data class SectionDto(val id: String, val name: String, val displayOrder: Int = 0, val startTime: String? = null)
+
 @Serializable data class UnitDto(val id: String, val name: String, val abbreviation: String)
 @Serializable data class NutrientDto(val id: String, val name: String, val defaultUnitOfMeasureId: String? = null, val positionOrder: Int = 0)
 
 @Serializable
 data class LookupsDto(
-    val sections: List<NamedLookupDto> = emptyList(),
+    val sections: List<SectionDto> = emptyList(),
     val units: List<UnitDto> = emptyList(),
     val nutrients: List<NutrientDto> = emptyList(),
     val brands: List<NamedLookupDto> = emptyList(),

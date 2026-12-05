@@ -45,11 +45,18 @@ public static class DailySimulationSectionEndpoints
                 return TypedResults.Problem(new ProblemDetails { Title = "Nome non valido", Status = 400, Detail = "Il nome è obbligatorio." });
             }
 
-            var id = await service.CreateAsync(dto.Name, ct);
+            // Due sezioni attive con lo stesso orario renderebbero ambigua la deduzione dall'ora
+            if (await service.HasStartTimeConflictAsync(dto.StartTime, null, ct))
+            {
+                return TypedResults.Problem(new ProblemDetails { Title = "Orario non valido", Status = 400, Detail = "Un'altra sezione attiva ha già questo orario di inizio." });
+            }
+
+            var id = await service.CreateAsync(dto.Name, dto.StartTime, ct);
             return Results.Created($"api/v1/sections/{id}", new { id });
         })
             .WithName("CreateSection")
             .WithSummary("Create a new simulation section")
+            .WithDescription("Creates a section with an optional start time (HH:mm:ss), used to deduce the meal section from the local hour. 400 when another active section has the same start time.")
             .Produces(StatusCodes.Status201Created)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization("AdminOnly");
@@ -73,11 +80,17 @@ public static class DailySimulationSectionEndpoints
                 return TypedResults.Problem(new ProblemDetails { Title = "Nome non valido", Status = 400, Detail = "Il nome è obbligatorio." });
             }
 
-            var found = await service.UpdateAsync(id, dto.Name, ct);
+            if (await service.HasStartTimeConflictAsync(dto.StartTime, id, ct))
+            {
+                return TypedResults.Problem(new ProblemDetails { Title = "Orario non valido", Status = 400, Detail = "Un'altra sezione attiva ha già questo orario di inizio." });
+            }
+
+            var found = await service.UpdateAsync(id, dto.Name, dto.StartTime, ct);
             return found ? Results.Ok() : TypedResults.Problem(new ProblemDetails { Title = "Not Found", Status = 404, Detail = "Sezione non trovata." });
         })
             .WithName("UpdateSection")
-            .WithSummary("Rename a simulation section")
+            .WithSummary("Update name and start time of a section")
+            .WithDescription("Replaces name and start time (null clears it). 400 when another active section has the same start time.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound)
             .RequireAuthorization("AdminOnly");

@@ -72,7 +72,7 @@ class AppRepository(
     fun observeFoodsLastUpdate(): Flow<Long?> = foodDao.observeLastUpdate()
 
     fun observeSections(): Flow<List<SectionRef>> =
-        lookupDao.observeSections().map { list -> list.map { SectionRef(it.id, it.name) } }
+        lookupDao.observeSections().map { list -> list.map { SectionRef(it.id, it.name, it.sortOrder, it.startSeconds?.let({ s -> LocalTime.ofSecondOfDay(s.toLong()) })) } }
 
     // ------------------------------------------------------------ diario
 

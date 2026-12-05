@@ -20,6 +20,10 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+
+        // Indirizzo del PC preimpostato: proprietà nutrizionino.defaultServerUrl in gradle.properties
+        val defaultServerUrl = providers.gradleProperty("nutrizionino.defaultServerUrl").getOrElse("")
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"$defaultServerUrl\"")
     }
 
     buildTypes {

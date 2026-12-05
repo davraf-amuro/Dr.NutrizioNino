@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import it.davraf.nutrizionino.BuildConfig
 import it.davraf.nutrizionino.Config
 import it.davraf.nutrizionino.data.remote.BaseUrl
 import it.davraf.nutrizionino.data.remote.ConnectionConfig
@@ -35,8 +36,9 @@ class SettingsStore(private val context: Context) {
         )
     }
 
+    /** Indirizzo del PC; senza un valore salvato vale quello preimpostato nella build (gradle.properties). */
     var baseUrl: String
-        get() = prefs.getString(KEY_URL, "").orEmpty()
+        get() = BaseUrl.orDefault(prefs.getString(KEY_URL, null), BuildConfig.DEFAULT_SERVER_URL)
         set(value) = prefs.edit { putString(KEY_URL, BaseUrl.normalize(value)) }
 
     var token: String

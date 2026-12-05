@@ -27,14 +27,14 @@ export function useSectionConfigs() {
     lastLoaded = Date.now()
   }
 
-  async function createSection(name: string): Promise<void> {
-    await sectionConfigsApi.create(name)
+  async function createSection(name: string, startTime: string | null = null): Promise<void> {
+    await sectionConfigsApi.create(name, startTime)
     invalidate()
     await loadSectionConfigs()
   }
 
-  async function updateSection(id: string, name: string): Promise<void> {
-    await sectionConfigsApi.update(id, name)
+  async function updateSection(id: string, name: string, startTime: string | null = null): Promise<void> {
+    await sectionConfigsApi.update(id, name, startTime)
     invalidate()
     await loadSectionConfigs()
   }

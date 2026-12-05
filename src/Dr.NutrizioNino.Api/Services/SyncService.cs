@@ -14,6 +14,7 @@ namespace Dr.NutrizioNino.Api.Services;
 public class SyncService(
     DrRepository repository,
     DiaryService diaryService,
+    DailySimulationSectionService sectionService,
     RecipeService recipeService,
     IValidator<SyncDiaryChange> diaryChangeValidator,
     IValidator<SyncRecipeCreate> recipeCreateValidator,
@@ -29,7 +30,10 @@ public class SyncService(
 
         // ServerTime preso prima delle letture: una modifica concorrente non sfugge al pull successivo
         var serverTime = UtcNow();
-        var sections = await diaryService.GetSectionLookupsAsync(ct).ConfigureAwait(false);
+        // Sezioni attive con l'orario di inizio: il telefono propone la sezione con la stessa regola del server
+        var sections = (await sectionService.GetActiveAsync(ct).ConfigureAwait(false))
+            .Select(s => new SyncSectionDto(s.Id, s.Name, s.DisplayOrder, s.StartTime))
+            .ToList();
         var units = await repository.GetSyncUnitsAsync(ct).ConfigureAwait(false);
         var nutrients = await repository.GetSyncNutrientsAsync(ct).ConfigureAwait(false);
         var brands = await repository.GetSyncBrandsAsync(ct).ConfigureAwait(false);

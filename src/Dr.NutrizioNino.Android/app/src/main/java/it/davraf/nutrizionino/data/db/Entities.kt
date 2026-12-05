@@ -7,7 +7,14 @@ import androidx.room.PrimaryKey
 // Gli ID sono UUID in forma di stringa (come nel contratto JSON). Le date sono epoch millisecondi UTC.
 
 @Entity(tableName = "sections")
-data class SectionEntity(@PrimaryKey val id: String, val name: String, val sortOrder: Int)
+data class SectionEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** Ordine di visualizzazione (displayOrder del server). */
+    val sortOrder: Int,
+    /** Orario di inizio in secondi dalla mezzanotte (0..86399); null = sezione senza orario. */
+    val startSeconds: Int? = null,
+)
 
 @Entity(tableName = "units")
 data class UnitEntity(@PrimaryKey val id: String, val name: String, val abbreviation: String)

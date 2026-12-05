@@ -26,8 +26,11 @@ services:
       - AllowedOrigins__0=http://nutrizionino.spectre.local
     # Il browser passa da nginx-proxy → fe → api su spectre-net. L'unica porta pubblicata serve al server MCP
     # (/mcp, chiave X-Api-Key) ed è legata a 127.0.0.1: raggiungibile solo da questo PC (Claude Code).
+    # Seconda porta per l'app Android sulla Wi-Fi di casa: http://<ip-pc>:5076 (firewall: solo profilo Privato).
+    # Gli endpoint sync/* richiedono il token del dispositivo (X-Device-Key), gli altri il JWT come sempre.
     ports:
       - "127.0.0.1:5070:8080"
+      - "5076:8080"
     networks:
       - spectre-net
     extra_hosts:
