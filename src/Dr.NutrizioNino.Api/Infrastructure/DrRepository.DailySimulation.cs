@@ -200,10 +200,8 @@ public partial class DrRepository
 
     public async Task<Guid> AddEntryAsync(DailySimulationEntry entry, CancellationToken ct = default)
     {
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         drContext.DailySimulationEntries.Add(entry);
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return entry.Id;
     }
 
@@ -219,13 +217,11 @@ public partial class DrRepository
             return false;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         entry.QuantityGrams = newQuantityGrams;
         entry.SnapshotAt = DateTime.UtcNow;
         drContext.DailySimulationEntryNutrients.RemoveRange(entry.Nutrients);
         drContext.DailySimulationEntryNutrients.AddRange(newNutrients);
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return true;
     }
 
@@ -307,10 +303,8 @@ public partial class DrRepository
             clone.Entries.Add(cloneEntry);
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         drContext.DailySimulations.Add(clone);
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return cloneId;
     }
 

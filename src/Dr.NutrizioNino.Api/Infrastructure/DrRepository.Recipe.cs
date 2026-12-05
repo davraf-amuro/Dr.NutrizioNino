@@ -90,34 +90,55 @@ public partial class DrRepository
     /// </summary>
     public async Task<bool> UpdateRecipeAsync(Guid recipeId, string name, decimal weightGrams, IList<RecipeIngredient> ingredients, IList<RecipeNutrient> nutrients, CancellationToken ct = default)
     {
-        var record = await drContext.Recipes
-            .Include(r => r.RecipeIngredients)
-            .Include(r => r.RecipeNutrients)
-            .FirstOrDefaultAsync(r => r.Id == recipeId, ct)
-            .ConfigureAwait(false);
-
-        if (record is null)
+        // Due SaveChanges (le righe nuove hanno le stesse chiavi di quelle eliminate): serve una transazione,
+        // e con il retry attivo va eseguita tutta dentro la execution strategy.
+        var strategy = drContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async token =>
         {
-            return false;
-        }
+            // Ogni tentativo riparte da zero: il change tracker del tentativo fallito non corrisponde più al DB
+            drContext.ChangeTracker.Clear();
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+            var record = await drContext.Recipes
+                .Include(r => r.RecipeIngredients)
+                .Include(r => r.RecipeNutrients)
+                .FirstOrDefaultAsync(r => r.Id == recipeId, token)
+                .ConfigureAwait(false);
 
-        record.Name = name;
-        record.WeightGrams = weightGrams;
-        record.IsNutritionStale = false;
-        record.NutrientsCalculatedAt = DateTime.UtcNow;
+            if (record is null)
+            {
+                return false;
+            }
 
-        drContext.RecipeIngredients.RemoveRange(record.RecipeIngredients);
-        drContext.RecipeNutrients.RemoveRange(record.RecipeNutrients);
-        await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            await using var transaction = await drContext.Database.BeginTransactionAsync(token).ConfigureAwait(false);
 
-        drContext.RecipeIngredients.AddRange(ingredients);
-        drContext.RecipeNutrients.AddRange(nutrients);
-        await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            record.Name = name;
+            record.WeightGrams = weightGrams;
+            record.IsNutritionStale = false;
+            record.NutrientsCalculatedAt = DateTime.UtcNow;
 
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
-        return true;
+            drContext.RecipeIngredients.RemoveRange(record.RecipeIngredients);
+            drContext.RecipeNutrients.RemoveRange(record.RecipeNutrients);
+            await drContext.SaveChangesAsync(token).ConfigureAwait(false);
+
+            // Copie nuove: EF collega le istanze aggiunte alle navigazioni, non si possono riusare al tentativo dopo
+            drContext.RecipeIngredients.AddRange(ingredients.Select(i => new RecipeIngredient
+            {
+                RecipeId = i.RecipeId,
+                FoodId = i.FoodId,
+                QuantityGrams = i.QuantityGrams
+            }));
+            drContext.RecipeNutrients.AddRange(nutrients.Select(n => new RecipeNutrient
+            {
+                RecipeId = n.RecipeId,
+                NutrientId = n.NutrientId,
+                UnitOfMeasureId = n.UnitOfMeasureId,
+                Quantity = n.Quantity
+            }));
+            await drContext.SaveChangesAsync(token).ConfigureAwait(false);
+
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+            return true;
+        }, ct).ConfigureAwait(false);
     }
 
     /// <summary>Carica la ricetta con i soli ingredienti, usata per il ricalcolo.</summary>
@@ -142,11 +163,9 @@ public partial class DrRepository
 
     public async Task<Guid> CreateRecipeAsync(Recipe recipe, IList<RecipeIngredient> ingredients, CancellationToken ct = default)
     {
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         drContext.Recipes.Add(recipe);
         drContext.RecipeIngredients.AddRange(ingredients);
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return recipe.Id;
     }
 
@@ -163,12 +182,10 @@ public partial class DrRepository
             return;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         drContext.RecipeNutrients.RemoveRange(record.RecipeNutrients);
         drContext.RecipeIngredients.RemoveRange(record.RecipeIngredients);
         drContext.Recipes.Remove(record);
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(CancellationToken ct = default) =>
@@ -190,8 +207,6 @@ public partial class DrRepository
             return false;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-
         record.WeightGrams = newWeightGrams;
         record.IsNutritionStale = false;
         record.NutrientsCalculatedAt = DateTime.UtcNow;
@@ -200,7 +215,6 @@ public partial class DrRepository
         drContext.RecipeNutrients.AddRange(newNutrients);
 
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return true;
     }
 
@@ -224,8 +238,6 @@ public partial class DrRepository
 
         var ratio = newWeightGrams / record.WeightGrams;
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-
         record.WeightGrams = newWeightGrams;
 
         foreach (var rn in record.RecipeNutrients)
@@ -234,7 +246,6 @@ public partial class DrRepository
         }
 
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
         return true;
     }
 
