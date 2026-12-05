@@ -15,5 +15,6 @@ public class DailySimulationSectionConfiguration : IEntityTypeConfiguration<Dail
         entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
         entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
         entity.Property(e => e.IsActive).HasDefaultValue(true);
+        entity.Property(e => e.StartTime).HasColumnType("time(0)");
     }
 }

@@ -1,0 +1,85 @@
+### Variabili: {{token}} = JWT utente (device-tokens); {{deviceKey}} = token del dispositivo mostrato alla creazione
+
+### Genera un token per un dispositivo — atteso 201 (il token in chiaro compare solo qui)
+POST {{DrNutrizioNino_Api_HostAddress}}/api/v1/device-tokens
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "name": "Pixel di Davide" }
+
+###
+
+### Elenco dei propri dispositivi — atteso 200
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/device-tokens
+Authorization: Bearer {{token}}
+
+###
+
+### Revoca un dispositivo — atteso 204 (404 se non è il tuo)
+DELETE {{DrNutrizioNino_Api_HostAddress}}/api/v1/device-tokens/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Lookups — atteso 200 (401 senza X-Device-Key valido)
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/lookups
+X-Device-Key: {{deviceKey}}
+
+###
+
+### Alimenti (tutti) dopo un istante — atteso 200; senza since restituisce tutto
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/foods?since=2026-12-01T00:00:00Z&page=0
+X-Device-Key: {{deviceKey}}
+
+###
+
+### Ricette (tutte) dopo un istante — atteso 200
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/recipes?since=2026-12-01T00:00:00Z&page=0
+X-Device-Key: {{deviceKey}}
+
+###
+
+### Diario dell'utente del token dopo un istante — atteso 200
+GET {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/diary?since=2026-12-01T00:00:00Z&page=0
+X-Device-Key: {{deviceKey}}
+
+###
+
+### Push diario (aggiunta, correzione, eliminazione) — atteso 200 con esito per voce
+POST {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/diary
+Content-Type: application/json
+X-Device-Key: {{deviceKey}}
+
+{
+  "changes": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "eatenAt": "2026-12-04T13:00:00+01:00",
+      "sectionId": null,
+      "foodId": null,
+      "foodName": "Pane del forno",
+      "grams": 80,
+      "isDeleted": false,
+      "modifiedAt": "2026-12-04T12:05:00Z"
+    }
+  ]
+}
+
+###
+
+### Push ricette nuove — atteso 200 con esito per ricetta (created, unchanged o rejected)
+POST {{DrNutrizioNino_Api_HostAddress}}/api/v1/sync/recipes
+Content-Type: application/json
+X-Device-Key: {{deviceKey}}
+
+{
+  "recipes": [
+    {
+      "id": "bbbbbbbb-0000-4000-8000-000000000001",
+      "name": "Ricetta di prova",
+      "ingredients": [ { "foodId": "00000000-0000-0000-0000-000000000001", "quantityGrams": 50 } ]
+    }
+  ]
+}
+
+###

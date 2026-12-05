@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using Dr.NutrizioNino.Api.DeviceAuth;
 using Dr.NutrizioNino.Api.Endpoints;
 using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Mcp;
@@ -75,7 +76,14 @@ try
     //aggiungi i servizi
     builder.Services.AddDbContextFactory<DrNutrizioNinoContext>(options =>
     {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DrNutrizioNinoSql"));
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("DrNutrizioNinoSql"),
+            sql => sql.EnableRetryOnFailure(
+                maxRetryCount: SqlResilience.MaxRetryCount,
+                maxRetryDelay: TimeSpan.FromSeconds(SqlResilience.MaxRetryDelaySeconds),
+                errorNumbersToAdd: null));
+        // UpdatedAt delle entità sincronizzate con l'app Android (pull incrementale)
+        options.AddInterceptors(new SyncTimestampInterceptor());
         if (builder.Environment.IsDevelopment())
         {
             options.EnableSensitiveDataLogging();
@@ -105,6 +113,8 @@ try
     .AddScheme<AuthenticationSchemeOptions, McpApiKeyAuthenticationHandler>(McpApiKeyAuthenticationHandler.SchemeName, null)
     // Schema per gli endpoint service/* usati da dr-photodrop (header X-Service-Key), chiave distinta da quella MCP.
     .AddScheme<AuthenticationSchemeOptions, ServiceApiKeyAuthenticationHandler>(ServiceApiKeyAuthenticationHandler.SchemeName, null)
+    // Schema per gli endpoint sync/* usati dall'app Android (header X-Device-Key): token per dispositivo, legato a un utente e revocabile.
+    .AddScheme<AuthenticationSchemeOptions, DeviceKeyAuthenticationHandler>(DeviceKeyAuthenticationHandler.SchemeName, null)
     .AddJwtBearer(opt =>
     {
         opt.TokenValidationParameters = new TokenValidationParameters
@@ -123,6 +133,9 @@ try
         opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
         opt.AddPolicy(ServiceApiKeyAuthenticationHandler.PolicyName, p => p
             .AddAuthenticationSchemes(ServiceApiKeyAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser());
+        opt.AddPolicy(DeviceKeyAuthenticationHandler.PolicyName, p => p
+            .AddAuthenticationSchemes(DeviceKeyAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser());
         opt.AddPolicy(McpApiKeyAuthenticationHandler.PolicyName, p => p
             .AddAuthenticationSchemes(McpApiKeyAuthenticationHandler.SchemeName)
@@ -165,6 +178,7 @@ try
     builder.Services.AddScoped<FoodIssueService>();
     builder.Services.AddScoped<DiaryService>();
     builder.Services.AddScoped<FoodDraftService>();
+    builder.Services.AddScoped<SyncService>();
 
     // Validatori degli input esterni
     builder.Services.AddScoped<IValidator<CompareRecipesRequest>, CompareRecipesRequestValidator>();
@@ -175,6 +189,12 @@ try
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
     builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();
+    builder.Services.AddScoped<IValidator<CreateDeviceTokenRequest>, CreateDeviceTokenRequestValidator>();
+    builder.Services.AddScoped<IValidator<SyncPullQuery>, SyncPullQueryValidator>();
+    builder.Services.AddScoped<IValidator<SyncDiaryPushRequest>, SyncDiaryPushRequestValidator>();
+    builder.Services.AddScoped<IValidator<SyncDiaryChange>, SyncDiaryChangeValidator>();
+    builder.Services.AddScoped<IValidator<SyncRecipePushRequest>, SyncRecipePushRequestValidator>();
+    builder.Services.AddScoped<IValidator<SyncRecipeCreate>, SyncRecipeCreateValidator>();
 
     builder.Services.AddHttpClient();
     builder.Services.AddHttpClient("ollama", (sp, client) =>
@@ -296,6 +316,8 @@ try
     app.MapFoodIssuesEndpoints(versionSet);
     app.MapDiaryEndpoints(versionSet);
     app.MapServiceEndpoints(versionSet);
+    app.MapDeviceTokenEndpoints(versionSet);
+    app.MapSyncEndpoints(versionSet);
     app.MapHealthEndpoints(versionSet);
 
     // Endpoint MCP: raggiungibile solo da 127.0.0.1 (porta pubblicata in docker-compose), chiave X-Api-Key.

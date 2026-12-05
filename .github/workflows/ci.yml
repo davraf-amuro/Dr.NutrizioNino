@@ -11,7 +11,7 @@ on:
 
 jobs:
   backend:
-    name: Backend (.NET 10)
+    name: Backend (.NET 11)
     runs-on: ubuntu-latest
 
     steps:

@@ -6,9 +6,13 @@ namespace Dr.NutrizioNino.Api.Infrastructure;
 
 public partial class DrRepository
 {
-    /// <summary>Voce di diario per id (anche di altri utenti: serve a riconoscere un id già usato), senza tracciamento.</summary>
+    /// <summary>
+    /// Voce di diario per id (anche di altri utenti e anche cancellata: serve a riconoscere un id già usato,
+    /// la chiave primaria resta occupata), senza tracciamento.
+    /// </summary>
     public async Task<FoodDiaryEntry?> FindDiaryEntryAsync(Guid id, CancellationToken ct = default) =>
         await drContext.FoodDiaryEntries!
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == id, ct)
             .ConfigureAwait(false);
@@ -29,7 +33,7 @@ public partial class DrRepository
     public async Task SaveDiaryChangesAsync(CancellationToken ct = default) =>
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
 
-    /// <summary>Elimina la voce dell'utente; false se non esiste o non è sua.</summary>
+    /// <summary>Elimina (logicamente) la voce dell'utente; false se non esiste o non è sua.</summary>
     public async Task<bool> DeleteDiaryEntryAsync(Guid id, Guid userId, CancellationToken ct = default)
     {
         var record = await drContext.FoodDiaryEntries!
@@ -40,7 +44,8 @@ public partial class DrRepository
             return false;
         }
 
-        drContext.FoodDiaryEntries!.Remove(record);
+        // Cancellazione logica: il telefono la riceve come tombstone al pull del diario
+        record.IsDeleted = true;
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
         return true;
     }

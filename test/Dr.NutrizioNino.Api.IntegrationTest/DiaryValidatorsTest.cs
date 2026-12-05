@@ -108,18 +108,6 @@ public class DiaryValidatorsTest
         Assert.Equivalent(new[] { "foodId", "foodName", "grams", "sectionId", "eatenAt" }, result.Errors.Keys);
     }
 
-    [Theory]
-    [InlineData(0, "Colazione")]
-    [InlineData(10, "Colazione")]
-    [InlineData(11, "Pranzo")]
-    [InlineData(14, "Pranzo")]
-    [InlineData(15, "Spuntino")]
-    [InlineData(17, "Spuntino")]
-    [InlineData(18, "Cena")]
-    [InlineData(23, "Cena")]
-    public void SectionName_FollowsTheLocalHour(int hour, string expected) =>
-        Assert.Equal(expected, DiarySectionNames.ForHour(hour));
-
     // Voce con alimento del catalogo.
     private static DiaryEntryRequest Entry(
         Guid? id = null,

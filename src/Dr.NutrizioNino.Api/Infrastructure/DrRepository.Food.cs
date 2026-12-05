@@ -17,24 +17,43 @@ public partial class DrRepository
         return newFood;
     }
 
-    public async Task DeleteFoodAsync(Guid id, CancellationToken ct = default)
+    /// <summary>
+    /// Cancellazione logica dell'alimento (IsDeleted): il telefono la riceve come tombstone al pull.
+    /// False se l'alimento è ingrediente di una ricetta attiva (prima il vincolo FK bloccava la cancellazione).
+    /// Le voci di diario che lo usavano tornano provvisorie (FoodId null), come faceva ON DELETE SET NULL.
+    /// </summary>
+    public async Task<bool> DeleteFoodAsync(Guid id, CancellationToken ct = default)
     {
+        // Ingrediente di una ricetta non cancellata: la ricetta perderebbe l'ingrediente
+        var usedInRecipe = await drContext.RecipeIngredients!
+            .AnyAsync(ri => ri.FoodId == id, ct)
+            .ConfigureAwait(false);
+        if (usedInRecipe)
+        {
+            return false;
+        }
+
         var record = await drContext.Foods
-            .Include(f => f.FoodsNutrients)
-            .Include(f => f.FoodSupermarkets)
             .FirstOrDefaultAsync(f => f.Id == id, ct)
             .ConfigureAwait(false);
         if (record is null)
         {
-            return;
+            return true;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-        drContext.FoodsNutrients.RemoveRange(record.FoodsNutrients);
-        drContext.FoodSupermarkets.RemoveRange(record.FoodSupermarkets);
-        drContext.Foods.Remove(record);
+        // Voci di diario (di tutti gli utenti) che puntano all'alimento: tracciate, così UpdatedAt si aggiorna
+        var diaryEntries = await drContext.FoodDiaryEntries!
+            .Where(e => e.FoodId == id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        foreach (var entry in diaryEntries)
+        {
+            entry.FoodId = null;
+        }
+
+        record.IsDeleted = true;
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     public async Task<IList<TResult>> GetFoodsAsync<TResult>(
@@ -145,8 +164,6 @@ public partial class DrRepository
             return false;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-
         var nutrientsChanged = record.FoodsNutrients.Count != food.FoodsNutrients.Count
             || record.FoodsNutrients.Any(existing => food.FoodsNutrients
                 .All(n => n.NutrientId != existing.NutrientId || n.Quantity != existing.Quantity));
@@ -167,7 +184,6 @@ public partial class DrRepository
         drContext.FoodCategories.AddRange(food.FoodCategories);
 
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         if (nutrientsChanged)
         {

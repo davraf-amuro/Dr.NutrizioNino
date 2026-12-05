@@ -6,6 +6,7 @@ import { useTheme } from '@/modules/auth/composables/useTheme'
 import { getMyNutritionalTarget, setMyNutritionalTarget } from '@/modules/nutritionalTarget/api/nutritionalTarget.api'
 import { addProfileEntry, getCurrentProfileEntry, getSciaudoneCard } from '@/modules/userProfile/api/userProfile.api'
 import SciaudoneCardPanel from '@/components/UserProfile/SciaudoneCardPanel.vue'
+import DeviceTokensPanel from '@/components/UserProfile/DeviceTokensPanel.vue'
 import type { SciaudoneCardDto } from '@/Interfaces/userProfile/SciaudoneCardDto'
 
 const { user } = useAuth()
@@ -208,6 +209,8 @@ async function handleSaveMeasurement(): Promise<void> {
         </n-gi>
       </n-grid>
     </n-card>
+
+    <device-tokens-panel />
   </n-space>
 </template>
 

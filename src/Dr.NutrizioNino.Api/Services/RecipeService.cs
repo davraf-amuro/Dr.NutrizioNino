@@ -20,7 +20,14 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
     public async Task<Guid?> GetOwnerIdAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetRecipeOwnerIdAsync(id, ct).ConfigureAwait(false);
 
-    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeAsync(CreateRecipeDto dto, Guid? ownerId = null, CancellationToken ct = default)
+    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeAsync(CreateRecipeDto dto, Guid? ownerId = null, CancellationToken ct = default) =>
+        await CreateRecipeWithIdAsync(dto, ownerId, recipeId: null, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// Crea la ricetta con un id deciso dal chiamante (sync dal telefono: l'id generato offline rende il push idempotente).
+    /// Con <paramref name="recipeId"/> nullo l'id è generato qui. Nutrienti e peso sono sempre ricalcolati dal server.
+    /// </summary>
+    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeWithIdAsync(CreateRecipeDto dto, Guid? ownerId, Guid? recipeId, CancellationToken ct = default)
     {
         if (dto.Ingredients.Count == 0)
         {
@@ -56,10 +63,10 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
             }
         }
 
-        var recipeId = Guid.NewGuid();
+        var newRecipeId = recipeId ?? Guid.NewGuid();
         var recipe = new Recipe
         {
-            Id = recipeId,
+            Id = newRecipeId,
             Name = dto.Name,
             WeightGrams = totalWeight,
             UnitOfMeasureId = Constants.GetDefaultUnitOfMeasure(),
@@ -72,7 +79,7 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         {
             recipe.RecipeNutrients.Add(new RecipeNutrient
             {
-                RecipeId = recipeId,
+                RecipeId = newRecipeId,
                 NutrientId = kv.Key,
                 UnitOfMeasureId = kv.Value.UomId,
                 Quantity = Math.Round(kv.Value.Total, 2)
@@ -81,13 +88,13 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
 
         var ingredients = dto.Ingredients.Select(i => new RecipeIngredient
         {
-            RecipeId = recipeId,
+            RecipeId = newRecipeId,
             FoodId = i.FoodId,
             QuantityGrams = i.QuantityGrams
         }).ToList();
 
         await drRepository.CreateRecipeAsync(recipe, ingredients, ct).ConfigureAwait(false);
-        var detail = await drRepository.GetRecipeByIdAsync(recipeId, ct).ConfigureAwait(false);
+        var detail = await drRepository.GetRecipeByIdAsync(newRecipeId, ct).ConfigureAwait(false);
         return (detail, null);
     }
 
