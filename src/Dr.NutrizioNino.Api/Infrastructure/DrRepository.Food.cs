@@ -164,8 +164,6 @@ public partial class DrRepository
             return false;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-
         var nutrientsChanged = record.FoodsNutrients.Count != food.FoodsNutrients.Count
             || record.FoodsNutrients.Any(existing => food.FoodsNutrients
                 .All(n => n.NutrientId != existing.NutrientId || n.Quantity != existing.Quantity));
@@ -186,7 +184,6 @@ public partial class DrRepository
         drContext.FoodCategories.AddRange(food.FoodCategories);
 
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         if (nutrientsChanged)
         {

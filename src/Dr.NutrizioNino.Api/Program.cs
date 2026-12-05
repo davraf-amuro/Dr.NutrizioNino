@@ -76,7 +76,12 @@ try
     //aggiungi i servizi
     builder.Services.AddDbContextFactory<DrNutrizioNinoContext>(options =>
     {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DrNutrizioNinoSql"));
+        options.UseSqlServer(
+            builder.Configuration.GetConnectionString("DrNutrizioNinoSql"),
+            sql => sql.EnableRetryOnFailure(
+                maxRetryCount: SqlResilience.MaxRetryCount,
+                maxRetryDelay: TimeSpan.FromSeconds(SqlResilience.MaxRetryDelaySeconds),
+                errorNumbersToAdd: null));
         // UpdatedAt delle entità sincronizzate con l'app Android (pull incrementale)
         options.AddInterceptors(new SyncTimestampInterceptor());
         if (builder.Environment.IsDevelopment())
