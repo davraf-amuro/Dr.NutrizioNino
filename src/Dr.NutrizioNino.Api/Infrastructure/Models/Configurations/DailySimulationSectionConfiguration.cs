@@ -14,7 +14,8 @@ public class DailySimulationSectionConfiguration : IEntityTypeConfiguration<Dail
         entity.Property(e => e.Id).ValueGeneratedNever();
         entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
         entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
-        entity.Property(e => e.IsActive).HasDefaultValue(true);
+        // Sentinel true: EF omette solo il valore uguale al default del DB; un inserimento con IsActive = false viene inviato
+        entity.Property(e => e.IsActive).HasDefaultValue(true).HasSentinel(true);
         entity.Property(e => e.StartTime).HasColumnType("time(0)");
 
         // Sezioni globali: due sezioni attive non possono avere lo stesso orario di inizio (SectionClock).

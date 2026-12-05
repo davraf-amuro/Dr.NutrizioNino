@@ -78,3 +78,10 @@ Nessuna affermazione dei documenti DIVERGENTE (10 confermate).
 - ⚠️ Divergenza: `code-organization` R1 — `RecipeRules.kt` (RecipeRules + GramsRules), `AppRepository.kt` (`SaveRecipeResult`), `Daos.kt` (`RecipeIdName`)
 - ⚠️ Divergenza: `no-hardcoded-values` — messaggi con 9999,99 e 0,1–5000 in `RecipeRules.kt`, letterale in `RecipesScreens.kt`, `"AdminOnly"` duplicato in `AddSecurity.cs`
 - Fuori perimetro, preesistente: `tools/dr-mcp-dbschema` modificato nel working tree (binari locali) — non incluso nei commit
+
+### Chiusura delle divergenze (commit 47ce9c9 + successivo; ri-verifica opus)
+- ✅ Test indice univoco: `SectionStartTimeUniqueIndexTest.cs` (la configurazione EF delle sezioni non era registrata: ora lo è, coerente con lo schema reale; `IsActive` con `HasSentinel(true)`); margine `serverTime` in `SyncServerTimeTest.cs` (unitario); test su DB con avviso "SALTATO" se SQL Server manca (xUnit 2.9.3 senza skip dinamico)
+- ✅ `code-organization` R1 sui tre tipi citati; violazioni R1 preesistenti in `Daos.kt`/`AppRepository.kt` fuori perimetro
+- ✅ `no-hardcoded-values`: messaggi da `Config`, `AuthPolicies.AdminOnly` unico
+- ⏳ `logging` in `SyncEngine.kt` `readRow`: eccezione dichiarata nel codice (`android.util.Log` non ha placeholder) — **in attesa di accettazione dell'utente**
+- Verifiche: `dotnet build` exit 0; `dotnet test` 206/206 exit 0; `dotnet format ... --verify-no-changes` exit 0; `gradlew testDebugUnitTest lint` exit 0 (46 test)
