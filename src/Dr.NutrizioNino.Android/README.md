@@ -1,0 +1,51 @@
+# Dr.NutrizioNino Android
+
+Versione ridotta e offline-first di Dr.NutrizioNino per il telefono. Si sincronizza con il PC quando il telefono è nella Wi-Fi di casa e il PC è acceso.
+
+- **Alimenti**: sola consultazione (ricerca per nome o marca, scheda con i nutrienti per 100 g/ml, data dell'ultimo aggiornamento dal PC).
+- **Diario**: giornata, pasti raggruppati per sezione, totale kcal calcolato sul telefono; inserimento rapido con alimenti recenti, voce provvisoria a testo libero, correzione ed eliminazione (anche delle voci scaricate dal PC).
+- **Ricette**: elenco di tutte le ricette, creazione dagli alimenti con anteprima dei nutrienti. "Modifica" salva sempre una **nuova** ricetta (copia): il telefono non sovrascrive mai una ricetta del PC.
+- **Impostazioni**: indirizzo del PC, token del dispositivo, prova connessione, sincronizzazione manuale.
+
+## Build
+
+Requisiti: JDK 21 (`JAVA_HOME`) e Android SDK con piattaforma `android-37.1` e build-tools `37.0.0`. Crea `local.properties` (non versionato) con `sdk.dir=<percorso SDK>`.
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\openjdk\jdk-21.0.8'
+.\gradlew.bat assembleDebug testDebugUnitTest lint
+```
+
+L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Versioni: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.9.2 (wrapper), Compose BOM 2026.11.01, Room 2.8.5, WorkManager 2.12.0, OkHttp 5.5.1, Navigation Compose 2.10.2; minSdk 26, targetSdk 36; package `it.davraf.nutrizionino`. Lo schema Room è esportato in `app/schemas/`.
+
+## Installazione dell'APK
+
+1. Copia `app-debug.apk` sul telefono (cavo, cartella condivisa) oppure `adb install -r app-debug.apk`.
+2. Consenti l'installazione da origini sconosciute per l'app con cui apri il file.
+
+## Configurazione
+
+1. Nell'app web, pagina profilo, sezione "Dispositivi": genera un token (viene mostrato una sola volta).
+2. Sul telefono, scheda **Impostazioni**: scrivi l'indirizzo del PC (es. `http://192.168.1.10:5000`) e incolla il token (campo password, con "Mostra token").
+3. Tocca **Prova connessione**, poi **Sincronizza ora**.
+
+L'indirizzo e il token restano solo sul telefono (il token è cifrato con una chiave dell'Android Keystore) e non sono mai scritti nel codice né nei log.
+
+## Come funziona la sincronizzazione
+
+Contratto: `api/v1/sync/*` con header `X-Device-Key` (vedi `src/Dr.NutrizioNino.Api/Models/SyncModels.cs`).
+
+Ordine di un giro: push diario, push ricette, pull lookups, pull alimenti, pull ricette, pull diario.
+
+- **Modifiche locali**: ogni voce di diario o ricetta nuova/corretta/eliminata resta "da inviare" (outbox = flag `pending` su Room) finché il PC non risponde. Esiti `created/updated/deleted/unchanged` la tolgono dall'outbox; `rejected` la toglie ma mostra il motivo sulla voce. `unchanged` (il PC ha una versione più recente) fa rifare il pull completo del diario.
+- **Pull incrementale**: `since` = `serverTime` della pagina 0, salvato solo a giro finito. Le righe `isDeleted` vengono rimosse in locale. Una voce con modifiche ancora in outbox non viene mai sovrascritta dal pull.
+- **Quando**: WorkManager, rete non a consumo (Wi-Fi): un lavoro dopo ogni modifica e uno periodico ogni 30 minuti; più il pulsante manuale.
+- **PC spento o irraggiungibile**: nessun errore invasivo, solo l'indicatore "N da inviare · Ultima sincronizzazione: ...". **401**: messaggio "Token non valido o revocato" nelle impostazioni, senza ritentare a raffica.
+
+## Limiti
+
+- Rete in chiaro (HTTP, LAN domestica): `network_security_config` permette il cleartext in generale, perché Android non consente di limitarlo a sottoreti private arbitrarie. L'app parla solo con l'indirizzo impostato.
+- Le ricette non entrano nel diario (lo schema del PC collega le voci solo agli alimenti).
+- Gli alimenti sono sola lettura; la scheda mostra i nutrienti nell'ordine del catalogo.
+- Se l'orologio del telefono è sfasato, "l'ultima modifica vince" può dare un esito inatteso.
+- Dipendenze deprecate segnalate dal compilatore (`ListItem`, `PasswordVisualTransformation`, `EncryptedSharedPreferences`): funzionano, da aggiornare in futuro.

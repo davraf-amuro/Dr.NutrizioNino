@@ -150,11 +150,13 @@ public partial class DrRepository
         return recipe.Id;
     }
 
+    /// <summary>
+    /// Cancellazione logica della ricetta (IsDeleted): ingredienti e nutrienti restano nel DB ma il filtro
+    /// globale li nasconde insieme alla ricetta; il telefono riceve la cancellazione come tombstone al pull.
+    /// </summary>
     public async Task DeleteRecipeAsync(Guid id, CancellationToken ct = default)
     {
         var record = await drContext.Recipes
-            .Include(r => r.RecipeNutrients)
-            .Include(r => r.RecipeIngredients)
             .FirstOrDefaultAsync(r => r.Id == id, ct)
             .ConfigureAwait(false);
 
@@ -163,12 +165,8 @@ public partial class DrRepository
             return;
         }
 
-        await using var transaction = await drContext.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-        drContext.RecipeNutrients.RemoveRange(record.RecipeNutrients);
-        drContext.RecipeIngredients.RemoveRange(record.RecipeIngredients);
-        drContext.Recipes.Remove(record);
+        record.IsDeleted = true;
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(CancellationToken ct = default) =>
@@ -242,7 +240,10 @@ public partial class DrRepository
     public async Task MarkRecipesStaleByFoodIdAsync(Guid foodId, CancellationToken ct = default) =>
         await drContext.Recipes
             .Where(r => r.RecipeIngredients.Any(ri => ri.FoodId == foodId))
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsNutritionStale, true), ct)
+            // ExecuteUpdate non passa dall'interceptor: UpdatedAt impostato qui per il pull del telefono
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.IsNutritionStale, true)
+                .SetProperty(r => r.UpdatedAt, DateTime.UtcNow), ct)
             .ConfigureAwait(false);
 
     /// <summary>Restituisce gli id delle ricette con flag stale attivo.</summary>

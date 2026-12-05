@@ -169,7 +169,7 @@ public class DiaryService(
     }
 
     // Sezione esplicita: deve esistere. Altrimenti si deduce dall'ora locale, se c'è una sezione attiva con quel nome.
-    private async Task<Guid?> ResolveSectionAsync(Guid? sectionId, DateTimeOffset eatenAt, CancellationToken ct)
+    internal async Task<Guid?> ResolveSectionAsync(Guid? sectionId, DateTimeOffset eatenAt, CancellationToken ct)
     {
         if (sectionId is { } id)
         {

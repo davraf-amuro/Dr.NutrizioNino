@@ -1,7 +1,10 @@
 namespace Dr.NutrizioNino.Api.Models;
 
-public class Recipe
+public class Recipe : ISyncTracked
 {
+    public DateTime UpdatedAt { get; set; }
+    public bool IsDeleted { get; set; }
+
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
     public decimal WeightGrams { get; set; }

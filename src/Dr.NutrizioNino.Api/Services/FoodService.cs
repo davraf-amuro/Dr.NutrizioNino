@@ -67,7 +67,8 @@ public class FoodService(DrRepository drRepository)
         return await drRepository.UpdateFullFoodAsync(food, ct).ConfigureAwait(false);
     }
 
-    public async Task DeleteFoodAsync(Guid id, CancellationToken ct = default) =>
+    /// <summary>Cancella (logicamente) l'alimento; false se è ingrediente di una ricetta.</summary>
+    public async Task<bool> DeleteFoodAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.DeleteFoodAsync(id, ct).ConfigureAwait(false);
 
     public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(string? nameFilter = null, CancellationToken ct = default) =>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTP in chiaro: il PC risponde in LAN domestica senza HTTPS (rischio accettato nel piano).
+     Android non permette di limitare il cleartext a "indirizzi privati" per sottoreti arbitrarie:
+     il permesso e' quindi generale, ma l'app parla solo con l'indirizzo impostato dall'utente. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

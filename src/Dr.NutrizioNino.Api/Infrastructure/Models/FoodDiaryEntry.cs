@@ -4,8 +4,11 @@ namespace Dr.NutrizioNino.Api.Models;
 /// Voce del diario alimentare: cosa l'utente ha mangiato e quando.
 /// <see cref="FoodId"/> nullo = voce provvisoria (alimento non ancora nel DB), da riconciliare.
 /// </summary>
-public class FoodDiaryEntry
+public class FoodDiaryEntry : ISyncTracked
 {
+    public DateTime UpdatedAt { get; set; }
+    public bool IsDeleted { get; set; }
+
     /// <summary>Generato dal client (telefono) per rendere idempotenti i tentativi ripetuti.</summary>
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
@@ -30,4 +33,5 @@ public static class FoodDiarySource
 {
     public const string Photodrop = "photodrop";
     public const string Web = "web";
+    public const string Android = "android";
 }

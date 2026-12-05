@@ -206,14 +206,20 @@ public static class FoodEndpoints
                 return Results.Forbid();
             }
 
-            await service.DeleteFoodAsync(id, ct);
-            return Results.Ok();
+            // Cancellazione logica; rifiutata se l'alimento è ingrediente di una ricetta
+            var deleted = await service.DeleteFoodAsync(id, ct);
+            return deleted
+                ? Results.Ok()
+                : Results.Problem(
+                    title: "Alimento in uso",
+                    detail: "L'alimento è ingrediente di almeno una ricetta: toglilo dalle ricette prima di eliminarlo.",
+                    statusCode: StatusCodes.Status409Conflict);
         })
             .WithName("DeleteFood")
             .WithSummary("Delete a food")
-            .WithDescription("Deletes an existing food and its related nutrients by identifier.")
+            .WithDescription("Soft-deletes a food by identifier (IsDeleted, kept for phone sync). 409 when the food is an ingredient of a recipe.")
             .Produces(StatusCodes.Status200OK)
-            .ProducesDefaultProblem(StatusCodes.Status403Forbidden)
+            .ProducesDefaultProblem(StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict)
             .RequireAuthorization();
 
         group.MapPost("{id}/clone", async (FoodService service, Guid id, ClaimsPrincipal user, CancellationToken ct) =>
