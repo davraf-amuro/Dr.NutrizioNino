@@ -1,6 +1,6 @@
 # Piano: correzioni dall'audit funzionale (web + Android), poi documentazione
 Data: 2026-12-05
-Stato: IN CORSO (approvato dall'utente il 2026-12-05)
+Stato: COMPLETATO (2026-12-06)
 Branch: plan/audit-fix-sync (da master; a fine lavoro PR verso master e cancellazione del branch)
 
 ## Obiettivo
@@ -60,7 +60,7 @@ File: `AppRepository.kt`, `SyncEngine.kt` (esposizione del mutex), `RecipesScree
 - **Stato**: [x] — gradle assembleDebug testDebugUnitTest lint exit 0, 46 test (12 nuovi); nessuna migrazione Room (rifiutata = isLocal && !pending && lastError)
 - **Verifica**: `gradlew assembleDebug testDebugUnitTest lint` exit 0
 ### Fase 3: Integrazione
-- **Stato**: [~] — container ricostruiti, status 200, proxy ok, APK 19:13 pronto; prova telefono dell'utente in attesa
+- **Stato**: [x] — 2026-12-06: prova dal telefono riuscita (sync, pasto, copie, limite grammi, A9 "Elimina dal telefono"); container ricostruiti su v1.3.0, /api/v1/status 200 diretto e via proxy
 - Ricostruzione dei container (`docker compose up -d --build api fe`, poi `docker restart nginx-proxy` se il proxy torna a puntare al container sbagliato); prova GET con cursore; nuovo APK da reinstallare sul telefono
 - **Verifica**: `/api/v1/status` 200; utente: sincronizzazione dal telefono riuscita
 ### Fase 4: Ri-audit rapido mirato alle correzioni (un agente, sola lettura)
@@ -70,15 +70,15 @@ File: `AppRepository.kt`, `SyncEngine.kt` (esposizione del mutex), `RecipesScree
 - **Stato**: [x] — commit ec03991: 4 documenti nuovi, 14 aggiornati, OpenAPI 113 operazioni con summary/description + Transformers/AddSecurity.cs (schemi Bearer/DeviceKey/ServiceKey); nessun documento OpenAPI esportato nel repo (generato a runtime)
 - Ricostruzione di tutta la documentazione (`docs/`, README, guida dell'app Android) e dell'OpenAPI (summary/description degli endpoint, documento esportato se il progetto ne prevede uno); segue la soglia del piano della skill
 ### Fase 6: Gate di push, PR verso master, merge, cancellazione del branch
-- **Stato**: [x] — 2026-12-06 merge su master insieme a import-pizze e peso-cotto (piano `2026-12-06-tutto-su-master`): dotnet test 238/238, gradle exit 0, format/lint exit 0; branch cancellato. Restano aperti: prova A9 dal telefono, accettazione dell'eccezione di logging
+- **Stato**: [x] — 2026-12-06 merge su master insieme a import-pizze e peso-cotto (piano `2026-12-06-tutto-su-master`): dotnet test 238/238, gradle exit 0, format/lint exit 0; branch cancellato. prova A9 e logging chiusi dall'utente
 - **Verifica**: comandi del gate con exit 0 citati; CI verde; solo `master` rimasto
 
 ## Criteri di verifica finale
-- [ ] Test API e Android verdi; lint verdi
-- [ ] Prova reale dal telefono dopo la reinstallazione
-- [ ] Ri-audit con verdetto "funziona"
-- [ ] Documentazione e OpenAPI rigenerate
-- [ ] Merge su master, nessun altro branch
+- [x] Test API e Android verdi; lint verdi
+- [x] Prova reale dal telefono dopo la reinstallazione
+- [x] Ri-audit con verdetto "funziona"
+- [x] Documentazione e OpenAPI rigenerate
+- [x] Merge su master, nessun altro branch
 
 ## Verifica a freddo (dr-verify-plan, opus) — 2026-12-05
 Nessuna affermazione dei documenti DIVERGENTE (10 confermate).
@@ -92,5 +92,5 @@ Nessuna affermazione dei documenti DIVERGENTE (10 confermate).
 - ✅ Test indice univoco: `SectionStartTimeUniqueIndexTest.cs` (la configurazione EF delle sezioni non era registrata: ora lo è, coerente con lo schema reale; `IsActive` con `HasSentinel(true)`); margine `serverTime` in `SyncServerTimeTest.cs` (unitario); test su DB con avviso "SALTATO" se SQL Server manca (xUnit 2.9.3 senza skip dinamico)
 - ✅ `code-organization` R1 sui tre tipi citati; violazioni R1 preesistenti in `Daos.kt`/`AppRepository.kt` fuori perimetro
 - ✅ `no-hardcoded-values`: messaggi da `Config`, `AuthPolicies.AdminOnly` unico
-- ⏳ `logging` in `SyncEngine.kt` `readRow`: eccezione dichiarata nel codice (`android.util.Log` non ha placeholder) — **in attesa di accettazione dell'utente**
+- ✅ `logging` in `SyncEngine.kt` `readRow`: eccezione dichiarata nel codice (`android.util.Log` non ha placeholder) — accettata dall'utente il 2026-12-06 ("lascia")
 - Verifiche: `dotnet build` exit 0; `dotnet test` 206/206 exit 0; `dotnet format ... --verify-no-changes` exit 0; `gradlew testDebugUnitTest lint` exit 0 (46 test)
