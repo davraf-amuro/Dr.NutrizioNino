@@ -124,4 +124,4 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi
 
 ---
-*Revisione v1.4 — 2026-12-06 — claude-opus-5-5 — 13 tool MCP: ricette (`find_similar_recipes`, `get_recipe`, `create_recipe`)*
+*Revisione v1.4 — 2026-12-06 18:40 — claude-opus-5-5 — 13 tool MCP: ricette (`find_similar_recipes`, `get_recipe`, `create_recipe`)*

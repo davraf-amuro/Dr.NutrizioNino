@@ -60,7 +60,7 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 
 Flusso: `find_similar_recipes` per evitare doppioni, elenco degli ingredienti con i grammi mostrato all'utente, conferma esplicita, `create_recipe`, rilettura con `get_recipe`. Non c'è token di conferma: i valori non vengono letti da un'etichetta ma calcolati dal server dagli alimenti (valore per 100 × grammi / 100), con lo stesso `RecipeService` dell'endpoint REST.
 
-`cookedWeightGrams` serve quando il peso finale è diverso dalla somma degli ingredienti (acqua persa in cottura): dopo la creazione il peso viene riscalato come fa `PATCH api/v1/recipes/{id}/quantity` senza ricalcolo, quindi i nutrienti totali restano uguali e cambiano i valori per 100 g. `get_recipe` restituisce i totali: per 100 g si divide per `weightGrams` e si moltiplica per 100.
+`cookedWeightGrams` serve quando il peso finale è diverso dalla somma degli ingredienti (acqua persa in cottura): la ricetta si salva con quel peso, i nutrienti totali restano uguali e cambiano i valori per 100 g. È diverso da `PATCH api/v1/recipes/{id}/quantity`, che riduce anche i nutrienti in proporzione. Limite: il peso cotto non ha una colonna propria, quindi un ricalcolo, il PUT o il clone della ricetta riportano il peso alla somma degli ingredienti. `get_recipe` restituisce i totali: per 100 g si divide per `weightGrams` e si moltiplica per 100.
 
 ### Valori a zero
 
@@ -111,7 +111,7 @@ Errori di dominio:
 | `quick_add_brand`, `quick_add_supermarket` | nome vuoto o oltre 50 caratteri |
 | `report_food_issue` | validazione descritta in `endpoint-food-issues.md`; alimento o nutriente inesistente |
 | `list_food_issues` | `status` diverso da `open`, `resolved`, `all` |
-| `create_recipe` | `A recipe named "<nome>" already exists: choose another name.`; `<n> alimento/i non trovato/i.` (dal service); `Recipe <id> created, but its weight was not updated: ...` |
+| `create_recipe` | `A recipe named "<nome>" already exists: choose another name.`; `<n> alimento/i non trovato/i.` (dal service) |
 | `get_recipe` | `Recipe <id> not found.` |
 | `preview_food`, `create_food`, `update_food` | `MCP is not configured.` se `Mcp:ApiKey` manca (serve per firmare il token) |
 
@@ -144,4 +144,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.4 — 2026-12-06 — claude-opus-5-5 — tool ricette: `find_similar_recipes`, `get_recipe`, `create_recipe` (peso cotto facoltativo)*
+*Revisione v1.5 — 2026-12-06 18:40 — claude-opus-5-5 — tool ricette: `find_similar_recipes`, `get_recipe`, `create_recipe` (peso cotto facoltativo)*

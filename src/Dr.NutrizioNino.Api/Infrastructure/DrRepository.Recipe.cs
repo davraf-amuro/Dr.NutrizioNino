@@ -158,6 +158,7 @@ public partial class DrRepository
 
     /// <summary>Fino a <paramref name="take"/> ricette il cui nome contiene <paramref name="query"/>, prima quelle che iniziano con la ricerca.</summary>
     public async Task<IList<RecipeSuggestionDto>> GetSimilarRecipeNamesAsync(string query, int take, CancellationToken ct = default) =>
+        // Query mirata (no navigation, no tracking): usata dal tool MCP find_similar_recipes per evitare doppioni.
         await drContext.Recipes
             .AsNoTracking()
             .Where(r => EF.Functions.Like(r.Name, $"%{query}%"))

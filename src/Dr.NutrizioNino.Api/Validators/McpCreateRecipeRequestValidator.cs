@@ -8,12 +8,9 @@ namespace Dr.NutrizioNino.Api.Validators;
 /// </summary>
 public class McpCreateRecipeRequestValidator : IValidator<McpCreateRecipeRequest>
 {
-    private readonly UpdateRecipeRequestValidator _recipeRules = new();
-
     public ValidationResult Validate(McpCreateRecipeRequest input)
     {
-        var errors = new Dictionary<string, string[]>(
-            _recipeRules.Validate(new UpdateRecipeRequest(input.Name, input.Ingredients)).Errors);
+        var errors = UpdateRecipeRequestValidator.GetErrors(input.Name, input.Ingredients);
 
         if (input.CookedWeightGrams is { } weight
             && (weight <= 0 || weight > UpdateRecipeRequestValidator.MaxGrams))

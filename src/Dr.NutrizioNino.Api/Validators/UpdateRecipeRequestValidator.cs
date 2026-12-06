@@ -1,4 +1,5 @@
 using Dr.NutrizioNino.Api.Models;
+using Dr.NutrizioNino.Models.Dto;
 
 namespace Dr.NutrizioNino.Api.Validators;
 
@@ -12,9 +13,16 @@ public class UpdateRecipeRequestValidator : IValidator<UpdateRecipeRequest>
 
     public ValidationResult Validate(UpdateRecipeRequest input)
     {
+        var errors = GetErrors(input.Name, input.Ingredients);
+        return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
+    }
+
+    /// <summary>Regole su nome e ingredienti, comuni al PUT e al tool MCP create_recipe.</summary>
+    internal static Dictionary<string, string[]> GetErrors(string? rawName, IList<RecipeIngredientDto>? rawIngredients)
+    {
         var errors = new Dictionary<string, string[]>();
 
-        var name = input.Name?.Trim();
+        var name = rawName?.Trim();
         if (string.IsNullOrEmpty(name))
         {
             errors["name"] = ["name is required."];
@@ -24,7 +32,7 @@ public class UpdateRecipeRequestValidator : IValidator<UpdateRecipeRequest>
             errors["name"] = [$"name must be at most {MaxNameLength} characters."];
         }
 
-        var ingredients = input.Ingredients ?? [];
+        var ingredients = rawIngredients ?? [];
         if (ingredients.Count == 0)
         {
             errors["ingredients"] = ["at least one ingredient is required."];
@@ -50,6 +58,6 @@ public class UpdateRecipeRequestValidator : IValidator<UpdateRecipeRequest>
             errors["ingredients"] = [$"the total weight must be at most {MaxGrams} g."];
         }
 
-        return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
+        return errors;
     }
 }

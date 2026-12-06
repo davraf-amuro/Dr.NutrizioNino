@@ -144,7 +144,7 @@ Dr.NutrizioNino/
 | `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService` e `SectionClock`, la regola unica della sezione del pasto). Gli handler iniettano il Service, mai il livello dati |
 | `Services/Vision/` | `IVisionProvider` e le tre implementazioni (Ollama, Claude, Azure) più la factory |
 | `Validators/` | `IValidator<T>` e un validatore esplicito per ogni body che lo richiede (diario, problemi, ricette, bozza alimento, profilo) |
-| `Mcp/` | Server MCP: `NutrizioNinoTools` (10 tool), autenticazione `X-Api-Key`, opzioni |
+| `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool), autenticazione `X-Api-Key`, opzioni |
 | `ServiceAuth/` | Autenticazione `X-Service-Key` per gli endpoint `service/*` (app dr-photodrop) |
 | `DeviceAuth/` | Autenticazione `X-Device-Key` per gli endpoint `sync/*` (app Android): token per dispositivo, hash SHA-256 in `DeviceTokens` |
 | `Models/` | Modelli propri dell'API (diario, problemi, bozza alimento, contratto di sincronizzazione, cursore keyset) |
@@ -181,7 +181,7 @@ Dr.NutrizioNino/
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 204 casi xUnit da 105 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 217 casi xUnit da 108 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
 | `src/Dr.NutrizioNino.Android/app/src/test/` | 46 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.3 — 2026-12-05 20:15 — claude-sonnet-5-5*
+*Revisione v2.4 — 2026-12-06 18:40 — claude-opus-5-5 — 13 tool MCP, conteggio test*

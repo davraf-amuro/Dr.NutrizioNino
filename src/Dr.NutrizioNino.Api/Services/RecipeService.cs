@@ -11,6 +11,9 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
 {
     private const string CloneSuffix = " (copia)";
     private const int MaxCloneAttempts = 100;
+    private const int MinSearchLength = 2;
+    private const int MaxSuggestions = 8;
+
     public async Task<RecipeDetailDto?> GetRecipeDetailAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetRecipeByIdAsync(id, ct).ConfigureAwait(false);
 
@@ -19,21 +22,23 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
 
     /// <summary>Fino a 8 ricette con nome simile alla ricerca; lista vuota sotto i 2 caratteri.</summary>
     public async Task<IList<RecipeSuggestionDto>> FindSimilarNamesAsync(string? query, CancellationToken ct = default) =>
-        string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2
+        string.IsNullOrWhiteSpace(query) || query.Trim().Length < MinSearchLength
             ? []
-            : await drRepository.GetSimilarRecipeNamesAsync(query.Trim(), take: 8, ct).ConfigureAwait(false);
+            : await drRepository.GetSimilarRecipeNamesAsync(query.Trim(), MaxSuggestions, ct).ConfigureAwait(false);
 
     public async Task<Guid?> GetOwnerIdAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetRecipeOwnerIdAsync(id, ct).ConfigureAwait(false);
 
     public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeAsync(CreateRecipeDto dto, Guid? ownerId = null, CancellationToken ct = default) =>
-        await CreateRecipeWithIdAsync(dto, ownerId, recipeId: null, ct).ConfigureAwait(false);
+        await CreateRecipeWithIdAsync(dto, ownerId, recipeId: null, finalWeightGrams: null, ct).ConfigureAwait(false);
 
     /// <summary>
     /// Crea la ricetta con un id deciso dal chiamante (sync dal telefono: l'id generato offline rende il push idempotente).
     /// Con <paramref name="recipeId"/> nullo l'id è generato qui. Nutrienti e peso sono sempre ricalcolati dal server.
+    /// <paramref name="finalWeightGrams"/> sostituisce la somma degli ingredienti quando il peso finale è diverso (acqua persa in cottura):
+    /// i nutrienti totali non cambiano. Un ricalcolo successivo riporta il peso alla somma degli ingredienti.
     /// </summary>
-    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeWithIdAsync(CreateRecipeDto dto, Guid? ownerId, Guid? recipeId, CancellationToken ct = default)
+    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeWithIdAsync(CreateRecipeDto dto, Guid? ownerId, Guid? recipeId, decimal? finalWeightGrams, CancellationToken ct = default)
     {
         if (dto.Ingredients.Count == 0)
         {
@@ -74,7 +79,7 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         {
             Id = newRecipeId,
             Name = dto.Name,
-            WeightGrams = totalWeight,
+            WeightGrams = finalWeightGrams ?? totalWeight,
             UnitOfMeasureId = Constants.GetDefaultUnitOfMeasure(),
             IsNutritionStale = false,
             NutrientsCalculatedAt = DateTime.UtcNow,

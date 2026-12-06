@@ -35,7 +35,7 @@ flowchart LR
 | `nginx-proxy` | Proxy esterno al repository sulla rete Docker `spectre-net`: inoltra `nutrizionino.spectre.local` al container `fe` |
 | SQL Server 2025 | Database `DrNutrizioNino` sull'host Windows; schema evoluto con script in `schema-migrations/` |
 | Provider LLM | Ollama (locale), Claude, Azure OpenAI: estraggono i nutrienti da un'immagine, scelti dall'utente |
-| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (204 casi da 105 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; richiedono un SQL Server raggiungibile |
+| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (217 casi da 108 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; richiedono un SQL Server raggiungibile |
 | Browser | Client dell'utente: raggiunge il frontend tramite `nginx-proxy` |
 
 Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
@@ -309,4 +309,4 @@ Note su stati e cancellazione:
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.0 — 2026-12-05 20:05 — claude-sonnet-5-5*
+*Revisione v1.1 — 2026-12-06 18:40 — claude-opus-5-5 — conteggio test*

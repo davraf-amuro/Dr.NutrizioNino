@@ -166,7 +166,7 @@ public sealed class NutrizioNinoTools(
         await recipes.GetRecipeDetailAsync(recipeId, ct) ?? throw new McpException($"Recipe {recipeId} not found.");
 
     [McpServerTool(Name = "create_recipe", Destructive = false, Idempotent = false)]
-    [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the weight is then set to that value keeping the total nutrients. The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
+    [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the recipe weight is that value and the total nutrients do not change (a later recalculation resets the weight to the sum of the ingredients). The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
     public async Task<RecipeDetailDto> CreateRecipeAsync(
         [Description("Recipe name, 1-50 characters, unique among recipes.")] string name,
         [Description("Ingredients: foodId (from find_similar_foods or create_food) and quantityGrams (> 0, max 9999.99); 1-100 items, each food once.")] IList<RecipeIngredientDto> ingredients,
@@ -182,24 +182,9 @@ public sealed class NutrizioNinoTools(
             throw new McpException($"A recipe named \"{recipeName}\" already exists: choose another name.");
         }
 
-        var (detail, error) = await recipes.CreateRecipeAsync(new CreateRecipeDto(recipeName, ingredients), mcpOptions.Value.OwnerId, ct);
-        if (error is not null || detail is null)
-        {
-            throw new McpException(error ?? "Recipe not created.");
-        }
-
-        if (cookedWeightGrams is not { } weight || weight == detail.WeightGrams)
-        {
-            return detail;
-        }
-
-        var (found, rescaleError) = await recipes.UpdateWeightAsync(detail.Id, weight, recalculate: false, ct);
-        if (!found || rescaleError is not null)
-        {
-            throw new McpException($"Recipe {detail.Id} created, but its weight was not updated: {rescaleError ?? "recipe not found"}.");
-        }
-
-        return await recipes.GetRecipeDetailAsync(detail.Id, ct) ?? detail;
+        var (detail, error) = await recipes.CreateRecipeWithIdAsync(
+            new CreateRecipeDto(recipeName, ingredients), mcpOptions.Value.OwnerId, recipeId: null, cookedWeightGrams, ct);
+        return detail ?? throw new McpException(error ?? "Recipe not created.");
     }
 
     /// <summary>Un batchId vuoto (tutti zeri) è quasi sempre un errore del modello: lo rifiuto invece di raggruppare per errore.</summary>

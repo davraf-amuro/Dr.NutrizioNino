@@ -16,7 +16,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
 | `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (204 casi da 105 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (217 casi da 108 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
