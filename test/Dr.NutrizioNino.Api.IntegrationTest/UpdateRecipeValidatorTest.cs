@@ -76,6 +76,17 @@ public class UpdateRecipeValidatorTest
         Assert.Contains("ingredients", _validator.Validate(Request(ingredients: ingredients)).Errors.Keys);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.001)]
+    [InlineData(10000)]
+    public void CookedWeight_OutOfRange_IsInvalid(decimal weight) =>
+        Assert.Contains("cookedWeightGrams", _validator.Validate(Request() with { CookedWeightGrams = weight }).Errors.Keys);
+
+    [Fact]
+    public void CookedWeight_AboveRawWeight_IsValid() =>
+        Assert.True(_validator.Validate(Request() with { CookedWeightGrams = 400m }).IsValid);
+
     private static UpdateRecipeRequest Request(string name = "Pasta al pomodoro", IList<RecipeIngredientDto>? ingredients = null) =>
         new(name, ingredients ?? [new RecipeIngredientDto(Guid.NewGuid(), 100m), new RecipeIngredientDto(Guid.NewGuid(), 50m)]);
 }

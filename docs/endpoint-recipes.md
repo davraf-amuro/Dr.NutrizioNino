@@ -2,7 +2,7 @@
 
 ## 1. Introduzione
 
-Il gruppo `Recipes` gestisce le ricette, cioè alimenti composti da più ingredienti. Espone elenco e dettaglio, creazione, **modifica** (nome e ingredienti), eliminazione, **clonazione**, confronto fra ricette, ricalcolo dei valori nutrizionali e riscalamento del peso complessivo.
+Il gruppo `Recipes` gestisce le ricette, cioè alimenti composti da più ingredienti. Espone elenco e dettaglio, creazione, **modifica** (nome, ingredienti e peso cotto), eliminazione, **clonazione**, confronto fra ricette, ricalcolo dei valori nutrizionali e riscalamento del peso complessivo.
 
 - **Route base:** `api/v1/recipes`
 - **Tag Scalar:** `Recipes`
@@ -14,7 +14,8 @@ Il gruppo `Recipes` gestisce le ricette, cioè alimenti composti da più ingredi
 | Componente | Responsabilità |
 |------------|----------------|
 | `RecipeEndpoints` | Mapping, controlli di ownership e di nome, risposte `ProblemDetails` |
-| `UpdateRecipeRequestValidator` | Validatore esplicito del body di `PUT {id}` |
+| `UpdateRecipeRequestValidator` | Validatore esplicito del body di `PUT {id}`; contiene le regole comuni a creazione e modifica |
+| `CreateRecipeDtoValidator` | Validatore esplicito del body di `POST`, con le stesse regole |
 | `CompareRecipesRequestValidator` | Validatore esplicito del body di `POST compare` |
 | `RecipeService` | Logica applicativa: dashboard, dettaglio, creazione, modifica, clonazione, confronto, ricalcolo, riscalamento |
 | `DrRepository` (`DrRepository.Recipe.cs`) | Accesso dati EF Core; modifica e creazione in transazione |
@@ -22,6 +23,17 @@ Il gruppo `Recipes` gestisce le ricette, cioè alimenti composti da più ingredi
 | `RecipeDetailDto`, `UpdateRecipeRequest`, `CreateRecipeDto`, `RescaleRecipeRequest`, `CompareRecipesRequest` | DTO di richiesta e risposta |
 
 I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità × nutrienti dell'alimento ÷ 100) e memorizzati, arrotondati a 2 decimali. Quando un ingrediente cambia, la ricetta diventa *stale*: `recalculate-stale` ricalcola in blocco tutte le ricette in questo stato.
+
+**Peso effettivo e peso cotto.** `cookedWeightGrams` è il peso finale dopo la cottura, facoltativo (colonna `Recipes.CookedWeightGrams`, `NULL` = non indicato). `weightGrams` è il peso effettivo: il peso cotto se presente, altrimenti la somma degli ingredienti (unica eccezione: dopo `PATCH {id}/quantity` è il peso della porzione, fino al ricalcolo). Il peso cotto non cambia i nutrienti totali, solo i valori per 100 g; può superare il crudo (pasta e riso assorbono acqua).
+
+| Operazione | Effetto sul peso cotto |
+|---|---|
+| `POST`, tool MCP `create_recipe` | salvato se presente |
+| `PUT {id}` | sostituito dal valore inviato; assente o `null` = rimosso |
+| `recalculate`, `recalculate-stale` | conservato |
+| `clone` | copiato |
+| `PATCH {id}/quantity` con `recalculate = false` | non toccato: cambiano `weightGrams` e nutrienti; un ricalcolo successivo torna alla ricetta intera |
+| ricetta creata dal telefono (sync) | `null` |
 
 **Ricette e simulazioni.** Le simulazioni di giornata (`daily-simulations`) hanno una copia propria di nome e nutrienti della ricetta (`SourceName` e `DailySimulationEntryNutrient`): modificare una ricetta con `PUT {id}` **non cambia** le simulazioni già create. Il dettaglio riporta `usageCount`, il numero di simulazioni distinte che contengono la ricetta, usato dalla UI per avvisare prima della modifica. Attenzione: cambiare la quantità di una voce di simulazione (`PUT daily-simulations/{id}/entries/{entryId}`) ricalcola i nutrienti dalla ricetta *attuale* (vedi `endpoint-daily-simulations.md`).
 
@@ -33,7 +45,7 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 | GET | `/api/v1/recipes/{id}` | anonima | Dettaglio con ingredienti, nutrienti e `usageCount` | `id` (route, Guid) | `200` `RecipeDetailDto` · `404` |
 | POST | `/api/v1/recipes/compare` | JWT | Confronta da 2 a 3 ricette riportando i nutrienti alla quantità indicata (sola lettura) | body `{ items: [{ recipeId, quantityGrams }] }` | `200` `RecipeComparisonDto` · `400` · `401` · `404` |
 | POST | `/api/v1/recipes` | JWT | Crea una ricetta; il proprietario è il chiamante | body `CreateRecipeDto` | `200` `RecipeDetailDto` · `400` · `401` · `409` |
-| PUT | `/api/v1/recipes/{id}` | JWT | Sostituisce nome e ingredienti e ricalcola i nutrienti nella stessa transazione | `id` (route, Guid), body `UpdateRecipeRequest` | `200` `RecipeDetailDto` · `400` · `401` · `403` · `404` · `409` · `422` |
+| PUT | `/api/v1/recipes/{id}` | JWT | Sostituisce nome, ingredienti e peso cotto e ricalcola i nutrienti nella stessa transazione | `id` (route, Guid), body `UpdateRecipeRequest` | `200` `RecipeDetailDto` · `400` · `401` · `403` · `404` · `409` · `422` |
 | DELETE | `/api/v1/recipes/{id}` | JWT | Cancellazione logica della ricetta (`IsDeleted`); ingredienti e nutrienti restano nel DB | `id` (route, Guid) | `200` · `401` · `403` |
 | POST | `/api/v1/recipes/{id}/clone` | JWT | Copia la ricetta assegnandola al chiamante | `id` (route, Guid) | `201` `RecipeDetailDto` · `401` · `404` · `400` |
 | POST | `/api/v1/recipes/{id}/recalculate` | JWT | Ricalcola i nutrienti dagli ingredienti correnti | `id` (route, Guid) | `200` · `401` · `404` · `422` |
@@ -42,7 +54,7 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 
 ### PUT /recipes/{id}
 
-Body (`UpdateRecipeRequest`): `{ "name": "...", "ingredients": [{ "foodId": "<guid>", "quantityGrams": 120 }] }`. La lista sostituisce per intero quella attuale.
+Body (`UpdateRecipeRequest`): `{ "name": "...", "ingredients": [{ "foodId": "<guid>", "quantityGrams": 120 }], "cookedWeightGrams": 300 }`. La lista sostituisce per intero quella attuale; `cookedWeightGrams` è facoltativo e, se manca, il peso cotto salvato viene rimosso.
 
 Validazioni (`UpdateRecipeRequestValidator`, eseguite per prime, prima di leggere i dati; errore → `400` `ValidationProblem` con gli errori per campo):
 
@@ -54,6 +66,7 @@ Validazioni (`UpdateRecipeRequestValidator`, eseguite per prime, prima di legger
 | `ingredients` | nessun alimento ripetuto |
 | `ingredients[].quantityGrams` | maggiore di 0 e al massimo 9999,99 |
 | `ingredients` | peso totale al massimo 9999,99 g |
+| `cookedWeightGrams` | se presente, da 0,01 a 9999,99 |
 
 Ordine dei controlli e risposte:
 
@@ -66,11 +79,11 @@ Ordine dei controlli e risposte:
 | 5 | almeno un `foodId` non esiste | `422` `Modifica non eseguita`, dettaglio `N alimento/i non trovato/i.` |
 | 6 | ok | `200` `RecipeDetailDto` aggiornato |
 
-In caso di successo, in un'unica transazione: sostituzione di ingredienti e nutrienti, peso = somma delle quantità, `IsNutritionStale = false`, `NutrientsCalculatedAt` = ora UTC. Un errore a metà lascia la ricetta com'era.
+In caso di successo, in un'unica transazione: sostituzione di ingredienti e nutrienti, peso = peso cotto o, se assente, somma delle quantità, `IsNutritionStale = false`, `NutrientsCalculatedAt` = ora UTC. Un errore a metà lascia la ricetta com'era.
 
 ### RecipeDetailDto
 
-`{ id, name, weightGrams, ingredients: [{ foodId, foodName, quantityGrams }], nutrients: [{ nutrientId, name, positionOrder, unitOfMeasureId, quantity }], usageCount }`. `usageCount` conta le simulazioni giornaliere *distinte* che contengono la ricetta (voci con sorgente di tipo ricetta e `SourceId` uguale all'id); è 0 se nessuna. Non conta le copie in cui la ricetta è stata eliminata.
+`{ id, name, weightGrams, ingredients: [{ foodId, foodName, quantityGrams }], nutrients: [{ nutrientId, name, positionOrder, unitOfMeasureId, quantity }], usageCount, cookedWeightGrams }`. `usageCount` conta le simulazioni giornaliere *distinte* che contengono la ricetta (voci con sorgente di tipo ricetta e `SourceId` uguale all'id); è 0 se nessuna. Non conta le copie in cui la ricetta è stata eliminata.
 
 ### DELETE /recipes/{id}
 
@@ -78,16 +91,16 @@ La ricetta non viene tolta dal DB: `IsDeleted` diventa `true` e `UpdatedAt` si a
 
 ### POST /recipes/{id}/clone
 
-Il nome della copia è `"<nome> (copia)"`; se è già usato (confronto senza distinzione di maiuscole) si prova `"<nome> (copia 2)"`, `"(copia 3)"` e così via fino a 100 tentativi, poi si usa un suffisso casuale di 6 caratteri esadecimali tra parentesi. Il nome di partenza viene troncato per restare nei 50 caratteri della colonna. Ingredienti e quantità sono quelli dell'originale; i nutrienti sono ricalcolati come in creazione. Risposta `201` con `Location` `api/v1/recipes/{nuovo id}`. `400` (`Errore clone`) solo se la creazione fallisce, per esempio se un ingrediente non esiste più.
+Il nome della copia è `"<nome> (copia)"`; se è già usato (confronto senza distinzione di maiuscole) si prova `"<nome> (copia 2)"`, `"(copia 3)"` e così via fino a 100 tentativi, poi si usa un suffisso casuale di 6 caratteri esadecimali tra parentesi. Il nome di partenza viene troncato per restare nei 50 caratteri della colonna. Ingredienti, quantità e peso cotto sono quelli dell'originale; i nutrienti sono ricalcolati come in creazione. Risposta `201` con `Location` `api/v1/recipes/{nuovo id}`. `400` (`Errore clone`) solo se la creazione fallisce, per esempio se un ingrediente non esiste più.
 
 ### POST /recipes (creazione)
 
-Body `CreateRecipeDto`: `{ name, ingredients: [{ foodId, quantityGrams }] }`. Non c'è un validatore esplicito: i controlli sono inline.
+Body `CreateRecipeDto`: `{ name, ingredients: [{ foodId, quantityGrams }], cookedWeightGrams? }`.
+
+- `CreateRecipeDtoValidator` applica per primo le stesse regole del `PUT` (tabella sopra): errore → `400` `ValidationProblem` con gli errori per campo. Il nome si salva senza spazi iniziali e finali.
 
 - Nome già usato da un'altra ricetta (senza distinguere le maiuscole): `409` `Nome duplicato`. Il testo del dettaglio dice "alimento" ma il controllo riguarda le ricette.
-- Nessun ingrediente: `400` `Errore creazione ricetta`, `La ricetta deve avere almeno un ingrediente.`
 - Ingrediente con alimento inesistente: `400` `Errore creazione ricetta`, `N alimento/i non trovato/i.` (a differenza di `PUT`, che risponde `422`).
-- Lunghezza del nome, numero di ingredienti, quantità e peso totale non sono controllati dal codice in creazione: Da verificare cosa accade oltre i limiti delle colonne (nome 50 caratteri, quantità `numeric(6,2)`). Il `PUT` li controlla con il validatore sopra.
 
 ### POST /recipes/compare
 
@@ -124,17 +137,35 @@ flowchart LR
     N --> O[200 OK]
 ```
 
-Creazione e clone:
+Creazione:
 
 ```mermaid
 flowchart LR
-    A[POST /recipes<br/>POST /recipes/id/clone] --> B{Nome, ingredienti}
-    B -- non validi --> C[400 / 409 ProblemDetails]
-    B -- validi --> D[RecipeService]
-    D --> F[DrRepository]
-    F --> G[(DrNutrizioNinoContext)]
-    G --> H[RecipeDetailDto]
-    H --> I[200 / 201]
+    A[POST /recipes] --> B{Validator}
+    B -- no --> C[400 ValidationProblem]
+    B -- sì --> D{Nome già usato}
+    D -- sì --> E[409]
+    D -- no --> F[RecipeService]
+    F --> G{Alimenti esistenti}
+    G -- no --> H[400]
+    G -- sì --> I[DrRepository]
+    I --> J[(DrNutrizioNinoContext)]
+    J --> K[200 RecipeDetailDto]
+```
+
+Clone:
+
+```mermaid
+flowchart LR
+    A[POST /recipes/id/clone] --> B[RecipeService]
+    B --> C{Ricetta esiste}
+    C -- no --> D[404]
+    C -- sì --> E[Nome libero per la copia]
+    E --> F{Alimenti esistenti}
+    F -- no --> G[400]
+    F -- sì --> H[DrRepository]
+    H --> I[(DrNutrizioNinoContext)]
+    I --> J[201 RecipeDetailDto]
 ```
 
 Ricalcolo nutrienti:
@@ -154,4 +185,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.3 — 2026-12-05 19:24 — claude-sonnet-5-5 — DELETE come cancellazione logica (tombstone per il sync)*
+*Revisione v1.4 — 2026-12-06 20:21 — claude-opus-5-5 — peso cotto permanente, validatore sul POST*

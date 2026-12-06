@@ -17,6 +17,7 @@ public class McpCreateRecipeValidatorTest
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
+    [InlineData(0.001)]
     [InlineData(10000)]
     public void CookedWeight_OutOfRange_IsInvalid(decimal weight) =>
         Assert.Contains("cookedWeightGrams", _validator.Validate(Request(cookedWeight: weight)).Errors.Keys);

@@ -35,7 +35,7 @@ flowchart LR
 | `nginx-proxy` | Proxy esterno al repository sulla rete Docker `spectre-net`: inoltra `nutrizionino.spectre.local` al container `fe` |
 | SQL Server 2025 | Database `DrNutrizioNino` sull'host Windows; schema evoluto con script in `schema-migrations/` |
 | Provider LLM | Ollama (locale), Claude, Azure OpenAI: estraggono i nutrienti da un'immagine, scelti dall'utente |
-| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (217 casi da 108 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; richiedono un SQL Server raggiungibile |
+| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (238 casi da 121 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; richiedono un SQL Server raggiungibile |
 | Browser | Client dell'utente: raggiunge il frontend tramite `nginx-proxy` |
 
 Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
@@ -71,6 +71,7 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D23 | Fabbisogno personale | Un solo valore corrente per utente (nessuna storicizzazione), indicatore neutro senza semaforo, nessuna percentuale se non impostato. Piano 2026-07-21-fabbisogno-personale |
 | D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 24 ore e 1 minuto). Piano 2026-06-20-cache-cleanup-service |
 | D25 | Avvio senza database | Un database irraggiungibile non impedisce l'avvio dell'API: stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`. Piano 2026-06-30-db-startup-resilience |
+| D26 | Peso cotto delle ricette | Salvato in grammi in `Recipes.CookedWeightGrams`, non come percentuale di resa; `WeightGrams` resta il peso effettivo letto da tutti. Ricalcolo e clone lo conservano, i nutrienti totali non cambiano. Piano 2026-12-06-peso-cotto-ricette |
 
 Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti di pacchetti, struttura delle cartelle, migrazione alle linee guida): non ricostruite una per una, Da verificare.
 
@@ -80,7 +81,7 @@ Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti
 |---|---|---|
 | T1 | Elaborazione del diario da telefono | Deterministica: l'API inoltra il dato strutturato senza LLM e senza lanciare skill. Warroom 2026-12-01 |
 | T2 | Elenchi sul telefono | Elenchi serviti dall'API come proxy, con cache offline sul telefono e indicazione "aggiornato il...". Warroom 2026-12-01 |
-| T3 | Integrità dei dati | Indice univoco su `Supermarkets(Name)` con collation `CI_AI`; indice univoco filtrato su `FoodIssues(FoodId, Code)` per i problemi aperti; CHECK su gravità e stato; nessun trigger. Warroom 2026-12-01 |
+| T3 | Integrità dei dati | Indice univoco su `Supermarkets(Name)` con collation `CI_AI`; indice univoco filtrato su `FoodIssues(FoodId, Code, NutrientId)` per i problemi aperti; CHECK su gravità e stato; nessun trigger. Warroom 2026-12-01 |
 | T4 | Conferma imposta dal server (MCP) | `create_food` e `update_food` accettano solo il token di conferma ricavato dalla stessa bozza di `preview_food` (HMAC del payload normalizzato, senza stato). Warroom 2026-11-26 |
 | T5 | Base dei nutrienti (MCP) | Base canonica per 100 g/ml con conversione lato server; controlli di coerenza restituiti come avvisi; alias dei nutrienti risolti nel server. Warroom 2026-11-26 |
 | T6 | Conflitti di sincronizzazione | Il server è l'autorità: perimetro "tutti gli alimenti e le ricette, solo il proprio diario" applicato dall'identità del token, mai da un `userId` nel body. Warroom 2026-12-04 |
@@ -160,7 +161,7 @@ sequenceDiagram
 Regole che valgono:
 
 - **La scrittura richiede la conferma.** `create_food` ricalcola il token sulla bozza e rifiuta se è cambiata: nessun alimento nasce senza che l'utente abbia visto il riepilogo.
-- **I valori incerti si segnalano, non si indovinano.** Gli avvisi di coerenza (macro oltre 100 per 100 g, kcal che non tornano con 4P+4C+9G, sale e sodio) finiscono in `FoodIssues` e nella pagina Problemi del backoffice, mai sul telefono.
+- **I valori incerti si segnalano, non si indovinano.** Gli avvisi di coerenza (macro oltre 100 per 100 g, kcal che non tornano con i coefficienti UE di proteine, carboidrati, grassi, fibre, polioli e alcol, sale e sodio) finiscono in `FoodIssues` e nella pagina Problemi del backoffice, mai sul telefono.
 - **L'accesso è locale.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri), la porta è pubblicata solo su `127.0.0.1:5070` e il rate limit `mcp` è di 60 richieste al minuto.
 - **Il proprietario viene dalla configurazione.** Gli alimenti creati via MCP appartengono a `Mcp:OwnerId`.
 
@@ -238,14 +239,14 @@ Regole che valgono:
 |---|---|---|
 | `Foods` | `Id`, `Name`, `Quantity`, `Barcode`, `BrandId`, `UnitOfMeasureId`, `OwnerId`, `UpdatedAt`, `IsDeleted` | filtro globale su `IsDeleted`; indice `IX_Foods_UpdatedAt` |
 | `Foods_Nutrients` | `FoodId`, `NutrientId`, `Quantity` | nutrienti per 100 g/ml |
-| `Recipes` | `Id`, `Name`, `WeightGrams`, `UnitOfMeasureId`, `IsNutritionStale`, `NutrientsCalculatedAt`, `OwnerId`, `UpdatedAt`, `IsDeleted` | filtro globale su `IsDeleted`; indice `IX_Recipes_UpdatedAt` |
+| `Recipes` | `Id`, `Name`, `WeightGrams` (peso effettivo), `CookedWeightGrams` (facoltativo), `UnitOfMeasureId`, `IsNutritionStale`, `NutrientsCalculatedAt`, `OwnerId`, `UpdatedAt`, `IsDeleted` | filtro globale su `IsDeleted`; indice `IX_Recipes_UpdatedAt` |
 | `RecipeIngredients` | `RecipeId`, `FoodId`, `QuantityGrams` | un alimento in una ricetta non è eliminabile |
 | `Recipes_Nutrients` | `RecipeId`, `NutrientId` | nutrienti ricalcolati dal server |
 | `FoodDiaryEntries` | `Id` (dal client), `UserId`, `EatenAt`, `SectionId`, `FoodId` (nullo = provvisoria), `FoodName`, `Grams`, `Source`, `UpdatedAt`, `IsDeleted` | CHECK su `Source` (`photodrop`, `web`, `android`); indice `(UserId, UpdatedAt)` |
 | `DailySimulationSections` | `Id`, `Name`, `DisplayOrder`, `IsActive`, `StartTime` | indice univoco filtrato su `StartTime` (`StartTime IS NOT NULL AND IsActive = 1`); sezioni globali, non per utente |
 | `DailySimulations`, `DailySimulationEntries`, `DailySimulationEntryNutrients` | `UserId`, `SimulationId`, `SectionId`, `SourceType`, `SourceId`, `QuantityGrams`, `SnapshotAt` | le simulazioni lavorano su una copia delle ricette |
 | `DeviceTokens` | `Id`, `UserId`, `Name`, `TokenHash` (32 byte), `CreatedAt`, `LastUsedAt`, `RevokedAt` | `UQ_DeviceTokens_TokenHash`; indice su `UserId`; cancellazione a cascata con l'utente; al massimo 10 token attivi per utente |
-| `FoodIssues` | `Id`, `FoodId`, `Code`, `NutrientId`, `Severity`, `Source`, `BatchId`, `ResolvedAt` | unico filtrato su `(FoodId, Code)` per i problemi aperti |
+| `FoodIssues` | `Id`, `FoodId`, `Code`, `NutrientId`, `Severity`, `Source`, `BatchId`, `ResolvedAt` | unico filtrato su `(FoodId, Code, NutrientId)` per i problemi aperti |
 | `Supermarkets` | `Id`, `Name` | `UQ_Supermarkets_Name` con collation `CI_AI` |
 | `NutritionalTargets` | `UserId`, kcal e macro | `UQ_NutritionalTargets_UserId` (un valore per utente) |
 | `UserProfileEntries`, `SciaudoneCards` | misurazioni dell'utente e scheda calcolata | `UQ_SciaudoneCards_ProfileEntryId` |
@@ -309,4 +310,4 @@ Note su stati e cancellazione:
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.1 — 2026-12-06 18:40 — claude-opus-5-5 — conteggio test*
+*Revisione v1.2 — 2026-12-06 20:21 — claude-opus-5-5 — peso cotto delle ricette (D26), indice `FoodIssues`, controllo kcal, conteggio test*

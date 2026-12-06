@@ -16,7 +16,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
 | `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (217 casi da 108 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (238 casi da 121 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
@@ -99,4 +99,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.2 — 2026-12-05 20:30 — claude-sonnet-5-5*
+*Revisione v2.3 — 2026-12-06 20:21 — claude-opus-5-5 — conteggio test*

@@ -159,14 +159,14 @@ public sealed class NutrizioNinoTools(
         recipes.FindSimilarNamesAsync(query, ct);
 
     [McpServerTool(Name = "get_recipe", ReadOnly = true)]
-    [Description("Current data of an existing recipe: name, weightGrams, ingredients (foodId, foodName, quantityGrams) and total nutrients of the whole recipe (divide by weightGrams and multiply by 100 for values per 100 g).")]
+    [Description("Current data of an existing recipe: name, weightGrams (cookedWeightGrams if set, otherwise the sum of the ingredients; the portion weight after a rescale), cookedWeightGrams, ingredients (foodId, foodName, quantityGrams) and total nutrients of the whole recipe (divide by weightGrams and multiply by 100 for values per 100 g).")]
     public async Task<RecipeDetailDto> GetRecipeAsync(
         [Description("Recipe id, as returned by find_similar_recipes or create_recipe.")] Guid recipeId,
         CancellationToken ct = default) =>
         await recipes.GetRecipeDetailAsync(recipeId, ct) ?? throw new McpException($"Recipe {recipeId} not found.");
 
     [McpServerTool(Name = "create_recipe", Destructive = false, Idempotent = false)]
-    [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the recipe weight is that value and the total nutrients do not change (a later recalculation resets the weight to the sum of the ingredients). The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
+    [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the recipe weight is that value and the total nutrients do not change (later recalculations keep it). The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
     public async Task<RecipeDetailDto> CreateRecipeAsync(
         [Description("Recipe name, 1-50 characters, unique among recipes.")] string name,
         [Description("Ingredients: foodId (from find_similar_foods or create_food) and quantityGrams (> 0, max 9999.99); 1-100 items, each food once.")] IList<RecipeIngredientDto> ingredients,
@@ -182,8 +182,8 @@ public sealed class NutrizioNinoTools(
             throw new McpException($"A recipe named \"{recipeName}\" already exists: choose another name.");
         }
 
-        var (detail, error) = await recipes.CreateRecipeWithIdAsync(
-            new CreateRecipeDto(recipeName, ingredients), mcpOptions.Value.OwnerId, recipeId: null, cookedWeightGrams, ct);
+        var (detail, error) = await recipes.CreateRecipeAsync(
+            new CreateRecipeDto(recipeName, ingredients, cookedWeightGrams), mcpOptions.Value.OwnerId, ct);
         return detail ?? throw new McpException(error ?? "Recipe not created.");
     }
 

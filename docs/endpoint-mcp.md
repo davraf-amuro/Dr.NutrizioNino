@@ -32,7 +32,7 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 | `report_food_issue` | ✅ | Registra un problema visto solo sulla foto: `foodId`, `code`, `message`, `severity` (`info`/`warning`/`error`, default `warning`), `nutrient?`, `batchId?`. Idempotente: con lo stesso (alimento, codice, nutriente) già aperto restituisce quello. Risposta `{ id, created }` |
 | `list_food_issues` | — | Problemi registrati (max 200, dal più recente): `foodId?`, `batchId?`, `status` = `open` (default), `resolved`, `all` |
 | `find_similar_recipes` | — | Fino a 8 ricette con nome simile (minimo 2 caratteri): `id`, `name`, `weightGrams` |
-| `get_recipe` | — | Dettaglio di una ricetta: nome, peso, ingredienti (`foodId`, `foodName`, `quantityGrams`) e nutrienti **totali** della ricetta |
+| `get_recipe` | — | Dettaglio di una ricetta: nome, peso effettivo (`weightGrams`), peso cotto (`cookedWeightGrams`, `null` se non indicato), ingredienti (`foodId`, `foodName`, `quantityGrams`) e nutrienti **totali** della ricetta |
 | `create_recipe` | ✅ | Crea una ricetta da alimenti esistenti: `name`, `ingredients` [`foodId`, `quantityGrams`], `cookedWeightGrams?`. Peso e nutrienti li calcola il server |
 
 ### Avvisi strutturati e problemi
@@ -60,7 +60,7 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 
 Flusso: `find_similar_recipes` per evitare doppioni, elenco degli ingredienti con i grammi mostrato all'utente, conferma esplicita, `create_recipe`, rilettura con `get_recipe`. Non c'è token di conferma: i valori non vengono letti da un'etichetta ma calcolati dal server dagli alimenti (valore per 100 × grammi / 100), con lo stesso `RecipeService` dell'endpoint REST.
 
-`cookedWeightGrams` serve quando il peso finale è diverso dalla somma degli ingredienti (acqua persa in cottura): la ricetta si salva con quel peso, i nutrienti totali restano uguali e cambiano i valori per 100 g. È diverso da `PATCH api/v1/recipes/{id}/quantity`, che riduce anche i nutrienti in proporzione. Limite: il peso cotto non ha una colonna propria, quindi un ricalcolo, il PUT o il clone della ricetta riportano il peso alla somma degli ingredienti. `get_recipe` restituisce i totali: per 100 g si divide per `weightGrams` e si moltiplica per 100.
+`cookedWeightGrams` serve quando il peso finale è diverso dalla somma degli ingredienti (acqua persa in cottura): la ricetta si salva con quel peso, i nutrienti totali restano uguali e cambiano i valori per 100 g. È diverso da `PATCH api/v1/recipes/{id}/quantity`, che riduce anche i nutrienti in proporzione. Il peso cotto ha una colonna propria: ricalcolo e clone lo conservano, il PUT lo sostituisce o lo rimuove (regola completa in `endpoint-recipes.md`). `get_recipe` restituisce i totali: per 100 g si divide per `weightGrams` e si moltiplica per 100.
 
 ### Valori a zero
 
@@ -98,7 +98,7 @@ Bozza (`FoodDraftValidator`, per `preview_food`, `create_food`, `update_food`):
 | `categoryIds`, `supermarketIds` | nessun Guid vuoto |
 | `batchId` (`create_food`, `update_food`) | se presente, non vuoto (tutti zeri rifiutato) |
 
-Ricetta (`McpCreateRecipeRequestValidator`, per `create_recipe`): stesse regole del PUT di una ricetta (`UpdateRecipeRequestValidator`) — nome 1-50 caratteri dopo il trim, da 1 a 100 ingredienti, `foodId` non vuoto e non ripetuto, grammi > 0 e ≤ 9999,99 anche come somma — più `cookedWeightGrams`, se presente, > 0 e ≤ 9999,99.
+Ricetta (`McpCreateRecipeRequestValidator`, per `create_recipe`): stesse regole di POST e PUT di una ricetta (`UpdateRecipeRequestValidator.GetErrors`) — nome 1-50 caratteri dopo il trim, da 1 a 100 ingredienti, `foodId` non vuoto e non ripetuto, grammi > 0 e ≤ 9999,99 anche come somma, `cookedWeightGrams`, se presente, da 0,01 a 9999,99.
 
 Errori di dominio:
 
@@ -144,4 +144,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.5 — 2026-12-06 18:40 — claude-opus-5-5 — tool ricette: `find_similar_recipes`, `get_recipe`, `create_recipe` (peso cotto facoltativo)*
+*Revisione v1.6 — 2026-12-06 20:21 — claude-opus-5-5 — il peso cotto resta dopo ricalcolo e clone*

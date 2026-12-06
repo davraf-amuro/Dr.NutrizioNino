@@ -7,7 +7,12 @@ public class Recipe : ISyncTracked
 
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
+    /// <summary>Peso effettivo: <see cref="CookedWeightGrams"/> se presente, altrimenti la somma degli ingredienti. Dopo un riscalamento è il peso della porzione, fino al ricalcolo.</summary>
     public decimal WeightGrams { get; set; }
+
+    /// <summary>Peso finale dopo la cottura; null = non indicato. Il ricalcolo dei nutrienti lo conserva.</summary>
+    public decimal? CookedWeightGrams { get; set; }
+
     public Guid UnitOfMeasureId { get; set; }
     public bool IsNutritionStale { get; set; }
     public DateTime? NutrientsCalculatedAt { get; set; }

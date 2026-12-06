@@ -30,15 +30,14 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         await drRepository.GetRecipeOwnerIdAsync(id, ct).ConfigureAwait(false);
 
     public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeAsync(CreateRecipeDto dto, Guid? ownerId = null, CancellationToken ct = default) =>
-        await CreateRecipeWithIdAsync(dto, ownerId, recipeId: null, finalWeightGrams: null, ct).ConfigureAwait(false);
+        await CreateRecipeWithIdAsync(dto, ownerId, recipeId: null, ct).ConfigureAwait(false);
 
     /// <summary>
     /// Crea la ricetta con un id deciso dal chiamante (sync dal telefono: l'id generato offline rende il push idempotente).
     /// Con <paramref name="recipeId"/> nullo l'id è generato qui. Nutrienti e peso sono sempre ricalcolati dal server.
-    /// <paramref name="finalWeightGrams"/> sostituisce la somma degli ingredienti quando il peso finale è diverso (acqua persa in cottura):
-    /// i nutrienti totali non cambiano. Un ricalcolo successivo riporta il peso alla somma degli ingredienti.
+    /// Il peso cotto, se presente, diventa il peso effettivo: i nutrienti totali non cambiano.
     /// </summary>
-    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeWithIdAsync(CreateRecipeDto dto, Guid? ownerId, Guid? recipeId, decimal? finalWeightGrams, CancellationToken ct = default)
+    public async Task<(RecipeDetailDto? Dto, string? Error)> CreateRecipeWithIdAsync(CreateRecipeDto dto, Guid? ownerId, Guid? recipeId, CancellationToken ct = default)
     {
         if (dto.Ingredients.Count == 0)
         {
@@ -79,7 +78,8 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         {
             Id = newRecipeId,
             Name = dto.Name,
-            WeightGrams = finalWeightGrams ?? totalWeight,
+            WeightGrams = dto.CookedWeightGrams ?? totalWeight,
+            CookedWeightGrams = dto.CookedWeightGrams,
             UnitOfMeasureId = Constants.GetDefaultUnitOfMeasure(),
             IsNutritionStale = false,
             NutrientsCalculatedAt = DateTime.UtcNow,
@@ -195,7 +195,8 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         var foods = (await drRepository.GetFoodsByIdsAsync(foodIds, ct)).ToList();
         var allNutrients = (await drRepository.GetNutrientsForFoodsAsync(foodIds, ct)).ToList();
 
-        var totalWeight = recipe.RecipeIngredients.Sum(ri => ri.QuantityGrams);
+        // Il peso cotto è un dato dell'utente: il ricalcolo aggiorna i nutrienti e lo conserva
+        var weight = recipe.CookedWeightGrams ?? recipe.RecipeIngredients.Sum(ri => ri.QuantityGrams);
 
         var contributions = new Dictionary<Guid, (Guid UomId, decimal Total)>();
         foreach (var ingredient in recipe.RecipeIngredients)
@@ -222,7 +223,7 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
             Quantity = Math.Round(kv.Value.Total, 2)
         }).ToList();
 
-        await drRepository.UpdateRecipeNutrientsAsync(id, totalWeight, newNutrients, ct).ConfigureAwait(false);
+        await drRepository.UpdateRecipeNutrientsAsync(id, weight, newNutrients, ct).ConfigureAwait(false);
         return (true, null);
     }
 
@@ -265,7 +266,7 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
         await drRepository.IsRecipeNameTakenByOtherAsync(name, excludeId, ct).ConfigureAwait(false);
 
     /// <summary>
-    /// Sostituisce nome e ingredienti della ricetta e ricalcola i nutrienti nella stessa transazione.
+    /// Sostituisce nome, ingredienti e peso cotto della ricetta e ricalcola i nutrienti nella stessa transazione.
     /// Le simulazioni esistenti non cambiano: ne hanno una copia propria.
     /// Found = false se la ricetta non esiste; Error valorizzato se un alimento non esiste.
     /// </summary>
@@ -309,16 +310,36 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
             Quantity = Math.Round(kv.Value.Total, 2)
         }).ToList();
 
-        var totalWeight = request.Ingredients.Sum(i => i.QuantityGrams);
-        var found = await drRepository.UpdateRecipeAsync(id, request.Name.Trim(), totalWeight, ingredients, nutrients, ct).ConfigureAwait(false);
+        var weight = request.CookedWeightGrams ?? request.Ingredients.Sum(i => i.QuantityGrams);
+        var found = await drRepository.UpdateRecipeAsync(id, request.Name.Trim(), weight, request.CookedWeightGrams, ingredients, nutrients, ct).ConfigureAwait(false);
         if (!found)
         {
             return (false, null, null);
         }
 
-        logger.LogInformation("Ricetta {RecipeId} aggiornata: {IngredientCount} ingredienti, {WeightGrams} g", id, ingredients.Count, totalWeight);
+        logger.LogInformation("Ricetta {RecipeId} aggiornata: {IngredientCount} ingredienti, {WeightGrams} g", id, ingredients.Count, weight);
         var detail = await drRepository.GetRecipeByIdAsync(id, ct).ConfigureAwait(false);
         return (true, detail, null);
+    }
+
+    /// <summary>
+    /// Copia una ricetta con gli stessi ingredienti e lo stesso peso cotto; i nutrienti sono ricalcolati come in creazione.
+    /// Found = false se l'originale non esiste.
+    /// </summary>
+    public async Task<(bool Found, RecipeDetailDto? Detail, string? Error)> CloneRecipeAsync(Guid id, Guid? ownerId, CancellationToken ct = default)
+    {
+        // Legge dal DB l'originale con ingredienti e peso cotto
+        var original = await GetRecipeDetailAsync(id, ct).ConfigureAwait(false);
+        if (original is null)
+        {
+            return (false, null, null);
+        }
+
+        var cloneName = await GetUniqueCloneNameAsync(original.Name, ct).ConfigureAwait(false);
+        var ingredients = original.Ingredients.Select(i => new RecipeIngredientDto(i.FoodId, i.QuantityGrams)).ToList();
+        // Salva la copia come una ricetta nuova
+        var (detail, error) = await CreateRecipeAsync(new CreateRecipeDto(cloneName, ingredients, original.CookedWeightGrams), ownerId, ct).ConfigureAwait(false);
+        return (true, detail, error);
     }
 
     /// <summary>

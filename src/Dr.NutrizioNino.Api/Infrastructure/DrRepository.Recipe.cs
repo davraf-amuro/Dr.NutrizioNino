@@ -61,7 +61,8 @@ public partial class DrRepository
                 .OrderBy(rn => rn.Nutrient.PositionOrder)
                 .Select(rn => new RecipeDetailNutrientDto(rn.NutrientId, rn.Nutrient.Name, rn.Nutrient.PositionOrder, rn.UnitOfMeasureId, rn.Quantity))
                 .ToList(),
-            usageCount
+            usageCount,
+            recipe.CookedWeightGrams
         );
     }
 
@@ -85,10 +86,10 @@ public partial class DrRepository
             .ConfigureAwait(false);
 
     /// <summary>
-    /// Sostituisce nome, ingredienti e nutrienti della ricetta in un'unica transazione; azzera il flag stale.
+    /// Sostituisce nome, pesi, ingredienti e nutrienti della ricetta in un'unica transazione; azzera il flag stale.
     /// Restituisce false se la ricetta non esiste.
     /// </summary>
-    public async Task<bool> UpdateRecipeAsync(Guid recipeId, string name, decimal weightGrams, IList<RecipeIngredient> ingredients, IList<RecipeNutrient> nutrients, CancellationToken ct = default)
+    public async Task<bool> UpdateRecipeAsync(Guid recipeId, string name, decimal weightGrams, decimal? cookedWeightGrams, IList<RecipeIngredient> ingredients, IList<RecipeNutrient> nutrients, CancellationToken ct = default)
     {
         // Due SaveChanges (le righe nuove hanno le stesse chiavi di quelle eliminate): serve una transazione,
         // e con il retry attivo va eseguita tutta dentro la execution strategy.
@@ -113,6 +114,7 @@ public partial class DrRepository
 
             record.Name = name;
             record.WeightGrams = weightGrams;
+            record.CookedWeightGrams = cookedWeightGrams;
             record.IsNutritionStale = false;
             record.NutrientsCalculatedAt = DateTime.UtcNow;
 

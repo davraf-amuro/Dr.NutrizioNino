@@ -12,7 +12,7 @@
       :single-line="false"
       :bordered="true"
       :pagination="false"
-      :summary="() => ({ foodName: { value: 'Totale', colSpan: 1 }, quantityGrams: { value: recipe.weightGrams + ' g' } })"
+      :summary="summary"
       aria-label="Ingredienti della ricetta"
     />
 
@@ -32,10 +32,25 @@
 <script setup lang="ts">
 import { NButton, NDivider, NDataTable, NH3, NSpace, type DataTableColumns } from 'naive-ui'
 import type { RecipeDetailDto, RecipeDetailIngredientDto } from '@/Interfaces/recipes/RecipeDetailDto'
+import { sumIngredientGrams } from '@/modules/recipes/recipeWeight'
 import RecipeNutritionPreview from './RecipeNutritionPreview.vue'
 
-defineProps<{ recipe: RecipeDetailDto }>()
+const props = defineProps<{ recipe: RecipeDetailDto }>()
 const emit = defineEmits<{ close: [] }>()
+
+// Totale = somma dei crudi; il peso cotto, se presente, ha una riga a parte
+const summary = () => {
+  const rows: Record<string, { value: string; colSpan?: number }>[] = [
+    { foodName: { value: 'Totale', colSpan: 1 }, quantityGrams: { value: `${sumIngredientGrams(props.recipe.ingredients)} g` } }
+  ]
+  if (props.recipe.cookedWeightGrams != null) {
+    rows.push({
+      foodName: { value: 'Peso cotto', colSpan: 1 },
+      quantityGrams: { value: `${props.recipe.cookedWeightGrams} g` }
+    })
+  }
+  return rows
+}
 
 const ingredientColumns: DataTableColumns<RecipeDetailIngredientDto> = [
   { title: 'Alimento', key: 'foodName' },

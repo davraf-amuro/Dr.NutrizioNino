@@ -193,6 +193,7 @@ try
     builder.Services.AddScoped<IValidator<DiaryEntryRequest>, DiaryEntryRequestValidator>();
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
+    builder.Services.AddScoped<IValidator<CreateRecipeDto>, CreateRecipeDtoValidator>();
     builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();
     builder.Services.AddScoped<IValidator<McpCreateRecipeRequest>, McpCreateRecipeRequestValidator>();
     builder.Services.AddScoped<IValidator<CreateDeviceTokenRequest>, CreateDeviceTokenRequestValidator>();

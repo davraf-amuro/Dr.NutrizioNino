@@ -88,8 +88,16 @@ public static class RecipeEndpoints
             .ProducesDefaultProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization();
 
-        group.MapPost("", async (RecipeService service, CreateRecipeDto dto, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapPost("", async (RecipeService service, IValidator<CreateRecipeDto> validator, CreateRecipeDto request, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return TypedResults.ValidationProblem(validation.Errors);
+            }
+
+            var dto = request with { Name = request.Name.Trim() };
+            // Cerca nel DB una ricetta con lo stesso nome
             if (await service.IsRecipeNameTakenAsync(dto.Name, ct))
             {
                 return TypedResults.Problem(new ProblemDetails
@@ -101,6 +109,7 @@ public static class RecipeEndpoints
             }
 
             var ownerId = user.GetUserId();
+            // Salva la ricetta con ingredienti, nutrienti calcolati e peso cotto
             var (detail, error) = await service.CreateRecipeAsync(dto, ownerId, ct);
             if (error is not null)
             {
@@ -116,8 +125,9 @@ public static class RecipeEndpoints
         })
             .WithName("CreateRecipe")
             .WithSummary("Create a recipe")
-            .WithDescription("Creates a recipe by combining existing foods. Returns the complete recipe detail including calculated nutrients.")
+            .WithDescription("Creates a recipe by combining existing foods. The optional cookedWeightGrams is the final weight after cooking: total nutrients do not change. Returns the complete recipe detail including calculated nutrients.")
             .Produces<RecipeDetailDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict)
             .RequireAuthorization();
 
@@ -209,7 +219,7 @@ public static class RecipeEndpoints
         })
             .WithName("UpdateRecipe")
             .WithSummary("Update a recipe")
-            .WithDescription("Replaces name and ingredients of a recipe owned by the caller and recalculates its nutrients in the same transaction. Existing daily simulations keep their own copy and do not change.")
+            .WithDescription("Replaces name, ingredients and cooked weight of a recipe owned by the caller and recalculates its nutrients in the same transaction. Existing daily simulations keep their own copy and do not change.")
             .Produces<RecipeDetailDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesDefaultProblem(StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status422UnprocessableEntity)
@@ -217,8 +227,8 @@ public static class RecipeEndpoints
 
         group.MapPost("{id}/clone", async (RecipeService service, Guid id, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            var original = await service.GetRecipeDetailAsync(id, ct);
-            if (original is null)
+            var (found, detail, error) = await service.CloneRecipeAsync(id, user.GetUserId(), ct);
+            if (!found)
             {
                 return TypedResults.Problem(new ProblemDetails
                 {
@@ -228,10 +238,6 @@ public static class RecipeEndpoints
                 });
             }
 
-            var ownerId = user.GetUserId();
-            var cloneName = await service.GetUniqueCloneNameAsync(original.Name, ct);
-            var cloneDto = new CreateRecipeDto(cloneName, original.Ingredients.Select(i => new RecipeIngredientDto(i.FoodId, i.QuantityGrams)).ToList());
-            var (detail, error) = await service.CreateRecipeAsync(cloneDto, ownerId, ct);
             if (error is not null)
             {
                 return TypedResults.Problem(new ProblemDetails { Title = "Errore clone", Status = StatusCodes.Status400BadRequest, Detail = error });

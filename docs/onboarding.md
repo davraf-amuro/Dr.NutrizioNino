@@ -50,7 +50,7 @@ Il submodule è `tools/dr-mcp-dbschema` (server MCP per leggere lo schema del da
 
 **Passo 2 — schema del database**
 
-Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time` e `2026-12-05_section-start-time-unique`.
+Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time`, `2026-12-05_section-start-time-unique` e `2026-12-06_recipe-cooked-weight`.
 
 **Passo 3 — configurazione locale del backend**
 
@@ -181,7 +181,7 @@ Dr.NutrizioNino/
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 217 casi xUnit da 108 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 238 casi xUnit da 121 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
 | `src/Dr.NutrizioNino.Android/app/src/test/` | 46 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
@@ -236,7 +236,7 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 
 **CI.** `.github/workflows/ci.yml` gira su push e pull request verso `master` e `dev`. Job Backend (.NET 11): `dotnet restore`, `dotnet format --verify-no-changes`, build in Release. Job Frontend: `npm ci`, ESLint, `type-check`, `build-only`. I test di integrazione non girano in CI perché manca un SQL Server raggiungibile. L'app Android non ha un job in CI. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni) e `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario). `docs/migrations/` contiene due script storici.
+**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario) e `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette). `docs/migrations/` contiene due script storici.
 
 **Rilasci.** Ultimo tag: `v1.2.1`.
 
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.4 — 2026-12-06 18:40 — claude-opus-5-5 — 13 tool MCP, conteggio test*
+*Revisione v2.5 — 2026-12-06 20:21 — claude-opus-5-5 — conteggio test, script del peso cotto*

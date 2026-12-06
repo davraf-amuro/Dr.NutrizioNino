@@ -7,6 +7,8 @@ import type { CompareRecipesRequest, RecipeComparisonDto } from '@/Interfaces/re
 export interface CreateRecipeRequest {
   name: string
   ingredients: RecipeIngredientDto[]
+  /** Peso cotto in grammi; null o assente = nessun peso cotto (nel PUT lo rimuove). */
+  cookedWeightGrams?: number | null
 }
 
 export const getRecipesDashboard = async (): Promise<FoodDashboardDto[]> => {

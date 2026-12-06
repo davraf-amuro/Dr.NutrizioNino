@@ -251,7 +251,7 @@ public class SyncService(
         }
 
         var dto = new CreateRecipeDto(name, recipe.Ingredients.Select(i => new RecipeIngredientDto(i.FoodId, i.QuantityGrams)).ToList());
-        var (_, error) = await recipeService.CreateRecipeWithIdAsync(dto, userId, recipe.Id, finalWeightGrams: null, ct).ConfigureAwait(false);
+        var (_, error) = await recipeService.CreateRecipeWithIdAsync(dto, userId, recipe.Id, ct).ConfigureAwait(false);
         return error is null
             ? new SyncItemResultDto(recipe.Id, SyncItemStatus.Created, null)
             : Rejected(recipe.Id, error);
