@@ -61,7 +61,7 @@ Test unitari: nome della copia, limiti, `modifiedAt` monotono, cursore.
 - **Stato**: [x] — commit ec03991: 4 documenti nuovi, 14 aggiornati, OpenAPI 113 operazioni con summary/description + Transformers/AddSecurity.cs (schemi Bearer/DeviceKey/ServiceKey); nessun documento OpenAPI esportato nel repo (generato a runtime)
 - Ricostruzione di tutta la documentazione (`docs/`, README, guida dell'app Android) e dell'OpenAPI (summary/description degli endpoint, documento esportato se il progetto ne prevede uno); segue la soglia del piano della skill
 ### Fase 6: Gate di push, PR verso master, merge, cancellazione del branch
-- **Stato**: [ ]
+- **Stato**: [~] — gate: dotnet format exit 0, npm run lint exit 0, EOL pulito; push + PR #5 con CI verde (7/7); container API ricostruito (status 200). Merge e cancellazione del branch dopo la prova dal telefono
 - **Verifica**: comandi del gate con exit 0 citati; CI verde; solo `master` rimasto
 
 ## Criteri di verifica finale
