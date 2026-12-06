@@ -10,6 +10,7 @@ import it.davraf.nutrizionino.data.db.NutrientLine
 import it.davraf.nutrizionino.data.db.RecipeEntity
 import it.davraf.nutrizionino.data.db.RecipeIngredientEntity
 import it.davraf.nutrizionino.data.db.isRejectedLocal
+import it.davraf.nutrizionino.data.db.isUnsyncedLocal
 import it.davraf.nutrizionino.data.sync.Timestamps
 import androidx.room.withTransaction
 import it.davraf.nutrizionino.domain.DiaryGroup
@@ -55,6 +56,8 @@ class AppRepository(
     private val onChanged: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** Esegue il blocco fuori da un giro di sincronizzazione (in produzione: [it.davraf.nutrizionino.data.sync.SyncEngine.exclusive]). */
+    private val runExclusive: suspend (suspend () -> Boolean) -> Boolean = { it() },
 ) {
     private val foodDao = db.foodDao()
     private val diaryDao = db.diaryDao()
@@ -241,16 +244,23 @@ class AppRepository(
         return SaveRecipeResult.Saved(id)
     }
 
-    /** Elimina una ricetta rifiutata dal PC: solo sul telefono, nessuna chiamata al server. Ritorna false se non applicabile. */
-    suspend fun deleteRejectedRecipe(id: String): Boolean {
-        val recipe = recipeDao.get(id) ?: return false
-        if (!recipe.isRejectedLocal()) return false
-        db.withTransaction {
-            recipeDao.deleteIngredients(id)
-            recipeDao.deleteNutrients(id)
-            recipeDao.delete(id)
+    /**
+     * Elimina una ricetta mai arrivata al PC (da inviare o rifiutata): solo sul telefono, nessuna chiamata al server.
+     * Gira fuori da un giro di sincronizzazione ([runExclusive]): se nel frattempo il PC l'ha accettata, non la tocca.
+     * Ritorna false se non applicabile.
+     */
+    suspend fun deleteUnsyncedRecipe(id: String): Boolean = runExclusive {
+        val recipe = recipeDao.get(id)
+        if (recipe == null || !recipe.isUnsyncedLocal()) {
+            false
+        } else {
+            db.withTransaction {
+                recipeDao.deleteIngredients(id)
+                recipeDao.deleteNutrients(id)
+                recipeDao.delete(id)
+            }
+            true
         }
-        return true
     }
 
     suspend fun recipeNames(): List<String> = recipeDao.idsAndNames().map { it.name }

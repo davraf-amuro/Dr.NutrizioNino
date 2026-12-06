@@ -46,6 +46,7 @@ import it.davraf.nutrizionino.data.RecipeDetail
 import it.davraf.nutrizionino.data.db.NutrientLine
 import it.davraf.nutrizionino.data.db.RecipeEntity
 import it.davraf.nutrizionino.data.db.isRejectedLocal
+import it.davraf.nutrizionino.data.db.isUnsyncedLocal
 import it.davraf.nutrizionino.domain.GramsRules
 import it.davraf.nutrizionino.domain.RecipeRules
 import it.davraf.nutrizionino.ui.components.EmptyHint
@@ -109,10 +110,12 @@ class RecipeDetailViewModel(private val repo: AppRepository, private val id: Str
     val detail: StateFlow<RecipeDetail?> = repo.observeRecipeDetail(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun deleteRejected(onDone: () -> Unit) {
+    /** Messaggio quando la ricetta non si può più eliminare (nel frattempo il PC l'ha ricevuta). */
+    val deleteRefused = MutableStateFlow(false)
+
+    fun deleteUnsynced(onDone: () -> Unit) {
         viewModelScope.launch {
-            repo.deleteRejectedRecipe(id)
-            onDone()
+            if (repo.deleteUnsyncedRecipe(id)) onDone() else deleteRefused.value = true
         }
     }
 }
@@ -127,6 +130,7 @@ fun RecipeDetailScreen(
 ) {
     val vm = containerViewModel(key = "recipe-$id") { RecipeDetailViewModel(it.repository, id) }
     val detail by vm.detail.collectAsStateWithLifecycle()
+    val deleteRefused by vm.deleteRefused.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     val d = detail
     if (d == null) {
@@ -148,9 +152,18 @@ fun RecipeDetailScreen(
                     Button(onClick = { onEdit(d.recipe.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Correggi e reinvia")
                     }
+                }
+                if (d.recipe.isUnsyncedLocal()) {
                     OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Elimina dal telefono")
                     }
+                }
+                if (deleteRefused) {
+                    Text(
+                        "Non eliminata: nel frattempo il PC l'ha ricevuta.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 OutlinedButton(onClick = { onCopy(d.recipe.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Modifica (crea una copia)")
@@ -176,11 +189,11 @@ fun RecipeDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Eliminare questa ricetta?") },
-            text = { Text("Verrà tolta solo dal telefono: il PC non l'ha mai ricevuta.") },
+            text = { Text("Verrà tolta solo dal telefono: il PC non l'ha ancora ricevuta.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    vm.deleteRejected(onDeleted)
+                    vm.deleteUnsynced(onDeleted)
                 }) { Text("Elimina") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
