@@ -11,7 +11,7 @@ public sealed class McpOptions
     /// <summary>Chiave attesa nell'header <c>X-Api-Key</c>.</summary>
     public string? ApiKey { get; set; }
 
-    /// <summary>Utente proprietario degli alimenti e delle marche creati via MCP; null = nessun proprietario.</summary>
+    /// <summary>Utente proprietario di alimenti, marche e ricette creati via MCP; null = nessun proprietario.</summary>
     public Guid? OwnerId { get; set; }
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(ApiKey);

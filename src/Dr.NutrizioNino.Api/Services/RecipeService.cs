@@ -17,6 +17,12 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
     public async Task<bool> IsRecipeNameTakenAsync(string name, CancellationToken ct = default) =>
         await drRepository.IsRecipeNameTakenAsync(name, ct).ConfigureAwait(false);
 
+    /// <summary>Fino a 8 ricette con nome simile alla ricerca; lista vuota sotto i 2 caratteri.</summary>
+    public async Task<IList<RecipeSuggestionDto>> FindSimilarNamesAsync(string? query, CancellationToken ct = default) =>
+        string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2
+            ? []
+            : await drRepository.GetSimilarRecipeNamesAsync(query.Trim(), take: 8, ct).ConfigureAwait(false);
+
     public async Task<Guid?> GetOwnerIdAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetRecipeOwnerIdAsync(id, ct).ConfigureAwait(false);
 

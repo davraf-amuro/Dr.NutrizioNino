@@ -156,6 +156,18 @@ public partial class DrRepository
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
+    /// <summary>Fino a <paramref name="take"/> ricette il cui nome contiene <paramref name="query"/>, prima quelle che iniziano con la ricerca.</summary>
+    public async Task<IList<RecipeSuggestionDto>> GetSimilarRecipeNamesAsync(string query, int take, CancellationToken ct = default) =>
+        await drContext.Recipes
+            .AsNoTracking()
+            .Where(r => EF.Functions.Like(r.Name, $"%{query}%"))
+            .OrderByDescending(r => r.Name.ToLower().StartsWith(query.ToLower()))
+            .ThenBy(r => r.Name)
+            .Take(take)
+            .Select(r => new RecipeSuggestionDto(r.Id, r.Name, r.WeightGrams))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     public async Task<bool> IsRecipeNameTakenAsync(string name, CancellationToken ct = default) =>
         await drContext.Recipes
             .AnyAsync(r => r.Name.ToLower() == name.ToLower(), ct)

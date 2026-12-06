@@ -82,7 +82,7 @@ Ultimo tag: `v1.2.1`.
 | [docs/endpoint-service.md](docs/endpoint-service.md) | Accesso di servizio per l'app dr-photodrop (header `X-Service-Key`) |
 | [docs/endpoint-sync.md](docs/endpoint-sync.md) | Sincronizzazione dell'app Android: pull incrementale con cursore, push idempotente (header `X-Device-Key`) |
 | [docs/endpoint-device-tokens.md](docs/endpoint-device-tokens.md) | Token dei dispositivi: genera, elenca, revoca |
-| [docs/endpoint-mcp.md](docs/endpoint-mcp.md) | Server MCP `nutrizionino` su `/mcp`: tool, autenticazione, flusso dalle foto |
+| [docs/endpoint-mcp.md](docs/endpoint-mcp.md) | Server MCP `nutrizionino` su `/mcp`: tool, autenticazione, flusso dalle foto, ricette |
 | [docs/endpoint-vision.md](docs/endpoint-vision.md) | Elenco dei provider LLM disponibili |
 | [docs/endpoint-status.md](docs/endpoint-status.md) | Stato del database e retry della connessione |
 

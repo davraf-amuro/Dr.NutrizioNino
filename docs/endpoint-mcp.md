@@ -1,6 +1,6 @@
-# Server MCP — alimenti dalle foto delle etichette
+# Server MCP — alimenti dalle foto delle etichette e ricette
 
-L'API espone un server MCP (Model Context Protocol) su `/mcp`. Serve a creare e correggere alimenti partendo dalle foto delle confezioni.
+L'API espone un server MCP (Model Context Protocol) su `/mcp`. Serve a creare e correggere alimenti partendo dalle foto delle confezioni e a comporre ricette da alimenti già presenti.
 
 Il flusso tipico parte dal telefono: l'app Android dr-photodrop deposita le foto degli alimenti nella cartella `inbox/alimenti`, la skill `dr-inbox-alimenti` le legge con la visione di Claude Code (che gira su questo PC) e chiama i tool MCP `nutrizionino` in locale, che a loro volta usano i servizi dell'API. Si può anche inviare le foto nella chat remota con Claude Code. Nessuna immagine passa dall'API. I problemi sui nutrienti si vedono solo nel backoffice (pagina Problemi), mai sul telefono.
 
@@ -31,6 +31,9 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 | `quick_add_supermarket` | ✅ | Restituisce il supermercato con quel nome (senza distinguere maiuscole e accenti) o lo crea. Risposta `{ id, name, created }`. Max 50 caratteri |
 | `report_food_issue` | ✅ | Registra un problema visto solo sulla foto: `foodId`, `code`, `message`, `severity` (`info`/`warning`/`error`, default `warning`), `nutrient?`, `batchId?`. Idempotente: con lo stesso (alimento, codice, nutriente) già aperto restituisce quello. Risposta `{ id, created }` |
 | `list_food_issues` | — | Problemi registrati (max 200, dal più recente): `foodId?`, `batchId?`, `status` = `open` (default), `resolved`, `all` |
+| `find_similar_recipes` | — | Fino a 8 ricette con nome simile (minimo 2 caratteri): `id`, `name`, `weightGrams` |
+| `get_recipe` | — | Dettaglio di una ricetta: nome, peso, ingredienti (`foodId`, `foodName`, `quantityGrams`) e nutrienti **totali** della ricetta |
+| `create_recipe` | ✅ | Crea una ricetta da alimenti esistenti: `name`, `ingredients` [`foodId`, `quantityGrams`], `cookedWeightGrams?`. Peso e nutrienti li calcola il server |
 
 ### Avvisi strutturati e problemi
 
@@ -52,6 +55,12 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 | `SERVING_CONVERTED` | valori convertiti dalla porzione (severità `info`) |
 | `DUPLICATE_NAME` | nome già presente: solo nella preview, non si salva |
 | `UNREADABLE_VALUE`, `PHOTO_AMBIGUOUS`, `STORE_MISSING` | usati dalla skill con `report_food_issue` |
+
+### Ricette
+
+Flusso: `find_similar_recipes` per evitare doppioni, elenco degli ingredienti con i grammi mostrato all'utente, conferma esplicita, `create_recipe`, rilettura con `get_recipe`. Non c'è token di conferma: i valori non vengono letti da un'etichetta ma calcolati dal server dagli alimenti (valore per 100 × grammi / 100), con lo stesso `RecipeService` dell'endpoint REST.
+
+`cookedWeightGrams` serve quando il peso finale è diverso dalla somma degli ingredienti (acqua persa in cottura): dopo la creazione il peso viene riscalato come fa `PATCH api/v1/recipes/{id}/quantity` senza ricalcolo, quindi i nutrienti totali restano uguali e cambiano i valori per 100 g. `get_recipe` restituisce i totali: per 100 g si divide per `weightGrams` e si moltiplica per 100.
 
 ### Valori a zero
 
@@ -89,6 +98,8 @@ Bozza (`FoodDraftValidator`, per `preview_food`, `create_food`, `update_food`):
 | `categoryIds`, `supermarketIds` | nessun Guid vuoto |
 | `batchId` (`create_food`, `update_food`) | se presente, non vuoto (tutti zeri rifiutato) |
 
+Ricetta (`McpCreateRecipeRequestValidator`, per `create_recipe`): stesse regole del PUT di una ricetta (`UpdateRecipeRequestValidator`) — nome 1-50 caratteri dopo il trim, da 1 a 100 ingredienti, `foodId` non vuoto e non ripetuto, grammi > 0 e ≤ 9999,99 anche come somma — più `cookedWeightGrams`, se presente, > 0 e ≤ 9999,99.
+
 Errori di dominio:
 
 | Tool | Errore |
@@ -100,12 +111,14 @@ Errori di dominio:
 | `quick_add_brand`, `quick_add_supermarket` | nome vuoto o oltre 50 caratteri |
 | `report_food_issue` | validazione descritta in `endpoint-food-issues.md`; alimento o nutriente inesistente |
 | `list_food_issues` | `status` diverso da `open`, `resolved`, `all` |
+| `create_recipe` | `A recipe named "<nome>" already exists: choose another name.`; `<n> alimento/i non trovato/i.` (dal service); `Recipe <id> created, but its weight was not updated: ...` |
+| `get_recipe` | `Recipe <id> not found.` |
 | `preview_food`, `create_food`, `update_food` | `MCP is not configured.` se `Mcp:ApiKey` manca (serve per firmare il token) |
 
 ### Regole di salvataggio
 
 - Nome unico, controllato lato server sia in creazione sia in modifica.
-- Proprietario: gli alimenti e le marche create risultano di `Mcp:OwnerId`. I supermercati non hanno proprietario. `update_food` rifiuta gli alimenti di un altro utente.
+- Proprietario: gli alimenti, le marche e le ricette create risultano di `Mcp:OwnerId`. I supermercati non hanno proprietario. `update_food` rifiuta gli alimenti di un altro utente.
 - Un alimento esistente salvato su una quantità diversa da 100 non accetta nutrienti via MCP: va corretto nella UI web.
 
 ## Configurazione
@@ -131,4 +144,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.3 — 2026-12-02 03:43 — claude-sonnet-5-5 — validazione della bozza, errori di dominio dei tool, autenticazione e rate limit*
+*Revisione v1.4 — 2026-12-06 — claude-opus-5-5 — tool ricette: `find_similar_recipes`, `get_recipe`, `create_recipe` (peso cotto facoltativo)*

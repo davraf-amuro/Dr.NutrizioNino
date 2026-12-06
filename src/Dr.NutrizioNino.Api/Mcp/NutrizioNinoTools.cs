@@ -3,21 +3,25 @@ using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace Dr.NutrizioNino.Api.Mcp;
 
 /// <summary>
-/// Tool MCP per creare e correggere alimenti a partire dalle etichette nutrizionali.
+/// Tool MCP per creare e correggere alimenti a partire dalle etichette nutrizionali e per comporre ricette da alimenti esistenti.
 /// Chiamano i Service (mai il DbContext) e validano gli argomenti con un validatore esplicito.
 /// </summary>
 [McpServerToolType]
 public sealed class NutrizioNinoTools(
     FoodDraftService drafts,
     FoodService foods,
+    RecipeService recipes,
+    IOptions<McpOptions> mcpOptions,
     IValidator<FoodDraft> draftValidator,
-    IValidator<ReportFoodIssueRequest> issueValidator)
+    IValidator<ReportFoodIssueRequest> issueValidator,
+    IValidator<McpCreateRecipeRequest> recipeValidator)
 {
     /// <summary>Flusso che il server dichiara al client MCP.</summary>
     public const string ServerInstructions =
@@ -38,7 +42,10 @@ public sealed class NutrizioNinoTools(
         "and anything you only see on the photo (unreadable value, ambiguous photo, missing store) goes to report_food_issue. " +
         "Issues are for the backoffice only: never show them on the phone and never send them back to the photo app. " +
         "After saving, re-read each food with get_food and compare it with the label: the 7 mandatory EU nutrients are always listed, a 0 means declared 0 or not declared, " +
-        "and a nutrient missing from a read is 0. list_food_issues (by batchId) gives the list for the final summary.";
+        "and a nutrient missing from a read is 0. list_food_issues (by batchId) gives the list for the final summary. " +
+        "Recipes combine existing foods (grams of each): call find_similar_recipes first, show the user the ingredient list with grams and ask for explicit confirmation, " +
+        "then call create_recipe; the server computes weight and nutrients from the foods. Pass cookedWeightGrams when the final weight differs from the sum of the ingredients " +
+        "(e.g. water lost in cooking): total nutrients stay the same, values per 100 g change. Re-read with get_recipe.";
 
     [McpServerTool(Name = "get_catalogs", ReadOnly = true)]
     [Description("All catalogs needed to fill a food draft, in one call: nutrients (id, name, storage unit, label aliases) in the order of the web food card, units of measure, brands, categories and supermarkets.")]
@@ -143,6 +150,57 @@ public sealed class NutrizioNinoTools(
         [Description("'open' (default), 'resolved' or 'all'.")] string status = "open",
         CancellationToken ct = default) =>
         McpGuard.RunAsync(() => drafts.ListFoodIssuesAsync(foodId, batchId, status, ct));
+
+    [McpServerTool(Name = "find_similar_recipes", ReadOnly = true)]
+    [Description("Up to 8 existing recipes whose name is similar to the query (at least 2 characters): id, name, weightGrams. Use it before creating a recipe to avoid duplicates.")]
+    public Task<IList<RecipeSuggestionDto>> FindSimilarRecipes(
+        [Description("Recipe name or part of it.")] string query,
+        CancellationToken ct = default) =>
+        recipes.FindSimilarNamesAsync(query, ct);
+
+    [McpServerTool(Name = "get_recipe", ReadOnly = true)]
+    [Description("Current data of an existing recipe: name, weightGrams, ingredients (foodId, foodName, quantityGrams) and total nutrients of the whole recipe (divide by weightGrams and multiply by 100 for values per 100 g).")]
+    public async Task<RecipeDetailDto> GetRecipeAsync(
+        [Description("Recipe id, as returned by find_similar_recipes or create_recipe.")] Guid recipeId,
+        CancellationToken ct = default) =>
+        await recipes.GetRecipeDetailAsync(recipeId, ct) ?? throw new McpException($"Recipe {recipeId} not found.");
+
+    [McpServerTool(Name = "create_recipe", Destructive = false, Idempotent = false)]
+    [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the weight is then set to that value keeping the total nutrients. The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
+    public async Task<RecipeDetailDto> CreateRecipeAsync(
+        [Description("Recipe name, 1-50 characters, unique among recipes.")] string name,
+        [Description("Ingredients: foodId (from find_similar_foods or create_food) and quantityGrams (> 0, max 9999.99); 1-100 items, each food once.")] IList<RecipeIngredientDto> ingredients,
+        [Description("Optional final weight in grams (e.g. after cooking). Omit to keep the sum of the ingredients.")] decimal? cookedWeightGrams = null,
+        CancellationToken ct = default)
+    {
+        var request = new McpCreateRecipeRequest(name, ingredients, cookedWeightGrams);
+        McpGuard.Validate(recipeValidator, request);
+
+        var recipeName = name.Trim();
+        if (await recipes.IsRecipeNameTakenAsync(recipeName, ct))
+        {
+            throw new McpException($"A recipe named \"{recipeName}\" already exists: choose another name.");
+        }
+
+        var (detail, error) = await recipes.CreateRecipeAsync(new CreateRecipeDto(recipeName, ingredients), mcpOptions.Value.OwnerId, ct);
+        if (error is not null || detail is null)
+        {
+            throw new McpException(error ?? "Recipe not created.");
+        }
+
+        if (cookedWeightGrams is not { } weight || weight == detail.WeightGrams)
+        {
+            return detail;
+        }
+
+        var (found, rescaleError) = await recipes.UpdateWeightAsync(detail.Id, weight, recalculate: false, ct);
+        if (!found || rescaleError is not null)
+        {
+            throw new McpException($"Recipe {detail.Id} created, but its weight was not updated: {rescaleError ?? "recipe not found"}.");
+        }
+
+        return await recipes.GetRecipeDetailAsync(detail.Id, ct) ?? detail;
+    }
 
     /// <summary>Un batchId vuoto (tutti zeri) è quasi sempre un errore del modello: lo rifiuto invece di raggruppare per errore.</summary>
     private static void EnsureBatchId(Guid? batchId)

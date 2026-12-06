@@ -194,6 +194,7 @@ try
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
     builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();
+    builder.Services.AddScoped<IValidator<McpCreateRecipeRequest>, McpCreateRecipeRequestValidator>();
     builder.Services.AddScoped<IValidator<CreateDeviceTokenRequest>, CreateDeviceTokenRequestValidator>();
     builder.Services.AddScoped<IValidator<SyncPullQuery>, SyncPullQueryValidator>();
     builder.Services.AddScoped<IValidator<SyncDiaryPushRequest>, SyncDiaryPushRequestValidator>();

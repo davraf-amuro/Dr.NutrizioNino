@@ -1,6 +1,6 @@
 # Card: Dr.NutrizioNino.Api
 
-**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM, un server MCP per caricare alimenti dalle foto e la sincronizzazione offline-first con l'app Android.
+**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM, un server MCP per caricare alimenti dalle foto e comporre ricette e la sincronizzazione offline-first con l'app Android.
 Espone 21 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of Measures`, `Supermarkets`, `Categories`, `Auth`, `Admin`, `UserProfile`, `Users`, `NutritionalTarget`, `DailySimulations`, `Sections`, `Diary`, `FoodIssues`, `Service`, `DeviceTokens`, `Sync`, `Vision`, `Status`) più l'endpoint MCP `/mcp`.
 
 ## Identificazione
@@ -46,9 +46,9 @@ Espone 21 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 | `Sync` | `Endpoints/SyncEndpoints.cs` | `api/v1/sync` | Sync |
 | `Vision` | `Endpoints/VisionProvidersMapping.cs` | `api/v1/vision` | Vision |
 | `Status` | `Endpoints/HealthMapping.cs` | `api/v1/status` | Status |
-| MCP (10 tool, vedi [endpoint-mcp.md](endpoint-mcp.md)) | `Mcp/NutrizioNinoTools.cs` | `/mcp` | — |
+| MCP (13 tool, vedi [endpoint-mcp.md](endpoint-mcp.md)) | `Mcp/NutrizioNinoTools.cs` | `/mcp` | — |
 
-I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food`, `create_food`, `update_food`, `quick_add_brand`, `quick_add_supermarket`, `report_food_issue`, `list_food_issues`.
+I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food`, `create_food`, `update_food`, `quick_add_brand`, `quick_add_supermarket`, `report_food_issue`, `list_food_issues`, `find_similar_recipes`, `get_recipe`, `create_recipe`.
 
 ## Dipendenze
 
@@ -124,4 +124,4 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi
 
 ---
-*Revisione v1.3 — 2026-12-05 19:30 — claude-sonnet-5-5*
+*Revisione v1.4 — 2026-12-06 — claude-opus-5-5 — 13 tool MCP: ricette (`find_similar_recipes`, `get_recipe`, `create_recipe`)*
