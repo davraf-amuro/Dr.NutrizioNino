@@ -191,9 +191,9 @@ Le letture dei cataloghi e delle ricette possono essere anonime: il dettaglio pe
 
 ### Policy AdminOnly
 
-Solo `Admin`. Definita in `Program.cs`:
+Solo `Admin`. Il nome sta nella costante `AuthPolicies.AdminOnly` (`Infrastructure/AuthPolicies.cs`), condivisa da registrazione, endpoint e documento OpenAPI; definita in `Program.cs`:
 ```csharp
-opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+opt.AddPolicy(AuthPolicies.AdminOnly, p => p.RequireRole("Admin"));
 ```
 
 | Endpoint | Metodo |
@@ -334,4 +334,4 @@ Dettagli dei tool: [endpoint-mcp.md](endpoint-mcp.md).
 
 ---
 
-*Revisione v1.1 — 2026-12-05 20:22 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-06 21:00 — claude-sonnet-5-5 — costante `AuthPolicies.AdminOnly`*

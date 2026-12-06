@@ -9,7 +9,7 @@ App Android nativa e offline-first di Dr.NutrizioNino: consulta gli alimenti, ti
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** App Android nativa (Kotlin + Jetpack Compose)
 - **Pattern Architetturale:** Offline-first: database locale Room, coda di invio (outbox con flag `pending`), sincronizzazione con WorkManager
-- **Versione Corrente:** 1.0.0 (`versionName`, `versionCode` 1)
+- **Versione Corrente:** 1.3.0 (`versionName`, `versionCode` 2 in `app/build.gradle.kts`)
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -59,8 +59,8 @@ Versioni da `gradle/libs.versions.toml`.
 | Area | Regola |
 |------|--------|
 | Alimenti | Sola lettura: ricerca per nome o marca, scheda con i nutrienti per 100 g/ml |
-| Ricette | Create dagli alimenti; "Modifica" salva sempre una nuova copia (nome univoco "(copia)", "(copia 2)", ...), i nutrienti li ricalcola il PC; limiti 9999,99 g e 100 ingredienti; una ricetta rifiutata dal PC si corregge e si reinvia, oppure si elimina dal telefono |
-| Diario | Aggiungi, correggi, elimina (anche le voci del web); grammi da 0,1 a 5000; last-write-wins; voce provvisoria a testo libero se manca l'alimento |
+| Ricette | Create dagli alimenti; "Modifica" salva sempre una nuova copia (nome univoco "(copia)", "(copia 2)", ...), i nutrienti li ricalcola il PC; limiti: peso totale al massimo 9999,99 g e al massimo 100 ingredienti; "Elimina dal telefono" per le ricette mai arrivate al PC (da inviare o rifiutate), eseguita fuori da un giro di sincronizzazione (`SyncEngine.exclusive`): se nel frattempo il PC l'ha ricevuta, non viene eliminata e l'app lo segnala; una ricetta rifiutata si può anche correggere e reinviare. Il peso cotto non è gestito dall'app |
+| Diario | Aggiungi, correggi, elimina (anche le voci del web); grammi da 0,1 a 5000 (`GramsRules`, limiti da `Config`); last-write-wins; voce provvisoria a testo libero se manca l'alimento |
 | Sezione del pasto | Dedotta dall'orario di inizio delle sezioni, con la stessa regola del server (`domain/SectionPicker.kt` e `Services/SectionClock.cs`) |
 | Visibilità | Tutti gli alimenti e tutte le ricette, anche privati di altri utenti; del diario solo quello dell'utente del token |
 | Sincronizzazione | Ordine: push diario, push ricette, pull lookups, alimenti, ricette, diario. Pull con `since` e cursore keyset `nextCursor`; `serverTime` della prima pagina diventa il `since` successivo a giro finito |
@@ -73,8 +73,8 @@ Versioni da `gradle/libs.versions.toml`.
 | `data/db/` | Database Room: entità, DAO, migrazione |
 | `data/remote/` | `SyncApi` (OkHttp) e DTO del contratto |
 | `data/sync/` | `SyncEngine`, `PagePuller` (cursore), `SyncRules` (esiti del push, regole del pull), `Timestamps` |
-| `data/` | `AppRepository`, `SettingsStore` (indirizzo e token cifrato) |
-| `domain/` | Regole pure: `SectionPicker`, `RecipeRules`, `NutrientMath`, `DiaryGrouping` |
+| `data/` | `AppRepository` (tra cui `deleteUnsyncedRecipe`), `SaveRecipeResult`, `SettingsStore` (indirizzo e token cifrato) |
+| `domain/` | Regole pure: `SectionPicker`, `RecipeRules`, `GramsRules`, `NutrientMath`, `DiaryGrouping` |
 | `ui/` | Schermate Compose: diario, alimenti, ricette, impostazioni, componenti comuni |
 | `work/` | `SyncWorker` e `SyncScheduler` |
 
@@ -83,7 +83,7 @@ Versioni da `gradle/libs.versions.toml`.
 | Comando | Effetto |
 |---------|---------|
 | `.\gradlew.bat assembleDebug` | Compila l'APK in `app/build/outputs/apk/debug/app-debug.apk` |
-| `.\gradlew.bat testDebugUnitTest` | Test unitari (46) |
+| `.\gradlew.bat testDebugUnitTest` | Test unitari (50) |
 | `.\gradlew.bat lint` | Lint Android (`abortOnError = true`) |
 
 Requisiti e passi completi: [README dell'app](../src/Dr.NutrizioNino.Android/README.md).
@@ -97,4 +97,4 @@ Requisiti e passi completi: [README dell'app](../src/Dr.NutrizioNino.Android/REA
 - **Ambiente Produzione:** non pubblicato — l'APK di debug si installa a mano sul telefono; nessuna pubblicazione su store
 
 ---
-*Revisione v1.0 — 2026-12-05 19:38 — claude-sonnet-5-5*
+*Revisione v1.1 — 2026-12-06 21:00 — claude-sonnet-5-5 — versione 1.3.0, elimina dal telefono, test, GramsRules*

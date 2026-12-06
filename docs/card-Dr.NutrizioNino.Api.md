@@ -10,7 +10,7 @@ Espone 21 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Minimal API (.NET 11)
 - **Pattern Architetturale:** Minimal API + Service + Repository + Scalar
-- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.2.1`
+- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.3.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -79,7 +79,7 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 |-----------------------|---------------|------|-------------|----------|--------------|
 | `ConnectionStrings:DrNutrizioNinoSql` | `DrNutrizioNino` | SQL Server 2025 | da `appsettings.local.json` o `.env` | da `appsettings.local.json` o `.env` | EF Core 11 |
 
-> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>` con `EnableRetryOnFailure` (6 tentativi, attesa massima 30 s, costanti in `Infrastructure/SqlResilience.cs`): le transazioni manuali stanno dentro la execution strategy. `EnableSensitiveDataLogging`, `EnableDetailedErrors` e il log SQL su console sono attivi solo in Development, perché stampano i valori dei parametri. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF (ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time`, `2026-12-05_section-start-time-unique`). Tabelle recenti: `FoodIssues`, `FoodDiaryEntries`, `DeviceTokens` e la vista `vw_DiaryDailyTotals`. `Foods`, `Recipes` e `FoodDiaryEntries` hanno `UpdatedAt` e `IsDeleted` (cancellazione logica con filtro globale EF): `SyncTimestampInterceptor` aggiorna `UpdatedAt` a ogni salvataggio, anche sul padre quando cambia una riga figlia.
+> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>` con `EnableRetryOnFailure` (6 tentativi, attesa massima 30 s, costanti in `Infrastructure/SqlResilience.cs`): le transazioni manuali stanno dentro la execution strategy. `EnableSensitiveDataLogging`, `EnableDetailedErrors` e il log SQL su console sono attivi solo in Development, perché stampano i valori dei parametri. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF (ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time`, `2026-12-05_section-start-time-unique`, `2026-12-06_recipe-cooked-weight`). `Recipes.CookedWeightGrams` (nullable) conserva il peso cotto facoltativo delle ricette. Tabelle recenti: `FoodIssues`, `FoodDiaryEntries`, `DeviceTokens` e la vista `vw_DiaryDailyTotals`. `Foods`, `Recipes` e `FoodDiaryEntries` hanno `UpdatedAt` e `IsDeleted` (cancellazione logica con filtro globale EF): `SyncTimestampInterceptor` aggiorna `UpdatedAt` a ogni salvataggio, anche sul padre quando cambia una riga figlia.
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -124,4 +124,4 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi
 
 ---
-*Revisione v1.4 — 2026-12-06 18:40 — claude-opus-5-5 — 13 tool MCP: ricette (`find_similar_recipes`, `get_recipe`, `create_recipe`)*
+*Revisione v1.5 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: ultimo tag, script peso cotto, verifica contro il codice*

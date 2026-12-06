@@ -3,7 +3,7 @@
 ## 1. Il progetto in tre righe
 
 Dr.NutrizioNino è un diario alimentare web. Registra alimenti, marche, categorie, supermercati e nutrienti, li compone in ricette e simulazioni di giornata confrontabili con il fabbisogno personale dell'utente, e tiene il diario di ciò che si mangia.
-Il valore aggiunto è l'ingresso dei dati dal telefono e dalle foto: estrazione dei nutrienti da un'etichetta tramite un provider LLM scelto dall'utente, flusso dalle foto (app dr-photodrop, skill `dr-inbox-alimenti`, server MCP `nutrizionino`) e un'app Android offline-first (`src/Dr.NutrizioNino.Android`) che si sincronizza con il PC in LAN.
+Il valore aggiunto è l'ingresso dei dati dal telefono e dalle foto: estrazione dei nutrienti da un'etichetta tramite un provider LLM scelto dall'utente, flusso dalle foto (app dr-photodrop, skill `dr-inbox-alimenti`, server MCP `nutrizionino`, che crea anche ricette) e un'app Android offline-first (`src/Dr.NutrizioNino.Android`) che si sincronizza con il PC in LAN.
 Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e frontend in due container Docker. Come sono collegati i pezzi: [architettura.md](architettura.md).
 
 ## 2. Stack e scelte tecniche
@@ -28,7 +28,7 @@ Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e
 | Naive UI | 2.45 | Libreria componenti |
 | Chart.js + vue-chartjs | 4.6 / 5.3 | Grafici nutrienti, con `chartjs-plugin-annotation` per le soglie |
 | Axios | 1.21 | Client HTTP con interceptor JWT |
-| Kotlin + Jetpack Compose | 2.4.21 / BOM 2026.11.01 | App Android in `src/Dr.NutrizioNino.Android`; Room 2.8.5 e WorkManager 2.12.0 per database locale e sincronizzazione (dettagli nella [card](card-Dr.NutrizioNino.Android.md)) |
+| Kotlin + Jetpack Compose | 2.4.21 / BOM 2026.11.01 | App Android 1.3.0 in `src/Dr.NutrizioNino.Android`; Room 2.8.5 e WorkManager 2.12.0 per database locale e sincronizzazione (dettagli nella [card](card-Dr.NutrizioNino.Android.md)) |
 | xUnit | 2.9.3 | Test in `test/Dr.NutrizioNino.Api.IntegrationTest` |
 | Docker | — | Due container: `api` (immagine aspnet) e `fe` (nginx), da `docker-compose.yml` |
 
@@ -144,7 +144,7 @@ Dr.NutrizioNino/
 | `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService` e `SectionClock`, la regola unica della sezione del pasto). Gli handler iniettano il Service, mai il livello dati |
 | `Services/Vision/` | `IVisionProvider` e le tre implementazioni (Ollama, Claude, Azure) più la factory |
 | `Validators/` | `IValidator<T>` e un validatore esplicito per ogni body che lo richiede (diario, problemi, ricette, bozza alimento, profilo) |
-| `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool), autenticazione `X-Api-Key`, opzioni |
+| `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool: alimenti, anagrafiche, problemi e, per le ricette, `find_similar_recipes`, `get_recipe`, `create_recipe`), autenticazione `X-Api-Key`, opzioni |
 | `ServiceAuth/` | Autenticazione `X-Service-Key` per gli endpoint `service/*` (app dr-photodrop) |
 | `DeviceAuth/` | Autenticazione `X-Device-Key` per gli endpoint `sync/*` (app Android): token per dispositivo, hash SHA-256 in `DeviceTokens` |
 | `Models/` | Modelli propri dell'API (diario, problemi, bozza alimento, contratto di sincronizzazione, cursore keyset) |
@@ -174,15 +174,15 @@ Dr.NutrizioNino/
 |----------|---------------|
 | `data/db/`, `data/remote/` | Database Room e client dell'API di sincronizzazione |
 | `data/sync/` | `SyncEngine`, cursore, regole di push e pull |
-| `domain/` | Regole pure (`SectionPicker`, `RecipeRules`, `NutrientMath`) con test unitari |
+| `domain/` | Regole pure (`SectionPicker`, `RecipeRules`, `GramsRules`, `NutrientMath`) con test unitari |
 | `ui/`, `work/` | Schermate Compose e `SyncWorker` |
 
 **Test**
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 238 casi xUnit da 121 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
-| `src/Dr.NutrizioNino.Android/app/src/test/` | 46 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 238 casi xUnit da 121 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori (anche ricette e peso cotto), bozza alimento, autorizzazione di servizio, diario, sync, cursore keyset e `serverTime` con margine, peso cotto delle ricette, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `src/Dr.NutrizioNino.Android/app/src/test/` | 50 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
 
@@ -211,7 +211,7 @@ Fonte: `.github/copilot-instructions.md` e i file in `.github/instructions/`.
 
 - Le scritture dei cataloghi (marche, categorie, supermercati, unità di misura, nutrienti, alimenti) richiedono autenticazione; le sole letture sono anonime dove la documentazione dell'endpoint lo dichiara.
 - I problemi sugli alimenti (`FoodIssues`) si vedono solo nel backoffice (`/food-issues`, policy `AdminOnly`), mai sul telefono e mai restituiti all'app dr-photodrop.
-- Le ricette si modificano con `PUT /recipes/{id}`; `usageCount` indica quante volte una ricetta è usata e `POST /recipes/{id}/clone` la copia. Le simulazioni di giornata lavorano su una copia propria della ricetta.
+- Le ricette si modificano con `PUT /recipes/{id}`; il peso cotto (`cookedWeightGrams`) è facoltativo e cambia solo i valori per 100 g, non i nutrienti totali ([endpoint-recipes](endpoint-recipes.md)); `usageCount` indica quante volte una ricetta è usata e `POST /recipes/{id}/clone` la copia. Le simulazioni di giornata lavorano su una copia propria della ricetta.
 
 **Divergenza nota tra istruzioni e codice.** `minimal-api-architecture.instructions.md` prescrive un Provider con `Filter.ToExpression()` e DTO con `static Projection`. Il codice usa invece `DrRepository`, diviso in file parziali per dominio, con proiezioni negli extension method di `Infrastructure/Extensions/`. Prima di allineare il codice alle istruzioni o viceversa, concorda la direzione: la scelta tocca tutti i gruppi di endpoint.
 
@@ -238,7 +238,7 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 
 **Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario) e `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette). `docs/migrations/` contiene due script storici.
 
-**Rilasci.** Ultimo tag: `v1.2.1`.
+**Rilasci.** Ultimo tag: `v1.3.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
 
 ## 7. Dati sensibili e configurazione locale
 
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.5 — 2026-12-06 20:21 — claude-opus-5-5 — conteggio test, script del peso cotto*
+*Revisione v2.6 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: tag, test Android, tool MCP ricette, peso cotto*

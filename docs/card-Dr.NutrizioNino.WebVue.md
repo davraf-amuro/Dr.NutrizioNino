@@ -7,7 +7,7 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.2.1`
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.3.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -62,7 +62,7 @@ Intervalli dichiarati in `package.json`.
 
 Il router ha 16 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
 
-La pagina profilo (`/profile`) contiene il pannello **Dispositivi** (`components/UserProfile/DeviceTokensPanel.vue`, modulo `modules/deviceTokens/`): genera, elenca e revoca i token `X-Device-Key` dell'app Android tramite `api/v1/device-tokens`. Il token in chiaro compare una sola volta, alla generazione. La pagina `/section-configs` (solo `Admin`) gestisce anche l'orario di inizio di ogni sezione del pasto, che l'API e l'app Android usano per proporre la sezione di un pasto. Il frontend non è un client dell'API `api/v1/sync/*`: la usa solo l'app Android ([card](card-Dr.NutrizioNino.Android.md)).
+La pagina profilo (`/profile`) contiene il pannello **Dispositivi** (`components/UserProfile/DeviceTokensPanel.vue`, modulo `modules/deviceTokens/`): genera, elenca e revoca i token `X-Device-Key` dell'app Android tramite `api/v1/device-tokens`. Il token in chiaro compare una sola volta, alla generazione. La pagina `/section-configs` (solo `Admin`) gestisce anche l'orario di inizio di ogni sezione del pasto, che l'API e l'app Android usano per proporre la sezione di un pasto. Nel builder delle ricette (`components/Recipes/RecipeBuilder.vue`) il campo facoltativo **Peso cotto (g)** (0,01-9999,99) si affianca al peso crudo; se gli ingredienti cambiano dopo averlo impostato compare un avviso. `RecipeDetail.vue` mostra il totale crudo e, se presente, la riga "Peso cotto"; la somma dei crudi e i decimali dei pesi stanno in `modules/recipes/recipeWeight.ts`. Il frontend non è un client dell'API `api/v1/sync/*`: la usa solo l'app Android ([card](card-Dr.NutrizioNino.Android.md)).
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -89,4 +89,4 @@ La pagina profilo (`/profile`) contiene il pannello **Dispositivi** (`components
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.2 — 2026-12-05 19:34 — claude-sonnet-5-5*
+*Revisione v1.3 — 2026-12-06 21:00 — claude-sonnet-5-5 — tag v1.3.0, peso cotto delle ricette*

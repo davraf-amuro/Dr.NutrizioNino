@@ -163,7 +163,8 @@ Regole che valgono:
 - **La scrittura richiede la conferma.** `create_food` ricalcola il token sulla bozza e rifiuta se è cambiata: nessun alimento nasce senza che l'utente abbia visto il riepilogo.
 - **I valori incerti si segnalano, non si indovinano.** Gli avvisi di coerenza (macro oltre 100 per 100 g, kcal che non tornano con i coefficienti UE di proteine, carboidrati, grassi, fibre, polioli e alcol, sale e sodio) finiscono in `FoodIssues` e nella pagina Problemi del backoffice, mai sul telefono.
 - **L'accesso è locale.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri), la porta è pubblicata solo su `127.0.0.1:5070` e il rate limit `mcp` è di 60 richieste al minuto.
-- **Il proprietario viene dalla configurazione.** Gli alimenti creati via MCP appartengono a `Mcp:OwnerId`.
+- **Il proprietario viene dalla configurazione.** Alimenti, marche e ricette creati via MCP appartengono a `Mcp:OwnerId`.
+- **Le ricette si compongono da alimenti già presenti.** `find_similar_recipes` evita i doppioni, `create_recipe` calcola peso e nutrienti con lo stesso `RecipeService` del REST (nessun token di conferma: nessun valore letto da un'etichetta) e accetta il peso cotto facoltativo; `get_recipe` rilegge il risultato.
 
 ## 6. Come funziona la registrazione di un pasto da dr-photodrop
 
@@ -310,4 +311,4 @@ Note su stati e cancellazione:
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.2 — 2026-12-06 20:21 — claude-opus-5-5 — peso cotto delle ricette (D26), indice `FoodIssues`, controllo kcal, conteggio test*
+*Revisione v1.3 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: tool MCP per le ricette nella sezione 5, proprietario MCP esteso a marche e ricette*

@@ -1,6 +1,6 @@
 # Dr.NutrizioNino
 
-Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette, li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero.
+Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette (con peso cotto facoltativo), li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero.
 
 I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`. Un'app Android offline-first (`src/Dr.NutrizioNino.Android`) tiene il diario e crea ricette sul telefono e si sincronizza con il PC quando il telefono è nella Wi-Fi di casa.
 
@@ -15,7 +15,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Api` | Backend Minimal API, server MCP su `/mcp`, sincronizzazione `api/v1/sync/*`, `Dockerfile` |
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
-| `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
+| `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first, versione 1.3.0 ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
 | `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (238 casi da 121 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
@@ -44,7 +44,7 @@ Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master
 
 I test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-Ultimo tag: `v1.2.1`.
+Ultimo tag: `v1.3.0`.
 
 ## Documentazione
 
@@ -64,7 +64,7 @@ Ultimo tag: `v1.2.1`.
 | File | Contenuto |
 |------|-----------|
 | [docs/endpoint-foods.md](docs/endpoint-foods.md) | Alimenti: CRUD, dashboard, nomi simili, estrazione nutrienti da immagine |
-| [docs/endpoint-recipes.md](docs/endpoint-recipes.md) | Ricette: CRUD, modifica, clonazione, ricalcolo nutrizionale, riscalamento del peso |
+| [docs/endpoint-recipes.md](docs/endpoint-recipes.md) | Ricette: CRUD, modifica, peso cotto, clonazione, ricalcolo nutrizionale, riscalamento del peso |
 | [docs/endpoint-brands.md](docs/endpoint-brands.md) | Marche: CRUD, verifica utilizzo, clonazione |
 | [docs/endpoint-nutrients.md](docs/endpoint-nutrients.md) | Nutrienti: CRUD, riordino, alias riconosciuti dall'AI |
 | [docs/endpoint-units-of-measures.md](docs/endpoint-units-of-measures.md) | Unità di misura: CRUD |
@@ -99,4 +99,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.3 — 2026-12-06 20:21 — claude-opus-5-5 — conteggio test*
+*Revisione v2.4 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: tag, peso cotto, Android 1.3.0*
