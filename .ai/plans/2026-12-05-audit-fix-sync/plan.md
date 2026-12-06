@@ -70,7 +70,7 @@ File: `AppRepository.kt`, `SyncEngine.kt` (esposizione del mutex), `RecipesScree
 - **Stato**: [x] — commit ec03991: 4 documenti nuovi, 14 aggiornati, OpenAPI 113 operazioni con summary/description + Transformers/AddSecurity.cs (schemi Bearer/DeviceKey/ServiceKey); nessun documento OpenAPI esportato nel repo (generato a runtime)
 - Ricostruzione di tutta la documentazione (`docs/`, README, guida dell'app Android) e dell'OpenAPI (summary/description degli endpoint, documento esportato se il progetto ne prevede uno); segue la soglia del piano della skill
 ### Fase 6: Gate di push, PR verso master, merge, cancellazione del branch
-- **Stato**: [~] — gate: dotnet format exit 0, npm run lint exit 0, EOL pulito; push + PR #5 con CI verde (7/7); container API ricostruito (status 200). Merge e cancellazione del branch dopo la prova dal telefono
+- **Stato**: [x] — 2026-12-06 merge su master insieme a import-pizze e peso-cotto (piano `2026-12-06-tutto-su-master`): dotnet test 238/238, gradle exit 0, format/lint exit 0; branch cancellato. Restano aperti: prova A9 dal telefono, accettazione dell'eccezione di logging
 - **Verifica**: comandi del gate con exit 0 citati; CI verde; solo `master` rimasto
 
 ## Criteri di verifica finale
