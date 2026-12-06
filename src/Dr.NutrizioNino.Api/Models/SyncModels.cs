@@ -3,8 +3,13 @@ namespace Dr.NutrizioNino.Api.Models;
 // ============================================================================
 // Contratto di sincronizzazione con l'app Android (api/v1/sync/*, header X-Device-Key).
 // Piano: .ai/plans/2026-12-04-app-android. JSON camelCase (default di ASP.NET Core).
-// - Pull: GET con ?since=<UTC ISO 8601>&page=<0..>; restituisce anche le righe cancellate (isDeleted = true).
-//   Il client usa serverTime della PRIMA pagina come prossimo since, e chiede le pagine finché hasMore.
+// - Pull: GET con ?since=<UTC ISO 8601>&cursor=<nextCursor della pagina precedente>; restituisce anche le righe
+//   cancellate (isDeleted = true). Paginazione keyset: ordine (updatedAt, id), la pagina successiva riparte dopo
+//   l'ultima riga ricevuta, quindi una modifica fra due pagine non fa saltare righe. nextCursor è
+//   "<updatedAt UTC yyyy-MM-ddTHH:mm:ss.fffffffZ>|<id guid minuscolo>" ed è null quando hasMore = false.
+//   Il parametro page (offset) resta accettato per compatibilità, ma è ignorato se c'è il cursore.
+//   Il client usa serverTime della PRIMA pagina come prossimo since (serverTime = ora UTC - SyncLimits.ServerTimeMarginSeconds)
+//   e chiede le pagine finché hasMore.
 // - Push: POST batch idempotenti sull'id generato dal telefono; esito per elemento.
 // ============================================================================
 
@@ -12,6 +17,13 @@ namespace Dr.NutrizioNino.Api.Models;
 public static class SyncLimits
 {
     public const int PageSize = 500;
+
+    /// <summary>
+    /// Margine tolto a serverTime nei pull: UpdatedAt è assegnato al SaveChanges, non al commit, quindi una scrittura
+    /// iniziata prima di serverTime può fare commit dopo e sfuggire al since successivo. La sovrapposizione di
+    /// qualche secondo è innocua perché l'applicazione sul telefono è un upsert idempotente.
+    /// </summary>
+    public const int ServerTimeMarginSeconds = 5;
     public const int MaxPushBatch = 200;
     public const int RecipeNameMaxLength = 50;
     public const int DiaryFoodNameMaxLength = 100;
@@ -33,7 +45,8 @@ public static class SyncItemStatus
 }
 
 /// <summary>Pagina di un pull incrementale.</summary>
-public sealed record SyncPageDto<T>(IList<T> Items, int Page, bool HasMore, DateTime ServerTime);
+/// <remarks><c>NextCursor</c>: cursore keyset dell'ultima riga della pagina (vedi <see cref="SyncCursor"/>); null se non c'è altro.</remarks>
+public sealed record SyncPageDto<T>(IList<T> Items, int Page, bool HasMore, DateTime ServerTime, string? NextCursor = null);
 
 /// <summary>Valore di un nutriente, riferito alla quantità dell'alimento (di norma 100 g/ml) o al peso della ricetta.</summary>
 public sealed record SyncNutrientValueDto(Guid NutrientId, decimal Quantity, Guid UnitOfMeasureId);

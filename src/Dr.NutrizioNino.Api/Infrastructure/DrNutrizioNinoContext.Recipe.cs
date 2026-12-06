@@ -29,6 +29,7 @@ public partial class DrNutrizioNinoContext
         modelBuilder.ApplyConfiguration(new FoodCategoryConfiguration());
         modelBuilder.ApplyConfiguration(new DailySimulationConfiguration());
         modelBuilder.ApplyConfiguration(new DailySimulationEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new DailySimulationSectionConfiguration());
         modelBuilder.ApplyConfiguration(new DailySimulationEntryNutrientConfiguration());
         modelBuilder.ApplyConfiguration(new UnitConversionConfiguration());
     }

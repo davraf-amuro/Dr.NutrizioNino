@@ -1,5 +1,6 @@
 package it.davraf.nutrizionino.data.sync
 
+import android.util.Log
 import androidx.room.withTransaction
 import it.davraf.nutrizionino.Config
 import it.davraf.nutrizionino.SyncKeys
@@ -68,6 +69,9 @@ class SyncEngine(
     private val lookupDao = db.lookupDao()
     private val stateDao = db.syncStateDao()
 
+    /** Esegue [block] quando nessun giro di sincronizzazione è in corso (stesso mutex di [run]). */
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     suspend fun run(): SyncReport = mutex.withLock {
         stateDao.put(SyncStateEntity(SyncKeys.LAST_ATTEMPT, clock().toString()))
         val counters = Counters()
@@ -119,13 +123,14 @@ class SyncEngine(
                 val disposition = PushOutcomeMapper.map(item.status, item.error)
                 if (!disposition.clearPending) continue
                 progressed = true
-                if (entry.isDeleted) {
+                val rows = if (entry.isDeleted) {
                     diaryDao.deleteIfUnchanged(entry.id, entry.modifiedAt)
                 } else {
                     diaryDao.clearPending(entry.id, entry.modifiedAt, disposition.error)
                 }
                 if (disposition.needsRefetch) stateDao.remove(SyncKeys.DIARY_SINCE)
-                counters.diarySent++
+                // Conta solo le voci davvero tolte dall'outbox (una modifica arrivata nel frattempo resta da inviare).
+                if (rows > 0) counters.diarySent++
             }
             // Nessun esito utile: si esce per non girare a vuoto (le voci restano in outbox).
             if (!progressed) return
@@ -162,8 +167,8 @@ class SyncEngine(
                 val disposition = PushOutcomeMapper.map(item.status, item.error)
                 if (!disposition.clearPending) continue
                 progressed = true
-                recipeDao.clearPending(recipe.id, disposition.error)
-                counters.recipesSent++
+                val rows = recipeDao.clearPending(recipe.id, recipe.updatedAt, disposition.error)
+                if (rows > 0) counters.recipesSent++
             }
             if (!progressed) return
         }
@@ -191,23 +196,28 @@ class SyncEngine(
         }
     }
 
-    /** Scorre tutte le pagine; il prossimo `since` è il serverTime della pagina 0, salvato solo a giro finito. */
+    /** Scorre le pagine col cursore; il prossimo `since` è il serverTime della prima pagina, salvato solo a giro finito. */
     private suspend fun <T> pullPages(
         sinceKey: String,
-        fetch: suspend (since: String?, page: Int) -> ApiResult<PageDto<T>>,
+        fetch: suspend (since: String?, cursor: String?) -> ApiResult<PageDto<T>>,
         apply: suspend (List<T>) -> Unit,
     ) {
-        val since = stateDao.get(sinceKey)
-        var page = 0
-        var nextSince: String? = null
-        while (true) {
-            val result = unwrap(fetch(since, page))
-            if (page == 0) nextSince = result.serverTime
-            apply(result.items)
-            if (!result.hasMore) break
-            page++
-        }
-        nextSince?.let { stateDao.put(SyncStateEntity(sinceKey, it)) }
+        PagePuller.pull(
+            since = stateDao.get(sinceKey),
+            fetch = { since, cursor -> unwrap(fetch(since, cursor)) },
+            apply = apply,
+            saveSince = { stateDao.put(SyncStateEntity(sinceKey, it)) },
+        )
+    }
+
+    /** Esegue la lettura di una riga; se i dati sono illeggibili registra tipo e id (mai il token) e fa fallire il giro. */
+    private inline fun <R> readRow(kind: String, id: String, block: () -> R): R = try {
+        block()
+    } catch (e: Exception) {
+        // Eccezione alla regola dei placeholder: android.util.Log non li supporta (nessun logging strutturato).
+        // Messaggio fisso + coppie chiave=valore; mai il token.
+        Log.w(TAG, "Riga illeggibile: tipo=$kind id=$id (${e.javaClass.simpleName})")
+        throw e
     }
 
     private suspend fun pullFoods() = pullPages(SyncKeys.FOODS_SINCE, api::foods) { items ->
@@ -216,6 +226,7 @@ class SyncEngine(
 
     private suspend fun applyFood(dto: FoodDto) {
         val id = dto.id.lowercase()
+        val updatedAt = if (dto.isDeleted) 0L else readRow(KIND_FOOD, id) { Timestamps.parseUtcMillis(dto.updatedAt) }
         foodDao.deleteNutrientsOf(id)
         if (dto.isDeleted) {
             foodDao.deleteFood(id)
@@ -230,7 +241,7 @@ class SyncEngine(
                 brandId = dto.brandId?.lowercase(),
                 barcode = dto.barcode,
                 ownerId = dto.ownerId?.lowercase(),
-                updatedAt = Timestamps.parseUtcMillis(dto.updatedAt),
+                updatedAt = updatedAt,
             ),
         )
         foodDao.insertNutrients(
@@ -253,6 +264,7 @@ class SyncEngine(
                 recipeDao.delete(id)
             }
             MergeAction.Upsert -> {
+                val updatedAt = readRow(KIND_RECIPE, id) { Timestamps.parseUtcMillis(dto.updatedAt) }
                 recipeDao.upsert(
                     RecipeEntity(
                         id = id,
@@ -261,7 +273,7 @@ class SyncEngine(
                         unitId = dto.unitOfMeasureId?.lowercase(),
                         ownerId = dto.ownerId?.lowercase(),
                         isNutritionStale = dto.isNutritionStale,
-                        updatedAt = Timestamps.parseUtcMillis(dto.updatedAt),
+                        updatedAt = updatedAt,
                         isLocal = local?.isLocal ?: false,
                         pending = false,
                         lastError = local?.lastError,
@@ -290,7 +302,8 @@ class SyncEngine(
             MergeAction.Skip -> return
             MergeAction.Delete -> diaryDao.delete(id)
             MergeAction.Upsert -> {
-                val (millis, offset) = Timestamps.parseOffset(dto.eatenAt)
+                val (millis, offset) = readRow(KIND_DIARY, id) { Timestamps.parseOffset(dto.eatenAt) }
+                val modifiedAt = readRow(KIND_DIARY, id) { Timestamps.parseUtcMillis(dto.updatedAt) }
                 diaryDao.upsert(
                     DiaryEntryEntity(
                         id = id,
@@ -301,7 +314,7 @@ class SyncEngine(
                         foodName = dto.foodName,
                         grams = dto.grams,
                         isDeleted = false,
-                        modifiedAt = Timestamps.parseUtcMillis(dto.updatedAt),
+                        modifiedAt = modifiedAt,
                         pending = false,
                         lastError = null,
                     ),
@@ -315,5 +328,12 @@ class SyncEngine(
         SyncStatus.Unauthorized -> SyncKeys.STATUS_UNAUTHORIZED
         SyncStatus.Unreachable -> SyncKeys.STATUS_UNREACHABLE
         SyncStatus.Error -> SyncKeys.STATUS_ERROR
+    }
+
+    private companion object {
+        const val TAG = "SyncEngine"
+        const val KIND_FOOD = "alimento"
+        const val KIND_RECIPE = "ricetta"
+        const val KIND_DIARY = "diario"
     }
 }

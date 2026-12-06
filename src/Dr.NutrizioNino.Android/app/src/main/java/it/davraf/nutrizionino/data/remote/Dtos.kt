@@ -12,7 +12,15 @@ val AppJson = Json {
     encodeDefaults = true
 }
 
-@Serializable data class PageDto<T>(val items: List<T> = emptyList(), val page: Int = 0, val hasMore: Boolean = false, val serverTime: String)
+/** Pagina di un pull: [nextCursor] è opaco, null sull'ultima pagina. */
+@Serializable
+data class PageDto<T>(
+    val items: List<T> = emptyList(),
+    val page: Int = 0,
+    val hasMore: Boolean = false,
+    val nextCursor: String? = null,
+    val serverTime: String,
+)
 
 @Serializable data class NutrientValueDto(val nutrientId: String, val quantity: Double, val unitOfMeasureId: String)
 

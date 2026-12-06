@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,16 +41,20 @@ import androidx.lifecycle.viewModelScope
 import it.davraf.nutrizionino.Config
 import it.davraf.nutrizionino.NutrizioNinoApp
 import it.davraf.nutrizionino.data.AppRepository
+import it.davraf.nutrizionino.data.SaveRecipeResult
 import it.davraf.nutrizionino.data.RecipeDetail
 import it.davraf.nutrizionino.data.db.NutrientLine
 import it.davraf.nutrizionino.data.db.RecipeEntity
+import it.davraf.nutrizionino.data.db.isRejectedLocal
+import it.davraf.nutrizionino.data.db.isUnsyncedLocal
+import it.davraf.nutrizionino.domain.GramsRules
+import it.davraf.nutrizionino.domain.RecipeRules
 import it.davraf.nutrizionino.ui.components.EmptyHint
 import it.davraf.nutrizionino.ui.components.FoodPicker
 import it.davraf.nutrizionino.ui.components.GramsField
 import it.davraf.nutrizionino.ui.components.LabeledRow
 import it.davraf.nutrizionino.ui.components.containerViewModel
 import it.davraf.nutrizionino.ui.components.formatNumber
-import it.davraf.nutrizionino.ui.components.parseGrams
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -80,6 +85,7 @@ fun RecipesScreen(onOpen: (String) -> Unit, onNew: () -> Unit, contentPadding: P
                             val parts = buildList {
                                 add("${formatNumber(r.weightGrams, 0)} g")
                                 if (r.pending) add("da inviare")
+                                else if (r.isRejectedLocal()) add("rifiutata dal PC")
                                 else if (r.isLocal) add("creata sul telefono")
                             }
                             Text(parts.joinToString(" · "))
@@ -100,15 +106,32 @@ fun RecipesScreen(onOpen: (String) -> Unit, onNew: () -> Unit, contentPadding: P
 
 // ------------------------------------------------------------------ dettaglio
 
-class RecipeDetailViewModel(repo: AppRepository, id: String) : ViewModel() {
+class RecipeDetailViewModel(private val repo: AppRepository, private val id: String) : ViewModel() {
     val detail: StateFlow<RecipeDetail?> = repo.observeRecipeDetail(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Messaggio quando la ricetta non si può più eliminare (nel frattempo il PC l'ha ricevuta). */
+    val deleteRefused = MutableStateFlow(false)
+
+    fun deleteUnsynced(onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (repo.deleteUnsyncedRecipe(id)) onDone() else deleteRefused.value = true
+        }
+    }
 }
 
 @Composable
-fun RecipeDetailScreen(id: String, onCopy: (String) -> Unit, contentPadding: PaddingValues) {
+fun RecipeDetailScreen(
+    id: String,
+    onCopy: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onDeleted: () -> Unit,
+    contentPadding: PaddingValues,
+) {
     val vm = containerViewModel(key = "recipe-$id") { RecipeDetailViewModel(it.repository, id) }
     val detail by vm.detail.collectAsStateWithLifecycle()
+    val deleteRefused by vm.deleteRefused.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
     val d = detail
     if (d == null) {
         EmptyHint("Ricetta non disponibile sul telefono.", Modifier.padding(contentPadding))
@@ -124,6 +147,23 @@ fun RecipeDetailScreen(id: String, onCopy: (String) -> Unit, contentPadding: Pad
                 if (d.recipe.pending) Text("Da inviare al PC", style = MaterialTheme.typography.bodyMedium)
                 d.recipe.lastError?.let {
                     Text("Il PC non l'ha accettata: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (d.recipe.isRejectedLocal()) {
+                    Button(onClick = { onEdit(d.recipe.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Correggi e reinvia")
+                    }
+                }
+                if (d.recipe.isUnsyncedLocal()) {
+                    OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Elimina dal telefono")
+                    }
+                }
+                if (deleteRefused) {
+                    Text(
+                        "Non eliminata: nel frattempo il PC l'ha ricevuta.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 OutlinedButton(onClick = { onCopy(d.recipe.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Modifica (crea una copia)")
@@ -144,6 +184,20 @@ fun RecipeDetailScreen(id: String, onCopy: (String) -> Unit, contentPadding: Pad
         nutrientItems("tot", d.totals)
         item { SectionTitle("Nutrienti per 100 g") }
         nutrientItems("p100", d.per100)
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Eliminare questa ricetta?") },
+            text = { Text("Verrà tolta solo dal telefono: il PC non l'ha ancora ricevuta.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    vm.deleteUnsynced(onDeleted)
+                }) { Text("Elimina") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
+        )
     }
 }
 
@@ -172,35 +226,56 @@ data class RecipeForm(
     val picking: Boolean = false,
     val preview: List<NutrientLine> = emptyList(),
     val previewWeight: Double = 0.0,
+    /** Errore mostrato sotto il nome (nome già usato) o sull'elenco ingredienti (limiti). */
+    val nameError: String? = null,
+    val limitError: String? = null,
 )
 
-class RecipeEditorViewModel(private val repo: AppRepository, private val copyFromId: String?) : ViewModel() {
-    private val _form = MutableStateFlow(RecipeForm(loaded = copyFromId == null))
+/**
+ * [copyFromId]: parte da una ricetta esistente e salva una ricetta nuova.
+ * [editId]: corregge una ricetta locale rifiutata dal PC (stesso id) e la reinvia.
+ */
+class RecipeEditorViewModel(
+    private val repo: AppRepository,
+    private val copyFromId: String?,
+    private val editId: String?,
+) : ViewModel() {
+    private val _form = MutableStateFlow(RecipeForm(loaded = copyFromId == null && editId == null))
     val form: StateFlow<RecipeForm> = _form
 
     init {
-        if (copyFromId != null) {
+        val sourceId = editId ?: copyFromId
+        if (sourceId != null) {
             viewModelScope.launch {
-                val source = repo.getRecipe(copyFromId)
-                val lines = repo.recipeIngredientsOf(copyFromId)
-                // Il nome suggerito è "<nome> (copia)": il telefono salva sempre una ricetta NUOVA.
+                val source = repo.getRecipe(sourceId)
+                val lines = repo.recipeIngredientsOf(sourceId)
+                // Copia: nome univoco "<nome> (copia)", "(copia 2)"...; il telefono salva sempre una ricetta NUOVA.
+                val name = if (editId != null) source?.name.orEmpty()
+                else RecipeRules.suggestCopyName(source?.name.orEmpty(), repo.recipeNames())
                 _form.value = RecipeForm(
                     loaded = true,
-                    name = "${source?.name.orEmpty()} (copia)".take(Config.RECIPE_NAME_MAX_LENGTH),
-                    ingredients = lines.map { EditorIngredient(UUID.randomUUID().toString(), it.foodId, it.foodName, formatNumber(it.grams, 2).replace(".", "")) },
+                    name = name,
+                    ingredients = lines.map { EditorIngredient(UUID.randomUUID().toString(), it.foodId, it.foodName, gramsToText(it.grams)) },
                 )
                 refreshPreview()
             }
         }
     }
 
-    fun setName(v: String) { _form.value = _form.value.copy(name = v.take(Config.RECIPE_NAME_MAX_LENGTH)) }
+    val isEditing: Boolean get() = editId != null
+
+    private fun gramsToText(grams: Double) = RecipeRules.addGramsText("", grams.toString())
+
+    fun setName(v: String) { _form.value = _form.value.copy(name = v.take(Config.RECIPE_NAME_MAX_LENGTH), nameError = null) }
     fun startPicking() { _form.value = _form.value.copy(picking = true) }
     fun stopPicking() { _form.value = _form.value.copy(picking = false) }
 
+    /** Un alimento già presente non crea una seconda riga: la quantità si somma a quella esistente. */
     fun addFood(foodId: String, name: String) {
         val f = _form.value
-        _form.value = f.copy(ingredients = f.ingredients + EditorIngredient(UUID.randomUUID().toString(), foodId, name, ""), picking = false)
+        val existing = f.ingredients.any { it.foodId == foodId }
+        val list = if (existing) f.ingredients else f.ingredients + EditorIngredient(UUID.randomUUID().toString(), foodId, name, "")
+        _form.value = f.copy(ingredients = list, picking = false)
         refreshPreview()
     }
 
@@ -217,30 +292,41 @@ class RecipeEditorViewModel(private val repo: AppRepository, private val copyFro
     }
 
     private fun validIngredients(f: RecipeForm): List<Pair<String, Double>> =
-        f.ingredients.mapNotNull { ing -> parseGrams(ing.gramsText)?.let { ing.foodId to it } }
+        f.ingredients.mapNotNull { ing -> GramsRules.parse(ing.gramsText)?.let { ing.foodId to it } }
+
+    private fun limitError(f: RecipeForm): String? =
+        RecipeRules.limitError(f.ingredients.size, validIngredients(f).sumOf { it.second })
 
     private fun refreshPreview() {
         viewModelScope.launch {
             val nutrition = repo.computeNutrition(validIngredients(_form.value))
             val lines = repo.toLines(nutrition.nutrients)
-            _form.value = _form.value.copy(preview = lines, previewWeight = nutrition.weightGrams)
+            _form.value = _form.value.copy(preview = lines, previewWeight = nutrition.weightGrams, limitError = limitError(_form.value))
         }
     }
 
     fun canSave(f: RecipeForm = _form.value): Boolean =
-        f.name.isNotBlank() && f.ingredients.isNotEmpty() && f.ingredients.all { parseGrams(it.gramsText) != null }
+        f.name.isNotBlank() && f.ingredients.isNotEmpty() &&
+            f.ingredients.all { GramsRules.parse(it.gramsText) != null } && limitError(f) == null
 
     fun save(onSaved: (String) -> Unit) {
         val f = _form.value
         if (!canSave(f)) return
-        viewModelScope.launch { onSaved(repo.saveNewRecipe(f.name, validIngredients(f))) }
+        viewModelScope.launch {
+            when (val result = repo.saveRecipe(editId, f.name, validIngredients(f))) {
+                is SaveRecipeResult.Saved -> onSaved(result.id)
+                SaveRecipeResult.NameTaken -> _form.value = _form.value.copy(nameError = RecipeRules.MSG_NAME_TAKEN)
+                is SaveRecipeResult.OutOfLimits -> _form.value = _form.value.copy(limitError = result.message)
+                SaveRecipeResult.NotEditable -> _form.value = _form.value.copy(nameError = RecipeRules.MSG_NOT_EDITABLE)
+            }
+        }
     }
 }
 
 @Composable
-fun RecipeEditorScreen(copyFromId: String?, onSaved: (String) -> Unit, onClose: () -> Unit, contentPadding: PaddingValues) {
+fun RecipeEditorScreen(copyFromId: String?, editId: String?, onSaved: (String) -> Unit, onClose: () -> Unit, contentPadding: PaddingValues) {
     val repo = (LocalContext.current.applicationContext as NutrizioNinoApp).container.repository
-    val vm = containerViewModel(key = "recipe-editor-$copyFromId") { RecipeEditorViewModel(it.repository, copyFromId) }
+    val vm = containerViewModel(key = "recipe-editor-$copyFromId-$editId") { RecipeEditorViewModel(it.repository, copyFromId, editId) }
     val form by vm.form.collectAsStateWithLifecycle()
     if (!form.loaded) return
 
@@ -264,11 +350,16 @@ fun RecipeEditorScreen(copyFromId: String?, onSaved: (String) -> Unit, onClose: 
                     value = form.name,
                     onValueChange = vm::setName,
                     label = { Text("Nome della ricetta") },
+                    isError = form.nameError != null,
+                    supportingText = form.nameError?.let { msg -> { Text(msg) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             item { Text("Ingredienti", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+            form.limitError?.let { msg ->
+                item { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
             items(form.ingredients, key = { it.key }) { ing ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(ing.foodName, modifier = Modifier.weight(1f).padding(end = 8.dp))
@@ -303,7 +394,7 @@ fun RecipeEditorScreen(copyFromId: String?, onSaved: (String) -> Unit, onClose: 
                 onClick = { vm.save(onSaved) },
                 enabled = vm.canSave(form),
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            ) { Text("Salva come nuova ricetta") }
+            ) { Text(if (vm.isEditing) "Salva e reinvia" else "Salva come nuova ricetta") }
         }
     }
 }

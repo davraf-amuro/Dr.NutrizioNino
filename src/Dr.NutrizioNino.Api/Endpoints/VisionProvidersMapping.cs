@@ -17,8 +17,8 @@ public static class VisionProvidersMapping
         group.MapGet("providers", (VisionProviderFactory factory) =>
             Results.Ok(factory.GetAll()))
         .Produces<IReadOnlyList<VisionProviderInfo>>()
-        .WithSummary("Lista provider LLM disponibili")
-        .WithDescription("Restituisce i provider LLM configurati nel sistema per l'estrazione nutrienti da immagine.")
+        .WithSummary("List the available LLM providers")
+        .WithDescription("Returns the LLM providers configured on the server for nutrient extraction from images. Requires JWT Bearer.")
         .WithName("GetVisionProviders");
 
         return endpoints;

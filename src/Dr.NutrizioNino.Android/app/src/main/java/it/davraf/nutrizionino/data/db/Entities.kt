@@ -67,6 +67,15 @@ data class RecipeEntity(
     val lastError: String?,
 )
 
+/**
+ * Ricetta creata sul telefono e rifiutata dal PC (mai confermata): si può correggere e reinviare, oppure eliminare in locale.
+ * Una ricetta accettata azzera sempre lastError, quindi lo schema attuale basta a distinguerla.
+ */
+fun RecipeEntity.isRejectedLocal(): Boolean = isLocal && !pending && lastError != null
+
+/** Ricetta creata sul telefono e mai arrivata al PC (ancora da inviare oppure rifiutata): si può eliminare in locale. */
+fun RecipeEntity.isUnsyncedLocal(): Boolean = isLocal && (pending || isRejectedLocal())
+
 @Entity(tableName = "recipe_ingredients", primaryKeys = ["recipeId", "position"])
 data class RecipeIngredientEntity(
     val recipeId: String,

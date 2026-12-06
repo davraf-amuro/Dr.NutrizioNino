@@ -41,18 +41,20 @@ Gli alimenti hanno un proprietario opzionale (`OwnerId`). Modifica ed eliminazio
 | GET | `/api/v1/foods/getnewfood` | anonima | Template di alimento vuoto, con l'elenco dei nutrienti | — | `200` `FoodInfo` |
 | POST | `/api/v1/foods/Create` | JWT | Crea un alimento con i nutrienti collegati; il proprietario è il chiamante | body `FoodInfo` | `200` `Guid` · `401` · `409` nome duplicato |
 | PUT | `/api/v1/foods/{id}` | JWT | Aggiorna alimento e nutrienti | `id` (route, Guid), body `FoodInfo` | `200` · `400` id di route diverso da quello del body · `401` · `403` · `404` · `409` |
-| DELETE | `/api/v1/foods/{id}` | JWT | Elimina alimento e nutrienti collegati | `id` (route, Guid) | `200` · `401` · `403` |
+| DELETE | `/api/v1/foods/{id}` | JWT | Cancellazione logica dell'alimento (`IsDeleted`) | `id` (route, Guid) | `200` · `401` · `403` · `409` alimento ingrediente di una ricetta |
 | POST | `/api/v1/foods/{id}/clone` | JWT | Copia l'alimento assegnandolo al chiamante, con suffisso " (copia)" | `id` (route, Guid) | `201` `FoodInfo` (con l'id della copia) · `401` · `404` |
 | POST | `/api/v1/foods/extract-nutrients` | JWT | Estrae i nutrienti da un'immagine di etichetta | body `{ base64Image, providerKey, mediaType }` | `200` `ExtractionResultDto` · `400` · `401` · `422` · `429` |
 
 ### Regole e codici di errore
 
 - **Nome duplicato (`409`).** Creazione e aggiornamento confrontano il nome senza distinguere le maiuscole; in aggiornamento l'alimento stesso è escluso dal confronto (`excludeId` = id del body). Titolo `Nome duplicato`.
-- **Ownership (`403`).** `PUT` e `DELETE` leggono il proprietario dell'alimento: se esiste ed è diverso dal chiamante la risposta è `403` senza corpo. Per un id inesistente il proprietario risulta nullo: `DELETE` risponde comunque `200`, `PUT` prosegue e restituisce `404`.
+- **Ownership (`403`).** `PUT` e `DELETE` leggono il proprietario dell'alimento: se esiste ed è diverso dal chiamante la risposta è `403` senza corpo. Per un id inesistente (o già cancellato) il proprietario risulta nullo: `DELETE` risponde comunque `200`, `PUT` prosegue e restituisce `404`.
+- **Cancellazione logica.** `DELETE` non toglie la riga: imposta `IsDeleted = true` e `UpdatedAt` si aggiorna, così l'app Android riceve l'alimento come tombstone nel pull `sync/foods`. Un filtro globale del `DbContext` nasconde gli alimenti cancellati a tutte le letture. Le voci di diario (di qualunque utente) che puntano all'alimento perdono il `FoodId` (diventano voci senza alimento) e anche il loro `UpdatedAt` si aggiorna.
+- **Alimento in uso (`409`).** Se l'alimento è ingrediente di una ricetta la cancellazione è rifiutata con titolo `Alimento in uso`: va tolto prima dalle ricette.
 - **Coerenza degli id (`400`).** Un filtro sull'endpoint `PUT {id}` confronta l'id di route con `foodInfo.id` e risponde `400` (titolo `Invalid Request`) se differiscono. Il filtro scatta prima di ownership e controllo del nome.
 - **Clone.** Il nome della copia è `"<nome originale> (copia)"`. Non c'è un controllo di unicità né di lunghezza sul nome della copia: Da verificare cosa accade se il nome supera il limite della colonna o se esiste già una copia con lo stesso nome.
 - **Creazione.** Non c'è un validatore esplicito sul body di `POST Create`: oltre al nome duplicato il codice non controlla lunghezze o valori (Da verificare i limiti applicati dal database).
-- **Rate limiting.** `GET similar` usa la policy `food-search` (30 richieste al minuto, finestra scorrevole); `POST extract-nutrients` usa la policy `vision` (3 richieste al minuto). Superato il limite: `429`.
+- **Rate limiting.** `GET similar` usa la policy `food-search` (30 richieste al minuto, finestra scorrevole); `POST extract-nutrients` usa la policy `vision` (3 richieste al minuto). I contatori sono **globali, condivisi da tutti gli utenti**, non per utente. Superato il limite: `429`.
 - **Database non raggiungibile.** Le eccezioni di connessione SQL sono tradotte in `503` con titolo `Base Dati non pronta` dal `DatabaseExceptionHandler`.
 
 ### POST extract-nutrients
@@ -126,4 +128,4 @@ flowchart LR
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http` e `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: auth per rotta, 400/403/404/409/422/429, rate limit, regole di clone ed estrazione*
+*Revisione v1.3 — 2026-12-05 19:55 — claude-sonnet-5-5 — limite di frequenza dichiarato come globale, non per utente*

@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.Builder;
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Models.Dto.Auth;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,7 @@ public static class AdminEndpoints
             .WithTags("Admin")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(ApiVersionFactory.Version1)
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization(AuthPolicies.AdminOnly);
 
         group.MapGet("/", async (AdminUserService service, CancellationToken ct) =>
         {
@@ -23,7 +24,8 @@ public static class AdminEndpoints
             return Results.Ok(users);
         })
         .WithName("GetUsers")
-        .WithSummary("Lista tutti gli utenti")
+        .WithSummary("List all users")
+        .WithDescription("Returns every registered user with id, username, email, date of birth and role. Admin only.")
         .Produces<IList<UserListItem>>(StatusCodes.Status200OK);
 
         group.MapPost("/", async (AdminUserService service, [FromBody] CreateUserRequest request, CancellationToken ct) =>
@@ -37,7 +39,8 @@ public static class AdminEndpoints
             return Results.Created();
         })
         .WithName("CreateUser")
-        .WithSummary("Registra un nuovo utente")
+        .WithSummary("Create a user")
+        .WithDescription("Creates a user with the given username, email, password and role. Role defaults to User when omitted. 400 with the identity error messages when the data is rejected. Admin only.")
         .Produces(StatusCodes.Status201Created)
         .ProducesDefaultProblem(StatusCodes.Status400BadRequest);
 
@@ -49,7 +52,8 @@ public static class AdminEndpoints
                 : Results.Problem("Utente non trovato.", statusCode: StatusCodes.Status404NotFound);
         })
         .WithName("GetUserById")
-        .WithSummary("Restituisce un utente per id")
+        .WithSummary("Get a user by id")
+        .WithDescription("Returns one user. 404 when the id does not exist. Admin only.")
         .Produces<UserListItem>(StatusCodes.Status200OK)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -64,7 +68,8 @@ public static class AdminEndpoints
             return Results.NoContent();
         })
         .WithName("UpdateUser")
-        .WithSummary("Aggiorna username, email e data di nascita di un utente")
+        .WithSummary("Update username, email and date of birth of a user")
+        .WithDescription("Replaces username, email and date of birth. 400 with the identity error messages when the data is rejected. Admin only.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status400BadRequest);
 
@@ -79,7 +84,8 @@ public static class AdminEndpoints
             return Results.NoContent();
         })
         .WithName("DeleteUser")
-        .WithSummary("Elimina un utente")
+        .WithSummary("Delete a user")
+        .WithDescription("Deletes the user. 400 with the identity error messages when the operation is refused. Admin only.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status400BadRequest);
 
@@ -94,7 +100,8 @@ public static class AdminEndpoints
             return Results.NoContent();
         })
         .WithName("ChangeUserRole")
-        .WithSummary("Cambia il ruolo di un utente (User ↔ Admin)")
+        .WithSummary("Change the role of a user (User or Admin)")
+        .WithDescription("Replaces the current role with the given one. 400 with the identity error messages when the change is refused. Admin only.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status400BadRequest);
 

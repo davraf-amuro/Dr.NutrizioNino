@@ -48,12 +48,16 @@ private object Routes {
     const val FOOD = "food/{id}"
     const val ENTRY = "entry/{day}?id={id}"
     const val RECIPE = "recipe/{id}"
-    const val RECIPE_EDITOR = "recipe-editor?copyFrom={copyFrom}"
+    const val RECIPE_EDITOR = "recipe-editor?copyFrom={copyFrom}&edit={edit}"
 
     fun food(id: String) = "food/$id"
     fun entry(day: LocalDate, id: String? = null) = "entry/$day" + if (id != null) "?id=$id" else ""
     fun recipe(id: String) = "recipe/$id"
-    fun recipeEditor(copyFrom: String? = null) = "recipe-editor" + if (copyFrom != null) "?copyFrom=$copyFrom" else ""
+    fun recipeEditor(copyFrom: String? = null, edit: String? = null) = when {
+        copyFrom != null -> "recipe-editor?copyFrom=$copyFrom"
+        edit != null -> "recipe-editor?edit=$edit"
+        else -> "recipe-editor"
+    }
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -153,16 +157,22 @@ private fun AppRoot() {
             composable(Routes.RECIPE, listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 RecipeDetailScreen(
                     entry.arguments?.getString("id").orEmpty(),
-                    onCopy = { nav.navigate(Routes.recipeEditor(it)) },
+                    onCopy = { nav.navigate(Routes.recipeEditor(copyFrom = it)) },
+                    onEdit = { nav.navigate(Routes.recipeEditor(edit = it)) },
+                    onDeleted = { nav.popBackStack() },
                     contentPadding = padding,
                 )
             }
             composable(
                 Routes.RECIPE_EDITOR,
-                listOf(navArgument("copyFrom") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                listOf(
+                    navArgument("copyFrom") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("edit") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
             ) { entry ->
                 RecipeEditorScreen(
                     copyFromId = entry.arguments?.getString("copyFrom"),
+                    editId = entry.arguments?.getString("edit"),
                     onSaved = { id ->
                         nav.navigate(Routes.recipe(id)) { popUpTo(Routes.RECIPES) }
                     },

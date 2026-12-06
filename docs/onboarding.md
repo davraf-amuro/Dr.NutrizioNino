@@ -3,8 +3,8 @@
 ## 1. Il progetto in tre righe
 
 Dr.NutrizioNino è un diario alimentare web. Registra alimenti, marche, categorie, supermercati e nutrienti, li compone in ricette e simulazioni di giornata confrontabili con il fabbisogno personale dell'utente, e tiene il diario di ciò che si mangia.
-Il valore aggiunto è l'ingresso dei dati dalle foto: estrazione dei nutrienti da un'etichetta tramite un provider LLM scelto dall'utente, e flusso dal telefono (app Android dr-photodrop, skill `dr-inbox-alimenti`, server MCP `nutrizionino`).
-Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e frontend in due container Docker.
+Il valore aggiunto è l'ingresso dei dati dal telefono e dalle foto: estrazione dei nutrienti da un'etichetta tramite un provider LLM scelto dall'utente, flusso dalle foto (app dr-photodrop, skill `dr-inbox-alimenti`, server MCP `nutrizionino`) e un'app Android offline-first (`src/Dr.NutrizioNino.Android`) che si sincronizza con il PC in LAN.
+Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e frontend in due container Docker. Come sono collegati i pezzi: [architettura.md](architettura.md).
 
 ## 2. Stack e scelte tecniche
 
@@ -28,6 +28,7 @@ Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e
 | Naive UI | 2.45 | Libreria componenti |
 | Chart.js + vue-chartjs | 4.6 / 5.3 | Grafici nutrienti, con `chartjs-plugin-annotation` per le soglie |
 | Axios | 1.21 | Client HTTP con interceptor JWT |
+| Kotlin + Jetpack Compose | 2.4.21 / BOM 2026.11.01 | App Android in `src/Dr.NutrizioNino.Android`; Room 2.8.5 e WorkManager 2.12.0 per database locale e sincronizzazione (dettagli nella [card](card-Dr.NutrizioNino.Android.md)) |
 | xUnit | 2.9.3 | Test in `test/Dr.NutrizioNino.Api.IntegrationTest` |
 | Docker | — | Due container: `api` (immagine aspnet) e `fe` (nginx), da `docker-compose.yml` |
 
@@ -49,7 +50,7 @@ Il submodule è `tools/dr-mcp-dbschema` (server MCP per leggere lo schema del da
 
 **Passo 2 — schema del database**
 
-Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script.
+Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time` e `2026-12-05_section-start-time-unique`.
 
 **Passo 3 — configurazione locale del backend**
 
@@ -65,7 +66,7 @@ Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine d
 }
 ```
 
-Per usare l'estrazione da immagine serve anche la sezione `Vision` con endpoint e credenziali di almeno un provider (`Ollama`, `Claude`, `Azure`). Le sezioni `Mcp` e `Service` (chiavi e utente proprietario) servono solo se si usano il server MCP e l'app dr-photodrop: senza `ApiKey` i due accessi rifiutano ogni richiesta.
+Per usare l'estrazione da immagine serve anche la sezione `Vision` con endpoint e credenziali di almeno un provider (`Ollama`, `Claude`, `Azure`). Le sezioni `Mcp` e `Service` (chiavi e utente proprietario) servono solo se si usano il server MCP e l'app dr-photodrop: senza `ApiKey` i due accessi rifiutano ogni richiesta. L'app Android non ha una chiave in configurazione: usa un token per dispositivo che l'utente genera dalla pagina profilo del web (sezione "Dispositivi").
 
 **Passo 4 — avvio backend**
 
@@ -100,11 +101,15 @@ docker compose up -d --build
 | Container | `api` (`dr-nutrizionino-api`) e `fe` (`dr-nutrizionino-fe`, nginx) |
 | Rete | `spectre-net`, esterna: deve esistere prima dell'avvio |
 | Accesso browser | `http://nutrizionino.spectre.local`, tramite nginx-proxy sulla rete `spectre-net`; il container `fe` inoltra `/api/` all'`api` |
-| Porta pubblicata | solo `127.0.0.1:5070` → `8080` dell'`api`, per il server MCP (`http://localhost:5070/mcp`) |
+| Porte pubblicate | `127.0.0.1:5070` → `8080` dell'`api`, solo da questo PC, per il server MCP (`http://localhost:5070/mcp`); `5076` → `8080` in LAN per l'app Android, con una regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato (comando nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md)) |
 | Ambiente | sempre `Production` nel container: niente Scalar né OpenAPI |
 | SQL Server | sull'host, raggiunto come `host.docker.internal` (login SQL, non Integrated Security) |
 | Segreti | nel `.env`, non committato; modello in `.env.example` |
 | Healthcheck API | `GET /api/v1/status` |
+
+Dopo `docker compose up --build` può capitare che la porta 80 dell'host arrivi al container sbagliato (Docker Desktop): rimedio `docker restart nginx-proxy`.
+
+**App Android.** Build e installazione dell'APK, configurazione del token e indirizzo del PC sono nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md): servono JDK 21 e l'Android SDK, non .NET.
 
 **Avvio da VS Code:** `.vscode/launch.json` e `.vscode/tasks.json` sono versionati (profili `API (.NET)`, `Vue Dev Server`, `Full Stack (API + Vue)`). Si rigenerano con la skill `/dr-create-launch-profiles`.
 
@@ -114,6 +119,7 @@ docker compose up -d --build
 Dr.NutrizioNino/
 ├── src/
 │   ├── Dr.NutrizioNino.Api/        # Backend Minimal API + server MCP
+│   ├── Dr.NutrizioNino.Android/    # App Android Kotlin/Compose (progetto Gradle, fuori dalla solution)
 │   ├── Dr.NutrizioNino.Models/     # DTO condivisi tra API e frontend
 │   └── Dr.NutrizioNino.WebVue/     # Frontend Vue 3 (non è nella solution .NET)
 ├── test/
@@ -135,12 +141,14 @@ Dr.NutrizioNino/
 | Cartella | Cosa contiene |
 |----------|---------------|
 | `Endpoints/` | Un file per gruppo di route, ognuno con un extension method `Map*Endpoints` invocato da `Program.cs`. È qui che si aggiunge un endpoint |
-| `Services/` | Logica applicativa, una classe per dominio. Gli handler iniettano il Service, mai il livello dati |
+| `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService` e `SectionClock`, la regola unica della sezione del pasto). Gli handler iniettano il Service, mai il livello dati |
 | `Services/Vision/` | `IVisionProvider` e le tre implementazioni (Ollama, Claude, Azure) più la factory |
 | `Validators/` | `IValidator<T>` e un validatore esplicito per ogni body che lo richiede (diario, problemi, ricette, bozza alimento, profilo) |
 | `Mcp/` | Server MCP: `NutrizioNinoTools` (10 tool), autenticazione `X-Api-Key`, opzioni |
 | `ServiceAuth/` | Autenticazione `X-Service-Key` per gli endpoint `service/*` (app dr-photodrop) |
-| `Infrastructure/` | `DrNutrizioNinoContext` e `DrRepository`, entrambi divisi in file parziali per dominio |
+| `DeviceAuth/` | Autenticazione `X-Device-Key` per gli endpoint `sync/*` (app Android): token per dispositivo, hash SHA-256 in `DeviceTokens` |
+| `Models/` | Modelli propri dell'API (diario, problemi, bozza alimento, contratto di sincronizzazione, cursore keyset) |
+| `Infrastructure/` | `DrNutrizioNinoContext` e `DrRepository`, entrambi divisi in file parziali per dominio; `SqlResilience` (retry su guasti transitori) e `SyncTimestampInterceptor` (aggiorna `UpdatedAt`) |
 | `Infrastructure/Models/` | Entità EF Core (tra cui `FoodIssue`, `FoodDiaryEntry`, `DiaryDailyTotal`) |
 | `Infrastructure/Models/Configurations/` | `IEntityTypeConfiguration` per ogni entità: il mapping vive qui, non nel `DbContext` |
 | `Infrastructure/Extensions/` | Metodi di proiezione entità → DTO |
@@ -160,9 +168,21 @@ Dr.NutrizioNino/
 | `core/composables/`, `core/utils/` | Composable e helper trasversali |
 | `views/` e `router/` | Pagine e route con navigation guard |
 
-**Test — `test/Dr.NutrizioNino.Api.IntegrationTest/`**
+**App Android — `src/Dr.NutrizioNino.Android/app/src/main/java/it/davraf/nutrizionino/`**
 
-131 test xUnit (numero fornito dal team, non ricontato nel codice) con `WebApplicationFactory<Program>`: validatori, calcolo della bozza alimento, autorizzazione degli endpoint di servizio e del diario, scritture dei cataloghi. Chiamano endpoint reali e richiedono un SQL Server raggiungibile.
+| Cartella | Cosa contiene |
+|----------|---------------|
+| `data/db/`, `data/remote/` | Database Room e client dell'API di sincronizzazione |
+| `data/sync/` | `SyncEngine`, cursore, regole di push e pull |
+| `domain/` | Regole pure (`SectionPicker`, `RecipeRules`, `NutrientMath`) con test unitari |
+| `ui/`, `work/` | Schermate Compose e `SyncWorker` |
+
+**Test**
+
+| Progetto | Test | Cosa copre |
+|----------|------|------------|
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 204 casi xUnit da 105 metodi (`dotnet test` conta un caso per ogni riga di dati delle `Theory`; `--list-tests` elenca i metodi) | Validatori, bozza alimento, autorizzazione di servizio, diario, sync e cursore keyset, scritture dei cataloghi, `SectionClock`, `SqlResilience`. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `src/Dr.NutrizioNino.Android/app/src/test/` | 46 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
 
@@ -195,27 +215,30 @@ Fonte: `.github/copilot-instructions.md` e i file in `.github/instructions/`.
 
 **Divergenza nota tra istruzioni e codice.** `minimal-api-architecture.instructions.md` prescrive un Provider con `Filter.ToExpression()` e DTO con `static Projection`. Il codice usa invece `DrRepository`, diviso in file parziali per dominio, con proiezioni negli extension method di `Infrastructure/Extensions/`. Prima di allineare il codice alle istruzioni o viceversa, concorda la direzione: la scelta tocca tutti i gruppi di endpoint.
 
+Eccezioni alla regola "gli handler iniettano il Service": `Endpoints/DeviceTokenEndpoints.cs` e `Endpoints/NutrientAliasMapping.cs` iniettano direttamente `DrRepository`.
+
 La copertura dei validatori sui singoli endpoint (alcuni controlli restano inline negli handler o in un `AddEndpointFilter`) non è stata ricontrollata endpoint per endpoint: Da verificare.
 
 ## 6. Flusso di lavoro
 
 | Attività | Come si fa |
 |----------|-----------|
-| Branch di lavoro | Si parte da `dev`; `master` è il branch principale. I piani eseguibili usano un branch `plan/<slug>` |
+| Branch di lavoro | `master` è il branch principale; i piani eseguibili usano un branch `plan/<slug>` e arrivano su `master` con una PR. Il branch `dev`, citato nel workflow CI, oggi non esiste nel repository |
 | Promozione | Skill `/dr-promote-to <target-branch>`: commit, push e apertura della PR |
 | Lint .NET (gate di push) | `dotnet format Dr.NutrizioNino.sln --verify-no-changes` (come in CI) |
 | Lint frontend (gate di push) | `npm run lint` da `src/Dr.NutrizioNino.WebVue` (riscrive i file: la CI usa ESLint senza `--fix`) |
 | Type-check frontend | `npm run type-check` |
 | Test di integrazione | `dotnet test test/Dr.NutrizioNino.Api.IntegrationTest/Dr.NutrizioNino.Api.IntegrationTest.csproj` (serve SQL Server) |
+| Build e test dell'app Android | `.\gradlew.bat assembleDebug testDebugUnitTest lint` da `src/Dr.NutrizioNino.Android` (con `JAVA_HOME` su JDK 21); non è nella CI |
 | Aggiornamento linee guida | Skill `/dr-get-latest`: riesegue con `-Update` l'installer di ogni pacchetto dr-* elencato in `.ai/dr-guidelines-packages.json` |
 
 > Regola assoluta: nessun `git push` senza verifica pulita. Exit code diverso da zero blocca la push.
 
-**CI.** `.github/workflows/ci.yml` gira su push e pull request verso `master` e `dev`. Job Backend (.NET 11): `dotnet restore`, `dotnet format --verify-no-changes`, build in Release. Job Frontend: `npm ci`, ESLint, `type-check`, `build-only`. I test di integrazione non girano in CI perché manca un SQL Server raggiungibile. Altri job (CodeQL, pubblicazione NuGet): Da verificare, nel repository c'è solo `ci.yml`.
+**CI.** `.github/workflows/ci.yml` gira su push e pull request verso `master` e `dev`. Job Backend (.NET 11): `dotnet restore`, `dotnet format --verify-no-changes`, build in Release. Job Frontend: `npm ci`, ESLint, `type-check`, `build-only`. I test di integrazione non girano in CI perché manca un SQL Server raggiungibile. L'app Android non ha un job in CI. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi aggiungono le tabelle `FoodIssues` e `FoodDiaryEntries` con la vista `vw_DiaryDailyTotals` (`2026-12-01_food-issues-and-diary.sql`) e l'indice sull'uso delle ricette (`2026-12-02_recipe-usage-index.sql`). `docs/migrations/` contiene due script storici.
+**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni) e `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario). `docs/migrations/` contiene due script storici.
 
-**Rilasci.** Ultimo tag: `v1.2.0`.
+**Rilasci.** Ultimo tag: `v1.2.1`.
 
 ## 7. Dati sensibili e configurazione locale
 
@@ -227,6 +250,8 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 | `src/Dr.NutrizioNino.WebVue/.env.development` | `VITE_API_BASE_URL` | Regolato dal `.gitignore` del frontend |
 | `.mcp.json` | Configurazione MCP con percorsi reali | No — usare `.mcp.example.json` come modello |
 | `docs/*-wiki.md` | Schede operative con valori reali | No — in `.gitignore` |
+| `src/Dr.NutrizioNino.Android/local.properties` | Percorso dell'Android SDK | No — in `.gitignore` dell'app |
+| Token del dispositivo (app Android) | Generato dalla pagina profilo del web, mostrato una volta sola; sul telefono resta cifrato con una chiave dell'Android Keystore; nel DB c'è solo l'hash SHA-256 | Mai nel codice né nei log |
 
 Ogni configurazione è sovrascrivibile da variabile d'ambiente: `Program.cs` chiama `AddEnvironmentVariables()` e il separatore di sezione è `__` (esempio: `ConnectionStrings__DrNutrizioNinoSql`).
 
@@ -244,13 +269,17 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 | [`README.md`](../README.md) | Indice della documentazione |
 | [`docs/card-Dr.NutrizioNino.Api.md`](card-Dr.NutrizioNino.Api.md) | Scheda del backend: stack, dipendenze, endpoint group, hosting |
 | [`docs/card-Dr.NutrizioNino.WebVue.md`](card-Dr.NutrizioNino.WebVue.md) | Scheda del frontend |
-| [`docs/authentication.md`](authentication.md) | JWT, accesso di servizio, chiave MCP |
+| [`docs/architettura.md`](architettura.md) | Componenti, decisioni, flussi principali, modello dati, limiti noti |
+| [`docs/card-Dr.NutrizioNino.Android.md`](card-Dr.NutrizioNino.Android.md) | Scheda dell'app Android |
+| [`src/Dr.NutrizioNino.Android/README.md`](../src/Dr.NutrizioNino.Android/README.md) | Build, installazione, configurazione e sincronizzazione dell'app |
+| [`docs/authentication.md`](authentication.md) | JWT, accesso di servizio, chiave MCP, token dei dispositivi |
 | [`docs/endpoint-mcp.md`](endpoint-mcp.md) | Server MCP `nutrizionino` e flusso dalle foto |
 | [`docs/endpoint-service.md`](endpoint-service.md) | Endpoint dell'app dr-photodrop |
+| [`docs/endpoint-sync.md`](endpoint-sync.md) | Endpoint `api/v1/sync/*` dell'app Android |
 | `docs/endpoint-*.md` | Un documento per gruppo di endpoint, con tabelle e diagrammi di flusso |
 | `http://localhost:5083/scalar` | Documentazione API interattiva, disponibile in Development |
 
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.2 — 2026-12-02 03:48 — claude-sonnet-5-5*
+*Revisione v2.3 — 2026-12-05 20:15 — claude-sonnet-5-5*

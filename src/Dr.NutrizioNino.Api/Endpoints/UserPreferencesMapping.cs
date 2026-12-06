@@ -41,8 +41,8 @@ public static class UserPreferencesMapping
         })
         .Produces<ChartPreferencesResponse>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
-        .WithSummary("Recupera preferenze nutrienti grafico")
-        .WithDescription("Restituisce i nutrienti selezionati dall'utente per il grafico simulazioni. Fallback ai 5 default se non configurate.")
+        .WithSummary("Get chart nutrient preferences")
+        .WithDescription("Returns the nutrients the user selected for the simulation chart; falls back to the 5 defaults when none are saved. 401 when the user is unknown. Requires JWT Bearer.")
         .WithName("GetChartPreferences");
 
         group.MapPut("chart-preferences", async (
@@ -63,8 +63,8 @@ public static class UserPreferencesMapping
         })
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
-        .WithSummary("Salva preferenze nutrienti grafico")
-        .WithDescription("Persiste i nutrienti selezionati dall'utente per il grafico simulazioni.")
+        .WithSummary("Save chart nutrient preferences")
+        .WithDescription("Stores the nutrients the user selected for the simulation chart. 401 when the user is unknown. Requires JWT Bearer.")
         .WithName("UpdateChartPreferences");
 
         return endpoints;

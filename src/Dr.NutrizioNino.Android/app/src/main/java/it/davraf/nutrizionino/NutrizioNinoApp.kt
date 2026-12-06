@@ -23,7 +23,13 @@ class AppContainer(context: Context) {
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
     val api: HttpSyncApi by lazy { HttpSyncApi({ settings.connection() }) }
     val syncEngine: SyncEngine by lazy { SyncEngine(database, api) }
-    val repository: AppRepository by lazy { AppRepository(database, onChanged = { SyncScheduler.enqueueNow(appContext) }) }
+    val repository: AppRepository by lazy {
+        AppRepository(
+            database,
+            onChanged = { SyncScheduler.enqueueNow(appContext) },
+            runExclusive = { block -> syncEngine.exclusive(block) },
+        )
+    }
 }
 
 class NutrizioNinoApp : Application() {

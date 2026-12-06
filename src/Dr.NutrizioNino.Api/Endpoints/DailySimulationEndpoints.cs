@@ -33,6 +33,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("GetDailySimulations")
             .WithSummary("Get user's daily simulations")
+            .WithDescription("Lists the daily simulations of the caller. Requires JWT Bearer.")
             .Produces<IList<DailySimulationListItemDto>>(StatusCodes.Status200OK);
 
         // POST / — crea simulazione vuota
@@ -49,6 +50,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("CreateDailySimulation")
             .WithSummary("Create a new daily simulation")
+            .WithDescription("Creates an empty simulation owned by the caller and returns its id. Requires JWT Bearer.")
             .Produces(StatusCodes.Status201Created)
             .ProducesDefaultProblem();
 
@@ -72,6 +74,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("GetDailySimulationDetail")
             .WithSummary("Get daily simulation detail")
+            .WithDescription("Returns one simulation with its sections, entries and nutrients. 404 when it does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces<DailySimulationDetailDto>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -95,6 +98,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("RenameDailySimulation")
             .WithSummary("Rename a daily simulation")
+            .WithDescription("Changes the name. 404 when it does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -118,6 +122,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("DeleteDailySimulation")
             .WithSummary("Delete a daily simulation")
+            .WithDescription("Deletes the simulation. 200 on success (no body). 404 when it does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -141,6 +146,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("CloneDailySimulation")
             .WithSummary("Clone a daily simulation")
+            .WithDescription("Creates a copy owned by the caller and returns the new id. 404 when it does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status201Created)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -174,6 +180,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("AddSimulationEntry")
             .WithSummary("Add an entry to a daily simulation section")
+            .WithDescription("Adds a food or a recipe (sourceType), in grams, to a section of the simulation. 400 when quantityGrams is 0 or negative, 404 when the simulation or the source (food or recipe) does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status201Created)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
@@ -212,6 +219,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("UpdateSimulationEntryQuantity")
             .WithSummary("Update entry quantity in a daily simulation")
+            .WithDescription("Changes the grams of an entry and recalculates its nutrients. 400 when quantityGrams is 0 or negative, 404 when simulation or entry does not exist, 422 when the recalculation cannot be done, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status422UnprocessableEntity);
 
@@ -235,6 +243,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("DeleteSimulationEntry")
             .WithSummary("Remove an entry from a daily simulation")
+            .WithDescription("Removes one entry. 404 when simulation or entry does not exist, 403 when it belongs to another user. Requires JWT Bearer.")
             .Produces(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -254,6 +263,7 @@ public static class DailySimulationEndpoints
         })
             .WithName("CompareDailySimulations")
             .WithSummary("Compare nutrients between two daily simulations")
+            .WithDescription("Query parameters id1 and id2; compares the nutrients of two simulations. 404 when one or both are not found. Requires JWT Bearer.")
             .Produces<DailySimulationCompareDto>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 

@@ -29,9 +29,9 @@ sealed interface ApiResult<out T> {
 
 interface SyncApi {
     suspend fun lookups(): ApiResult<LookupsDto>
-    suspend fun foods(since: String?, page: Int): ApiResult<PageDto<FoodDto>>
-    suspend fun recipes(since: String?, page: Int): ApiResult<PageDto<RecipeDto>>
-    suspend fun diary(since: String?, page: Int): ApiResult<PageDto<DiaryEntryDto>>
+    suspend fun foods(since: String?, cursor: String?): ApiResult<PageDto<FoodDto>>
+    suspend fun recipes(since: String?, cursor: String?): ApiResult<PageDto<RecipeDto>>
+    suspend fun diary(since: String?, cursor: String?): ApiResult<PageDto<DiaryEntryDto>>
     suspend fun pushDiary(changes: List<DiaryChangeDto>): ApiResult<PushResultDto>
     suspend fun pushRecipes(recipes: List<RecipeCreateDto>): ApiResult<PushResultDto>
 }
@@ -57,14 +57,14 @@ class HttpSyncApi(
 
     override suspend fun lookups() = get(ApiContract.PATH_LOOKUPS, null, null, LookupsDto.serializer())
 
-    override suspend fun foods(since: String?, page: Int) =
-        get(ApiContract.PATH_FOODS, since, page, PageDto.serializer(FoodDto.serializer()))
+    override suspend fun foods(since: String?, cursor: String?) =
+        get(ApiContract.PATH_FOODS, since, cursor, PageDto.serializer(FoodDto.serializer()))
 
-    override suspend fun recipes(since: String?, page: Int) =
-        get(ApiContract.PATH_RECIPES, since, page, PageDto.serializer(RecipeDto.serializer()))
+    override suspend fun recipes(since: String?, cursor: String?) =
+        get(ApiContract.PATH_RECIPES, since, cursor, PageDto.serializer(RecipeDto.serializer()))
 
-    override suspend fun diary(since: String?, page: Int) =
-        get(ApiContract.PATH_DIARY, since, page, PageDto.serializer(DiaryEntryDto.serializer()))
+    override suspend fun diary(since: String?, cursor: String?) =
+        get(ApiContract.PATH_DIARY, since, cursor, PageDto.serializer(DiaryEntryDto.serializer()))
 
     override suspend fun pushDiary(changes: List<DiaryChangeDto>): ApiResult<PushResultDto> {
         val body = AppJson.encodeToString(DiaryPushRequest.serializer(), DiaryPushRequest(changes))
@@ -76,11 +76,11 @@ class HttpSyncApi(
         return post(ApiContract.PATH_RECIPES, body, PushResultDto.serializer())
     }
 
-    private suspend fun <T> get(path: String, since: String?, page: Int?, serializer: KSerializer<T>): ApiResult<T> =
+    private suspend fun <T> get(path: String, since: String?, cursor: String?, serializer: KSerializer<T>): ApiResult<T> =
         execute(serializer) { config ->
             val url = buildUrl(config, path)?.newBuilder()?.apply {
-                if (since != null) addQueryParameter("since", since)
-                if (page != null) addQueryParameter("page", page.toString())
+                if (since != null) addQueryParameter(ApiContract.QUERY_SINCE, since)
+                if (cursor != null) addQueryParameter(ApiContract.QUERY_CURSOR, cursor)
             }?.build() ?: return@execute null
             Request.Builder().url(url).header(ApiContract.HEADER_DEVICE_KEY, config.token).get().build()
         }

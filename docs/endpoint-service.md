@@ -61,7 +61,7 @@ Validazione (`ServiceDiaryEntryRequestValidator`, prima di ogni accesso ai dati;
 Regole:
 
 - Con `foodId` il nome viene dal DB; un `foodId` inesistente (o non visibile all'owner) dà `400` `Voce di diario non valida`. Senza `foodId` la voce è **provvisoria**: `foodName` è il testo libero e compare in `GET diary/unresolved`.
-- `sectionId` inesistente dà `400`. Se manca, la sezione si deduce dall'ora locale di `eatenAt` cercando per nome fra le sezioni attive: `Colazione` prima delle 11, `Pranzo` 11-15, `Spuntino` 15-18, `Cena` dalle 18. Se il nome non esiste, resta nulla.
+- `sectionId` inesistente dà `400`. Se manca, la sezione si deduce con `SectionClock`: si prende l'ora locale di `eatenAt` (con il suo offset) e vince la sezione attiva con lo `StartTime` più alto non oltre quell'ora. Se l'ora precede la prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario la voce resta senza sezione. Esempio con Colazione 05:00, Pranzo 12:00, Cena 19:00: un pasto alle 13:05 va in Pranzo, uno alle 03:00 in Cena.
 - Idempotenza sull'`id`: la stessa richiesta ripetuta non crea duplicati (`200`, `created: false`). Se l'id appartiene a un altro utente: `409` `Voce di diario non valida`, `Entry id already in use.`
 - I grammi si salvano arrotondati a 1 decimale. `Source = photodrop`, `UserId = Service:OwnerId`.
 
@@ -85,7 +85,7 @@ flowchart LR
 
 ## 5. Test
 
-`ServiceAndDiaryAuthorizationTest` (`401` senza chiave, con chiave errata, con la chiave MCP o un header `Authorization`), `DiaryValidatorsTest`.
+`ServiceAndDiaryAuthorizationTest` (`401` senza chiave, con chiave errata, con la chiave MCP o un header `Authorization`), `DiaryValidatorsTest`, `SectionClockTest` (deduzione della sezione dall'orario).
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: autenticazione, tabella di validazione, 200/201/400/401/409*
+*Revisione v1.2 — 2026-12-05 19:25 — claude-sonnet-5-5 — regola di deduzione della sezione allineata a SectionClock (orari di inizio)*

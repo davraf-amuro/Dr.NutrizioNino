@@ -33,7 +33,7 @@ Chiavi e etichette restituite: `ollama` (`Ollama (locale)`), `claude` (`Claude A
 
 **Autenticazione:** richiesta su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`); senza token `401`. Nessun ruolo particolare.
 
-Uso della chiave: il valore `key` è quello da passare come `providerKey` a `POST /api/v1/foods/extract-nutrients`. Una chiave sconosciuta in quella chiamata ricade su `ollama` (con un warning nel log). Quell'endpoint è limitato a 3 richieste al minuto (policy `vision`) e risponde `400` se `base64Image` o `providerKey` mancano, `422` se non estrae nutrienti, `429` oltre il limite.
+Uso della chiave: il valore `key` è quello da passare come `providerKey` a `POST /api/v1/foods/extract-nutrients`. Una chiave sconosciuta in quella chiamata ricade su `ollama` (con un warning nel log). Quell'endpoint è limitato a 3 richieste al minuto (policy `vision`, finestra scorrevole **condivisa da tutti gli utenti**: il contatore non è per utente) e risponde `400` se `base64Image` o `providerKey` mancano, `422` se non estrae nutrienti, `429` oltre il limite.
 
 ## 4. Flusso endpoint
 
@@ -54,4 +54,4 @@ L'endpoint non accede al database: legge solo i provider registrati nel containe
 Per i casi d'uso dell'estrazione vera e propria fare riferimento a `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: DTO key/label, auth, uso della chiave e fallback su ollama*
+*Revisione v1.2 — 2026-12-05 19:55 — claude-sonnet-5-5 — limite di frequenza dichiarato come globale, non per utente*

@@ -27,4 +27,10 @@ object Timestamps {
             .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
     fun formatUtc(millis: Long): String = Instant.ofEpochMilli(millis).toString()
+
+    /**
+     * Istante di modifica locale che non torna mai indietro: almeno 1 ms oltre il precedente,
+     * così il server (ultima modifica vince) non scarta una modifica fatta subito dopo un'altra.
+     */
+    fun nextModified(now: Long, current: Long?): Long = if (current == null) now else maxOf(now, current + 1)
 }

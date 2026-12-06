@@ -1,6 +1,6 @@
 # Piano: portare tutto il lavoro su master ed eliminare gli altri branch
 Data: 2026-12-05
-Stato: IN CORSO (approvato dall'utente il 2026-12-05)
+Stato: COMPLETATO
 Branch: plan/app-android (branch di integrazione, poi PR verso master)
 
 ## Obiettivo
@@ -28,18 +28,25 @@ Non tocco: `master` direttamente (solo via PR), altri repository, container, DB.
 
 ## Fasi
 ### Fase 1: Commit del lavoro corrente
-- **Stato**: [ ]
+- **Stato**: [x]
 ### Fase 2: Merge dei due branch con risoluzione conflitti
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Verifica**: `dotnet build` + `dotnet test` exit 0; `npm run build` exit 0
 ### Fase 3: Gate e push, PR, merge su master
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Verifica**: comandi del gate con exit 0 citati; PR mergiata; `origin/master` contiene i 3 commit
 ### Fase 4: Eliminazione branch e worktree
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Verifica**: `git branch -a` → solo `master` e `origin/master`; `git worktree list` → solo la radice
 
 ## Criteri di verifica finale
-- [ ] `git rev-list --count master..<ogni ex-branch>` = 0 prima dell'eliminazione
-- [ ] Test verdi dopo il merge
-- [ ] Solo `master` rimasto, locale e remoto
+- [x] `git rev-list --count master..<ogni ex-branch>` = 0 prima dell'eliminazione
+- [x] Test verdi dopo il merge
+- [x] Solo `master` rimasto, locale e remoto
+
+## Esito (2026-12-05)
+- Commit `1372951` (lavoro corrente), merge di `plan/skill-nutrition-coach` (`30ee2ee`) e `claude/sql-retry-on-failure-b9bdbd` (`34691ea`); conflitti in `Program.cs` (retry + interceptor insieme), `DrRepository.Food.cs` e `DrRepository.Recipe.cs` (tenuta la cancellazione logica, già compatibile col retry: un solo SaveChanges)
+- `dotnet build` exit 0; `dotnet test` 184/184; `dotnet format ... --verify-no-changes` exit 0; `npm run lint` exit 0; EOL pulito
+- PR #4 con CI verde (7 controlli), merge `c06f76c`
+- Branch eliminati: locali `plan/app-android`, `plan/skill-nutrition-coach`, `claude/sql-retry-on-failure-b9bdbd`; remoto `plan/app-android`. `git branch -a` → solo `master`/`origin/master`
+- Worktree tolto da git (`git worktree list` → solo la radice); la cartella vuota `.claude/worktrees/sql-retry-on-failure-b9bdbd` resta su disco, bloccata da un altro processo: da cancellare a mano

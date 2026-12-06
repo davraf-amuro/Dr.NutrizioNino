@@ -29,7 +29,8 @@ public static class AuthEndpoints
             return Results.Ok(new LoginResponse(result.RawToken, result.UserName, result.Role));
         })
         .WithName("Login")
-        .WithSummary("Esegui il login e imposta il cookie di autenticazione")
+        .WithSummary("Log in and get a JWT")
+        .WithDescription("Checks username and password and returns a JWT Bearer token (valid 8 hours) with user name and role. 401 when the credentials are wrong. Anonymous.")
         .Produces<LoginResponse>(StatusCodes.Status200OK)
         .ProducesDefaultProblem(StatusCodes.Status401Unauthorized)
         .AllowAnonymous();
@@ -39,7 +40,8 @@ public static class AuthEndpoints
             return Results.NoContent();
         })
         .WithName("Logout")
-        .WithSummary("Cancella il cookie di autenticazione")
+        .WithSummary("Log out")
+        .WithDescription("Stateless: the server keeps no session and always answers 204; the client discards the token. Anonymous.")
         .Produces(StatusCodes.Status204NoContent)
         .AllowAnonymous();
 
@@ -55,7 +57,8 @@ public static class AuthEndpoints
             return me is null ? Results.NotFound() : Results.Ok(me);
         })
         .WithName("GetMe")
-        .WithSummary("Restituisce i dati dell'utente autenticato")
+        .WithSummary("Get the authenticated user")
+        .WithDescription("Returns username, email, role, date of birth and UI theme of the caller. 401 without a valid JWT, 404 when the user no longer exists. Requires JWT Bearer.")
         .Produces<MeResponse>(StatusCodes.Status200OK)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization();
@@ -72,7 +75,8 @@ public static class AuthEndpoints
             return ok ? Results.NoContent() : Results.NotFound();
         })
         .WithName("UpdateMyBirthdate")
-        .WithSummary("Aggiorna la data di nascita dell'utente autenticato")
+        .WithSummary("Update my date of birth")
+        .WithDescription("Sets the date of birth of the caller. 404 when the user no longer exists. Requires JWT Bearer.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization();
@@ -95,7 +99,8 @@ public static class AuthEndpoints
             return ok ? Results.NoContent() : Results.NotFound();
         })
         .WithName("UpdateMyTheme")
-        .WithSummary("Aggiorna la preferenza tema UI dell'utente autenticato")
+        .WithSummary("Update my UI theme")
+        .WithDescription("Accepted values: light, dark, system; any other value is 400. 404 when the user no longer exists. Requires JWT Bearer.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status400BadRequest)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound)

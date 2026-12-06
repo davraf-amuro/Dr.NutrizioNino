@@ -26,7 +26,8 @@ public static class UserProfileEndpoints
             return Results.Ok(history);
         })
         .WithName("GetProfileHistory")
-        .WithSummary("Storico completo delle misurazioni dell'utente")
+        .WithSummary("My measurement history")
+        .WithDescription("Returns every measurement (weight, ideal weight, height, sex, activity) recorded by the caller. Requires JWT Bearer.")
         .Produces<IList<ProfileEntryResponse>>(StatusCodes.Status200OK);
 
         group.MapGet("current", async (UserProfileService service, ClaimsPrincipal user, CancellationToken ct) =>
@@ -36,7 +37,8 @@ public static class UserProfileEndpoints
             return entry is null ? Results.NotFound() : Results.Ok(entry);
         })
         .WithName("GetCurrentProfile")
-        .WithSummary("Ultima misurazione registrata dall'utente")
+        .WithSummary("My latest measurement")
+        .WithDescription("Returns the most recent measurement of the caller. 404 when there is none. Requires JWT Bearer.")
         .Produces<ProfileEntryResponse>(StatusCodes.Status200OK)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -54,8 +56,8 @@ public static class UserProfileEndpoints
             return Results.Created($"api/v1/users/me/profile/{entry.Id}", entry);
         })
         .WithName("AddProfileEntry")
-        .WithSummary("Aggiunge una nuova misurazione (peso, peso ideale, altezza, sesso, attività)")
-        .WithDescription("Registra una misurazione e, se peso e peso ideale sono presenti, calcola e salva la scheda Sciaudone corrispondente. Ritorna 400 se il body non è valido.")
+        .WithSummary("Add a measurement (weight, ideal weight, height, sex, activity)")
+        .WithDescription("Records a measurement and, when weight and ideal weight are present, calculates and saves the matching Sciaudone card. 400 when the body is not valid. Requires JWT Bearer.")
         .Produces<ProfileEntryResponse>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest);
 
@@ -66,8 +68,8 @@ public static class UserProfileEndpoints
             return card is null ? Results.NotFound() : Results.Ok(card);
         })
         .WithName("GetCurrentSciaudoneCard")
-        .WithSummary("Scheda Sciaudone corrente dell'utente")
-        .WithDescription("Restituisce la scheda calcolata sull'ultima misurazione utile. 404 se l'utente non ha ancora una scheda. I valori sono una stima generica, non una prescrizione nutrizionale.")
+        .WithSummary("My current Sciaudone card")
+        .WithDescription("Returns the card calculated on the latest useful measurement. 404 when the user has no card yet. Values are a generic estimate, not a nutritional prescription. Requires JWT Bearer.")
         .Produces<SciaudoneCardDto>(StatusCodes.Status200OK)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
@@ -78,8 +80,8 @@ public static class UserProfileEndpoints
             return Results.Ok(cards);
         })
         .WithName("GetSciaudoneCardHistory")
-        .WithSummary("Storico delle schede Sciaudone dell'utente")
-        .WithDescription("Restituisce tutte le schede calcolate per l'utente, dalla più recente alla più vecchia.")
+        .WithSummary("My Sciaudone card history")
+        .WithDescription("Returns every card calculated for the caller, newest first. Requires JWT Bearer.")
         .Produces<IList<SciaudoneCardDto>>(StatusCodes.Status200OK);
 
         return endpoints;

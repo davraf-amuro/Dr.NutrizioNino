@@ -2,7 +2,7 @@
 
 ## 1. Introduzione
 
-Il gruppo `Sections` gestisce le sezioni in cui si articola una giornata alimentare (colazione, spuntino, pranzo, cena e simili). Le sezioni sono un'anagrafica condivisa: la lettura è aperta a tutti gli utenti autenticati, la modifica è riservata agli amministratori. Le usano sia le simulazioni di giornata sia il diario alimentare (che deduce la sezione dall'ora del pasto, vedi `endpoint-diary.md`).
+Il gruppo `Sections` gestisce le sezioni in cui si articola una giornata alimentare (colazione, spuntino, pranzo, cena e simili). Le sezioni sono un'anagrafica condivisa: la lettura è aperta a tutti gli utenti autenticati, la modifica è riservata agli amministratori. Le usano sia le simulazioni di giornata sia il diario alimentare (che deduce la sezione dall'ora del pasto con `SectionClock`, vedi sotto e `endpoint-diary.md`).
 
 - **Route base:** `api/v1/sections`
 - **Tag Scalar:** `Sections`
@@ -25,18 +25,20 @@ L'eliminazione è logica (soft-delete): `IsActive` passa a `false`, la sezione e
 
 | Metodo | URL | Auth | Descrizione | Parametri | Risposta |
 |--------|-----|------|-------------|-----------|----------|
-| GET | `/api/v1/sections` | JWT | Elenco di tutte le sezioni (attive e non), ordinate per `displayOrder` | — | `200` `IList<SimulationSectionDto>` (`id`, `name`, `displayOrder`, `isActive`) |
+| GET | `/api/v1/sections` | JWT | Elenco di tutte le sezioni (attive e non), ordinate per `displayOrder` | — | `200` `IList<SimulationSectionDto>` (`id`, `name`, `displayOrder`, `isActive`, `startTime`) |
 | GET | `/api/v1/sections/active` | JWT | Elenco delle sole sezioni attive | — | `200` `IList<SimulationSectionDto>` |
-| POST | `/api/v1/sections` | Admin | Crea una sezione, attiva, in coda all'ordine | body `{ name }` | `201` `{ id }` · `400` · `401` · `403` |
+| POST | `/api/v1/sections` | Admin | Crea una sezione, attiva, in coda all'ordine | body `{ name, startTime? }` (`startTime` = `HH:mm:ss`, facoltativo) | `201` `{ id }` · `400` · `401` · `403` |
 | PUT | `/api/v1/sections/reorder` | Admin | Riordina le sezioni | body `[{ id, displayOrder }]` | `200` · `401` · `403` |
-| PUT | `/api/v1/sections/{id}` | Admin | Rinomina una sezione | `id` (route, Guid), body `{ name }` | `200` · `400` · `401` · `403` · `404` |
+| PUT | `/api/v1/sections/{id}` | Admin | Aggiorna nome e orario di inizio (`startTime` assente/`null` lo azzera) | `id` (route, Guid), body `{ name, startTime? }` | `200` · `400` · `401` · `403` · `404` |
 | DELETE | `/api/v1/sections/{id}` | Admin | Soft-delete di una sezione | `id` (route, Guid) | `200` · `401` · `403` · `404` |
 
 **Autenticazione:** l'intero gruppo richiede un token valido (`RequireAuthorization()` sul `MapGroup`: senza token `401`). `POST`, `PUT /reorder`, `PUT {id}` e `DELETE {id}` richiedono in più la policy `AdminOnly` (ruolo `Admin`): un utente autenticato senza il ruolo riceve `403`.
 
 ### Regole
 
-- **Nome.** In creazione e rinomina un nome vuoto o fatto di soli spazi dà `400` (`Nome non valido`, `Il nome è obbligatorio.`); il nome viene troncato dagli spazi ai bordi. Non c'è un controllo di lunghezza né di unicità nel codice: Da verificare i limiti del database.
+- **Nome.** In creazione e aggiornamento un nome vuoto o fatto di soli spazi dà `400` (`Nome non valido`, `Il nome è obbligatorio.`); il nome viene troncato dagli spazi ai bordi. Non c'è un controllo di lunghezza né di unicità nel codice: Da verificare i limiti del database.
+- **Orario di inizio (`StartTime`).** Campo facoltativo (`null` = la sezione non viene mai dedotta). Se un'altra sezione **attiva** ha già lo stesso orario, `POST` e `PUT {id}` rispondono `400` `Orario non valido` (`Un'altra sezione attiva ha già questo orario di inizio.`). Lo stesso `400` esce se la collisione avviene fra il controllo e il salvataggio (due richieste concorrenti): la blocca l'indice univoco filtrato `UX_DailySimulationSections_StartTime` (colonna `StartTime`, solo righe con `StartTime` non nullo e `IsActive = 1`). Una sezione disattivata libera l'orario.
+- **Deduzione della sezione (`Services/SectionClock.cs`).** Usata dal diario (e dal telefono, `SectionPicker`) quando manca `sectionId`. Fra le sezioni attive con orario vince quella con `StartTime` più alto non oltre l'ora locale del pasto (`eatenAt` con il suo offset). Se l'ora precede la prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario non si deduce nulla. Esempio con i valori attuali nel DB (solo indicativi): Colazione 05:00, Spuntino 10:00, Pranzo 12:00, Merenda 16:00, Cena 19:00, Pasto notturno 22:30; le 13:05 danno Pranzo, le 03:00 danno Pasto notturno.
 - **Ordine.** La nuova sezione prende `displayOrder` = massimo esistente + 1 (1 se non ce ne sono).
 - **Riordino.** Per ogni elemento del body si aggiorna `displayOrder` della sezione con quell'id; gli id inesistenti sono ignorati in silenzio e non si verifica la coerenza della numerazione. Risponde sempre `200`.
 - **Rotte con `{id:guid}`.** Un id che non è un Guid non corrisponde alla rotta (risposta `404` del routing, non del codice applicativo).
@@ -59,7 +61,7 @@ flowchart LR
     A[POST / PUT / DELETE su /sections] --> B{Ruolo Admin}
     B -- no token --> C[401]
     B -- no ruolo --> I[403 Forbidden]
-    B -- sì --> D{Nome non vuoto<br/>POST e PUT id}
+    B -- sì --> D{Nome non vuoto e<br/>orario non duplicato<br/>POST e PUT id}
     D -- no --> E[400 ProblemDetails]
     D -- sì --> F[DailySimulationSectionService]
     F --> G[(DrNutrizioNinoContext)]
@@ -74,4 +76,4 @@ flowchart LR
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: auth per rotta, 401/403/404, regole di nome, ordine e riordino*
+*Revisione v1.2 — 2026-12-05 19:36 — claude-sonnet-5-5 — StartTime, 400 su orario duplicato (indice univoco filtrato), regola SectionClock*

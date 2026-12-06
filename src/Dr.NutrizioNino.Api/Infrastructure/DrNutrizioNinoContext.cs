@@ -38,9 +38,8 @@ public partial class DrNutrizioNinoContext(
     {
         if (!optionsBuilder.IsConfigured && loggerFactory != null)
         {
+            // Dati sensibili e log SQL su console solo in Development: sono configurati in Program.cs (AddDbContextFactory)
             optionsBuilder.UseLoggerFactory(loggerFactory);
-            optionsBuilder.EnableSensitiveDataLogging();
-            optionsBuilder.LogTo(Console.WriteLine, LogLevel.Information);
         }
     }
 

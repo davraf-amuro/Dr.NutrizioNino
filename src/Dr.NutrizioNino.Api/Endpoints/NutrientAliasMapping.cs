@@ -83,8 +83,8 @@ public static class NutrientAliasMapping
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status429TooManyRequests)
-        .WithSummary("Salva alias nutriente AI")
-        .WithDescription("Associa un nome estratto dall'AI a un nutriente canonico nel database. L'alias è globale e condiviso tra tutti gli utenti.")
+        .WithSummary("Save an AI nutrient alias")
+        .WithDescription("Maps a name extracted by the AI to a canonical nutrient. The alias is global, shared by all users, and idempotent on the AI name. 400 invalid body, 404 unknown nutrient. Rate limit: 10 requests per minute, shared by all users (429 beyond). Requires JWT Bearer.")
         .WithName("SaveNutrientAlias");
 
         return endpoints;

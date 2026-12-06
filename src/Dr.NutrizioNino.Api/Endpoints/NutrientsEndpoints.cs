@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Asp.Versioning.Builder;
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Infrastructure.Models;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
@@ -134,7 +135,7 @@ public static class NutrientsEndpoints
             await service.ReorderNutrientsAsync(items, ct);
             return Results.Ok();
         })
-            .RequireAuthorization("AdminOnly")
+            .RequireAuthorization(AuthPolicies.AdminOnly)
             .WithName("ReorderNutrients")
             .WithSummary("Reorder nutrients")
             .WithDescription("Updates the PositionOrder of multiple nutrients in a single operation.")

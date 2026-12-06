@@ -34,7 +34,7 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 | POST | `/api/v1/recipes/compare` | JWT | Confronta da 2 a 3 ricette riportando i nutrienti alla quantità indicata (sola lettura) | body `{ items: [{ recipeId, quantityGrams }] }` | `200` `RecipeComparisonDto` · `400` · `401` · `404` |
 | POST | `/api/v1/recipes` | JWT | Crea una ricetta; il proprietario è il chiamante | body `CreateRecipeDto` | `200` `RecipeDetailDto` · `400` · `401` · `409` |
 | PUT | `/api/v1/recipes/{id}` | JWT | Sostituisce nome e ingredienti e ricalcola i nutrienti nella stessa transazione | `id` (route, Guid), body `UpdateRecipeRequest` | `200` `RecipeDetailDto` · `400` · `401` · `403` · `404` · `409` · `422` |
-| DELETE | `/api/v1/recipes/{id}` | JWT | Elimina la ricetta e i suoi ingredienti | `id` (route, Guid) | `200` · `401` · `403` |
+| DELETE | `/api/v1/recipes/{id}` | JWT | Cancellazione logica della ricetta (`IsDeleted`); ingredienti e nutrienti restano nel DB | `id` (route, Guid) | `200` · `401` · `403` |
 | POST | `/api/v1/recipes/{id}/clone` | JWT | Copia la ricetta assegnandola al chiamante | `id` (route, Guid) | `201` `RecipeDetailDto` · `401` · `404` · `400` |
 | POST | `/api/v1/recipes/{id}/recalculate` | JWT | Ricalcola i nutrienti dagli ingredienti correnti | `id` (route, Guid) | `200` · `401` · `404` · `422` |
 | POST | `/api/v1/recipes/recalculate-stale` | JWT | Ricalcola tutte le ricette con nutrienti obsoleti | — | `200` `{ "recalculated": n }` · `401` |
@@ -71,6 +71,10 @@ In caso di successo, in un'unica transazione: sostituzione di ingredienti e nutr
 ### RecipeDetailDto
 
 `{ id, name, weightGrams, ingredients: [{ foodId, foodName, quantityGrams }], nutrients: [{ nutrientId, name, positionOrder, unitOfMeasureId, quantity }], usageCount }`. `usageCount` conta le simulazioni giornaliere *distinte* che contengono la ricetta (voci con sorgente di tipo ricetta e `SourceId` uguale all'id); è 0 se nessuna. Non conta le copie in cui la ricetta è stata eliminata.
+
+### DELETE /recipes/{id}
+
+La ricetta non viene tolta dal DB: `IsDeleted` diventa `true` e `UpdatedAt` si aggiorna, così l'app Android la riceve come tombstone nel pull `sync/recipes`. Un filtro globale del `DbContext` la nasconde a tutte le letture (elenco, dettaglio, confronto, controllo del nome, ingredienti e nutrienti collegati), quindi il suo nome torna disponibile. Se il proprietario è un altro utente: `403`. Per un id inesistente o già cancellato la risposta è comunque `200`.
 
 ### POST /recipes/{id}/clone
 
@@ -150,4 +154,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.2 — 2026-12-02 03:43 — claude-sonnet-5-5 — PUT /recipes/{id}, usageCount, clone con nome univoco, compare, auth per rotta e codici di errore reali*
+*Revisione v1.3 — 2026-12-05 19:24 — claude-sonnet-5-5 — DELETE come cancellazione logica (tombstone per il sync)*

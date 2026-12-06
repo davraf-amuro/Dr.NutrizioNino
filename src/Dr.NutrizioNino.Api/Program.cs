@@ -62,6 +62,9 @@ try
         options.AddDocumentTransformer<AddDocumentInformations>();
         //avviso Openapi che deve tener conto degli headers di sicurezza (per la UI)
         options.AddOperationTransformer<AddHeaders>();
+        //documento gli schemi di autenticazione (JWT, X-Device-Key, X-Service-Key) e quale vale per ogni operazione
+        options.AddDocumentTransformer<AddSecurity>();
+        options.AddOperationTransformer<AddSecurity>();
         options.AddOperationTransformer<AddGenericsInformations>();
         options.AddDefaultProblemDetailsResponse();
     });
@@ -86,8 +89,10 @@ try
         options.AddInterceptors(new SyncTimestampInterceptor());
         if (builder.Environment.IsDevelopment())
         {
+            // Valori dei parametri SQL e log su console: solo in Development, mai in produzione (dati personali nei log)
             options.EnableSensitiveDataLogging();
             options.EnableDetailedErrors();
+            options.LogTo(Console.WriteLine, LogLevel.Information);
         }
     });
 
@@ -130,7 +135,7 @@ try
     // Authorization
     builder.Services.AddAuthorization(opt =>
     {
-        opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
+        opt.AddPolicy(AuthPolicies.AdminOnly, p => p.RequireRole("Admin"));
         opt.AddPolicy(ServiceApiKeyAuthenticationHandler.PolicyName, p => p
             .AddAuthenticationSchemes(ServiceApiKeyAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser());

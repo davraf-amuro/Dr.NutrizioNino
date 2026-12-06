@@ -28,8 +28,8 @@ public class SyncService(
     {
         using var _ = LogSubject.Begin(logger, LogSubject.UserIdField, userId);
 
-        // ServerTime preso prima delle letture: una modifica concorrente non sfugge al pull successivo
-        var serverTime = UtcNow();
+        // ServerTime preso prima delle letture, meno il margine: una modifica concorrente non sfugge al pull successivo
+        var serverTime = PullServerTime();
         // Sezioni attive con l'orario di inizio: il telefono propone la sezione con la stessa regola del server
         var sections = (await sectionService.GetActiveAsync(ct).ConfigureAwait(false))
             .Select(s => new SyncSectionDto(s.Id, s.Name, s.DisplayOrder, s.StartTime))
@@ -45,33 +45,33 @@ public class SyncService(
     }
 
     /// <summary>Pagina di alimenti (tutti) modificati dopo <paramref name="since"/>.</summary>
-    public async Task<SyncPageDto<SyncFoodDto>> GetFoodsAsync(Guid userId, DateTime? since, int page, CancellationToken ct)
+    public async Task<SyncPageDto<SyncFoodDto>> GetFoodsAsync(Guid userId, DateTime? since, int page, SyncCursor? cursor, CancellationToken ct)
     {
         using var _ = LogSubject.Begin(logger, LogSubject.UserIdField, userId);
-        var serverTime = UtcNow();
-        var (items, hasMore) = await repository.GetSyncFoodsPageAsync(since, page, ct).ConfigureAwait(false);
-        logger.LogInformation("Sync foods pull: page {Page}, {Count} items, hasMore {HasMore}", page, items.Count, hasMore);
-        return new SyncPageDto<SyncFoodDto>(items, page, hasMore, serverTime);
+        var serverTime = PullServerTime();
+        var (items, hasMore, nextCursor) = await repository.GetSyncFoodsPageAsync(since, page, cursor, ct: ct).ConfigureAwait(false);
+        logger.LogInformation("Sync foods pull: page {Page}, cursor {HasCursor}, {Count} items, hasMore {HasMore}", page, cursor is not null, items.Count, hasMore);
+        return new SyncPageDto<SyncFoodDto>(items, page, hasMore, serverTime, nextCursor);
     }
 
     /// <summary>Pagina di ricette (tutte) modificate dopo <paramref name="since"/>.</summary>
-    public async Task<SyncPageDto<SyncRecipeDto>> GetRecipesAsync(Guid userId, DateTime? since, int page, CancellationToken ct)
+    public async Task<SyncPageDto<SyncRecipeDto>> GetRecipesAsync(Guid userId, DateTime? since, int page, SyncCursor? cursor, CancellationToken ct)
     {
         using var _ = LogSubject.Begin(logger, LogSubject.UserIdField, userId);
-        var serverTime = UtcNow();
-        var (items, hasMore) = await repository.GetSyncRecipesPageAsync(since, page, ct).ConfigureAwait(false);
-        logger.LogInformation("Sync recipes pull: page {Page}, {Count} items, hasMore {HasMore}", page, items.Count, hasMore);
-        return new SyncPageDto<SyncRecipeDto>(items, page, hasMore, serverTime);
+        var serverTime = PullServerTime();
+        var (items, hasMore, nextCursor) = await repository.GetSyncRecipesPageAsync(since, page, cursor, ct: ct).ConfigureAwait(false);
+        logger.LogInformation("Sync recipes pull: page {Page}, cursor {HasCursor}, {Count} items, hasMore {HasMore}", page, cursor is not null, items.Count, hasMore);
+        return new SyncPageDto<SyncRecipeDto>(items, page, hasMore, serverTime, nextCursor);
     }
 
     /// <summary>Pagina di voci di diario dell'utente del token modificate dopo <paramref name="since"/>.</summary>
-    public async Task<SyncPageDto<SyncDiaryEntryDto>> GetDiaryAsync(Guid userId, DateTime? since, int page, CancellationToken ct)
+    public async Task<SyncPageDto<SyncDiaryEntryDto>> GetDiaryAsync(Guid userId, DateTime? since, int page, SyncCursor? cursor, CancellationToken ct)
     {
         using var _ = LogSubject.Begin(logger, LogSubject.UserIdField, userId);
-        var serverTime = UtcNow();
-        var (items, hasMore) = await repository.GetSyncDiaryPageAsync(userId, since, page, ct).ConfigureAwait(false);
-        logger.LogInformation("Sync diary pull: page {Page}, {Count} items, hasMore {HasMore}", page, items.Count, hasMore);
-        return new SyncPageDto<SyncDiaryEntryDto>(items, page, hasMore, serverTime);
+        var serverTime = PullServerTime();
+        var (items, hasMore, nextCursor) = await repository.GetSyncDiaryPageAsync(userId, since, page, cursor, ct: ct).ConfigureAwait(false);
+        logger.LogInformation("Sync diary pull: page {Page}, cursor {HasCursor}, {Count} items, hasMore {HasMore}", page, cursor is not null, items.Count, hasMore);
+        return new SyncPageDto<SyncDiaryEntryDto>(items, page, hasMore, serverTime, nextCursor);
     }
 
     /// <summary>
@@ -256,6 +256,14 @@ public class SyncService(
             ? new SyncItemResultDto(recipe.Id, SyncItemStatus.Created, null)
             : Rejected(recipe.Id, error);
     }
+
+    /// <summary>
+    /// ServerTime dei pull: ora UTC meno <see cref="SyncLimits.ServerTimeMarginSeconds"/>.
+    /// UpdatedAt è assegnato al SaveChanges, non al commit: una scrittura iniziata prima di serverTime può fare
+    /// commit dopo e sfuggire al since successivo. Il margine crea una sovrapposizione di pochi secondi,
+    /// innocua perché l'upsert sul telefono è idempotente. Pubblico per il test unitario del margine.
+    /// </summary>
+    public DateTime PullServerTime() => UtcNow().AddSeconds(-SyncLimits.ServerTimeMarginSeconds);
 
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
 
