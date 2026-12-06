@@ -1,6 +1,6 @@
 # Piano: portare tutti i branch su master senza perdere modifiche
 Data: 2026-12-06
-Stato: IN CORSO (approvato dall'utente il 2026-12-06)
+Stato: COMPLETATO (2026-12-06)
 Branch: master (consolidamento diretto; nessun branch nuovo)
 
 ## Obiettivo
@@ -32,13 +32,13 @@ Richiesta utente: "porta tutti i branch su master controllando di non perdere o 
 - Cancellazione branch: locali `plan/audit-fix-sync`, `plan/import-pizze`, `plan/peso-cotto-ricette` (`git branch -d`, rifiuta se non mergiati); remoto `origin/plan/audit-fix-sync`
 - Rimozione worktree `wt-apk` (`rd /s /q` + `git worktree prune`)
 - Piano audit-fix-sync: fase 6 `[x]`; restano aperti la prova A9 dal telefono e l'eccezione di logging → stato non COMPLETATO finché l'utente non conferma
-- **Stato**: [ ]
+- **Stato**: [x] — push c06f76c..c4228a0 exit 0, PR #5 MERGED, 3 branch locali e 1 remoto cancellati, worktree rimosso
 
 ## Fuori perimetro
 - `tools/dr-mcp-dbschema`, container Docker (nessun rebuild), rinomina APK
 
 ## Criteri di verifica finale
-- [ ] `git branch -a` → solo `master` e `origin/master`
-- [ ] `git log origin/master` contiene d16b329, ee58842, 8aa69d2
-- [ ] Build/test/lint exit 0 citati
-- [ ] PR #5 MERGED
+- [x] `git branch -a` → solo `master` e `origin/master`
+- [x] `git log origin/master` contiene d16b329, ee58842, 8aa69d2
+- [x] Build/test/lint exit 0 citati
+- [x] PR #5 MERGED
