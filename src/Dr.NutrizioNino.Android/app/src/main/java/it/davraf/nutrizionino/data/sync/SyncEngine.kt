@@ -69,6 +69,9 @@ class SyncEngine(
     private val lookupDao = db.lookupDao()
     private val stateDao = db.syncStateDao()
 
+    /** Esegue [block] quando nessun giro di sincronizzazione è in corso (stesso mutex di [run]). */
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     suspend fun run(): SyncReport = mutex.withLock {
         stateDao.put(SyncStateEntity(SyncKeys.LAST_ATTEMPT, clock().toString()))
         val counters = Counters()

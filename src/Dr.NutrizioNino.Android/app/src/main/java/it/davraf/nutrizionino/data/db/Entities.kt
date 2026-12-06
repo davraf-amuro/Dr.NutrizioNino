@@ -73,6 +73,9 @@ data class RecipeEntity(
  */
 fun RecipeEntity.isRejectedLocal(): Boolean = isLocal && !pending && lastError != null
 
+/** Ricetta creata sul telefono e mai arrivata al PC (ancora da inviare oppure rifiutata): si può eliminare in locale. */
+fun RecipeEntity.isUnsyncedLocal(): Boolean = isLocal && (pending || isRejectedLocal())
+
 @Entity(tableName = "recipe_ingredients", primaryKeys = ["recipeId", "position"])
 data class RecipeIngredientEntity(
     val recipeId: String,

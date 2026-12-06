@@ -37,6 +37,15 @@ Test unitari: nome della copia, limiti, `modifiedAt` monotono, cursore.
 - Response: `SyncPageDto<T>(Items, Page, HasMore, ServerTime, NextCursor)`; `NextCursor` = `"<UpdatedAt ISO 8601 UTC con 7 decimali>|<Id>"` dell'ultima riga, null se `HasMore = false`
 - `ServerTime` già con il margine di S2
 
+### Aggiunta dalla prova sul telefono (2026-12-06, richiesta utente, approvata)
+| # | Richiesta | Correzione |
+|---|---|---|
+| A9 | "Devo poter cancellare una ricetta non sincronizzata" (oggi solo le rifiutate) | `deleteRejectedRecipe` → `deleteUnsyncedRecipe`: ammessa per ricette `isLocal` mai arrivate al PC (`pending` oppure rifiutate). Eseguita sotto il mutex di `SyncEngine`, così non si cancella una ricetta mentre un giro la sta inviando (altrimenti tornerebbe col pull successivo). Pulsante "Elimina dal telefono" anche per le ricette "da inviare", con conferma. Test unitario sulla regola |
+
+- **Stato A9**: [x] — gradlew assembleDebug testDebugUnitTest lint exit 0 (50 test, 4 nuovi in `RecipeUnsyncedTest`); dotnet format exit 0; npm run lint exit 0; EOL index pulito
+
+File: `AppRepository.kt`, `SyncEngine.kt` (esposizione del mutex), `RecipesScreens.kt`, `Entities.kt`, `NutrizioNinoApp.kt` (cablaggio), test. Lavoro in un worktree su `plan/audit-fix-sync` (la cartella principale è sul branch `plan/import-pizze` di un'altra sessione, non va toccata). Poi gradle build/test/lint, commit, push sulla PR #5, nuovo APK.
+
 ## Fuori perimetro (motivato)
 - `eatenAt` senza offset accettato: lo mandano già con offset sia il frontend sia l'app; riguarda solo client esterni
 - Warning EF sul filtro globale di `Food` verso i figli: l'audit lo giudica non rischioso
