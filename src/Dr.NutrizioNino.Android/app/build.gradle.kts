@@ -18,8 +18,8 @@ android {
         applicationId = "it.davraf.nutrizionino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.3.0"
 
         // Indirizzo del PC preimpostato: proprietà nutrizionino.defaultServerUrl in gradle.properties
         val defaultServerUrl = providers.gradleProperty("nutrizionino.defaultServerUrl").getOrElse("")
