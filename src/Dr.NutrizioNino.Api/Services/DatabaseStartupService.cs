@@ -1,3 +1,4 @@
+using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,8 @@ public class DatabaseStartupService(
     IDbContextFactory<DrNutrizioNinoContext> contextFactory,
     ILogger<DatabaseStartupService> logger)
 {
+    private const string UnreachableMessage = "Il database non è raggiungibile.";
+
     /// <summary>Vero se l'ultimo controllo/inizializzazione ha trovato il database pronto.</summary>
     public bool IsDatabaseReady { get; private set; }
 
@@ -30,14 +33,15 @@ public class DatabaseStartupService(
     public async Task<bool> TryInitializeAsync(CancellationToken ct)
     {
         LastCheckedUtc = DateTimeOffset.UtcNow;
+        using var timeout = CreateProbeTimeout(ct);
         try
         {
             // verifica raggiungibilità del database prima di qualsiasi operazione
-            await using var db = await contextFactory.CreateDbContextAsync(ct);
-            if (!await db.Database.CanConnectAsync(ct))
+            await using var db = await contextFactory.CreateDbContextAsync(timeout.Token);
+            if (!await db.Database.CanConnectAsync(timeout.Token))
             {
                 IsDatabaseReady = false;
-                LastError = "Il database non è raggiungibile.";
+                LastError = UnreachableMessage;
                 logger.LogWarning("Database non raggiungibile durante l'inizializzazione");
                 return false;
             }
@@ -55,7 +59,7 @@ public class DatabaseStartupService(
         catch (Exception ex)
         {
             IsDatabaseReady = false;
-            LastError = ex.Message;
+            LastError = timeout.IsCancellationRequested ? UnreachableMessage : ex.Message;
             logger.LogError(ex, "Errore durante l'inizializzazione del database");
             return false;
         }
@@ -70,18 +74,19 @@ public class DatabaseStartupService(
     public async Task<bool> CheckConnectionAsync(CancellationToken ct)
     {
         LastCheckedUtc = DateTimeOffset.UtcNow;
+        using var timeout = CreateProbeTimeout(ct);
         try
         {
-            await using var db = await contextFactory.CreateDbContextAsync(ct);
+            await using var db = await contextFactory.CreateDbContextAsync(timeout.Token);
             // probe leggero: connessione + lettura reale di una pagina dati (sorvola CanConnect-only)
-            if (!await db.Database.CanConnectAsync(ct))
+            if (!await db.Database.CanConnectAsync(timeout.Token))
             {
                 IsDatabaseReady = false;
-                LastError = "Il database non è raggiungibile.";
+                LastError = UnreachableMessage;
                 return false;
             }
 
-            await db.Roles.AsNoTracking().AnyAsync(ct);
+            await db.Roles.AsNoTracking().AnyAsync(timeout.Token);
             IsDatabaseReady = true;
             LastError = null;
             return true;
@@ -89,9 +94,16 @@ public class DatabaseStartupService(
         catch (Exception ex)
         {
             IsDatabaseReady = false;
-            LastError = ex.Message;
+            LastError = timeout.IsCancellationRequested ? UnreachableMessage : ex.Message;
             logger.LogWarning(ex, "Verifica connessione database fallita");
             return false;
         }
+    }
+
+    private static CancellationTokenSource CreateProbeTimeout(CancellationToken ct)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        source.CancelAfter(TimeSpan.FromSeconds(SqlResilience.ProbeTimeoutSeconds));
+        return source;
     }
 }

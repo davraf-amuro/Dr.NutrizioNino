@@ -84,7 +84,7 @@ try
             sql => sql.EnableRetryOnFailure(
                 maxRetryCount: SqlResilience.MaxRetryCount,
                 maxRetryDelay: TimeSpan.FromSeconds(SqlResilience.MaxRetryDelaySeconds),
-                errorNumbersToAdd: null));
+                errorNumbersToAdd: SqlResilience.AdditionalTransientErrorNumbers));
         // UpdatedAt delle entità sincronizzate con l'app Android (pull incrementale)
         options.AddInterceptors(new SyncTimestampInterceptor());
         if (builder.Environment.IsDevelopment())
