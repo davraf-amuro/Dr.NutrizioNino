@@ -1,7 +1,7 @@
 # CI: nome job .NET 11, test senza DB, pulizia repository
 
 Data: 2026-12-02
-Stato: IN CORSO (approvato dall'utente il 2026-12-10)
+Stato: COMPLETATO (2026-12-10)
 Branch: master (scelta dell'utente, 2026-12-10)
 
 ## Obiettivo
@@ -21,7 +21,7 @@ Allineare il workflow CI a .NET 11 e far girare in CI i test che non richiedono 
 - [x] 3. Step CI `dotnet test --filter Category=Unit --configuration Release --no-build` nel job Backend
 - [x] 4. ~~Aggiungere `tools/dr-mcp-dbschema/` al `.gitignore`~~ — ⚠️ Divergenza: è un submodule voluto (`.gitmodules`, commit 17fb7e8 → v0.5.0), già tracciato; ignorarlo non ha senso. Nessuna modifica
 - [x] 5. Verifica: `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes`, `dotnet test --filter Category=Unit` in locale, controllo fine riga
-- [ ] 6. Commit e push su `master`, check CI verdi
+- [x] 6. Commit e push su `master`, check CI verdi — commit 7a99471, run CI 48634295259 success
 
 ## Note di esecuzione (2026-12-10)
 - `[Trait("Category", "Unit")]` su 11 classi senza DB: CreateRecipeDtoValidatorTest, DiaryValidatorsTest, FoodDraftCalculatorTest, McpCreateRecipeValidatorTest, ReportFoodIssueValidatorTest, SectionClockTest, SyncValidatorsTest, UpdateRecipeValidatorTest, SyncKeysetTest, SyncServerTimeTest, ExtractNutrientsValidatorTest (nuovo).
@@ -37,5 +37,5 @@ Allineare il workflow CI a .NET 11 e far girare in CI i test che non richiedono 
 ## Criteri di verifica
 
 - [x] Job CI chiamato "Backend (.NET 11)"
-- [ ] Test unitari eseguiti in CI e verdi, test con DB esclusi
+- [x] Test unitari eseguiti in CI e verdi, test con DB esclusi — step "Test (unit, senza DB)": 157/157
 - [x] ~~`tools/dr-mcp-dbschema` ignorato da git~~ — non applicabile: submodule voluto
