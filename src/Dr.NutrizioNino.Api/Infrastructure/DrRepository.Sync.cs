@@ -1,4 +1,5 @@
 using Dr.NutrizioNino.Api.Models;
+using Dr.NutrizioNino.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dr.NutrizioNino.Api.Infrastructure;
@@ -137,7 +138,13 @@ public partial class DrRepository
             .OrderBy(e => e.UpdatedAt).ThenBy(e => e.Id)
             .Skip(cursor is null ? page * pageSize : 0)
             .Take(pageSize + 1)
-            .Select(e => new SyncDiaryEntryDto(e.Id, e.EatenAt, e.SectionId, e.FoodId, e.FoodName, e.Grams, e.UpdatedAt, e.IsDeleted))
+            .Select(e => new SyncDiaryEntryDto(
+                e.Id, e.EatenAt, e.SectionId, e.FoodId, e.FoodName, e.Grams, e.UpdatedAt, e.IsDeleted,
+                e.RecipeId, e.MeasureLabel, e.MeasureQuantity,
+                e.Nutrients
+                    .Where(n => n.Nutrient.Name == FoodDraftCalculator.NutrientNames.Energy)
+                    .Select(n => (decimal?)n.Quantity)
+                    .FirstOrDefault()))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 

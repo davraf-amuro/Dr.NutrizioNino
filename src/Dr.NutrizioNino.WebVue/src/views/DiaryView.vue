@@ -7,9 +7,14 @@ import DiaryEntryRow from '@/components/Diary/DiaryEntryRow.vue'
 import DiaryTotalsPanel from '@/components/Diary/DiaryTotalsPanel.vue'
 import DiaryUnresolvedList from '@/components/Diary/DiaryUnresolvedList.vue'
 import { todayKey } from '@/core/utils/dayKey'
-import type { CreateDiaryEntryRequest, DiaryEntryDto } from '@/Interfaces/diary/DiaryDto'
+import { formatAmount } from '@/core/utils/formatMeasure'
+import type {
+  CreateDiaryEntryRequest,
+  DiaryEntryDto,
+  UpdateDiaryEntryRequest
+} from '@/Interfaces/diary/DiaryDto'
 import { useDiary } from '@/modules/diary/composables/useDiary'
-import { useDiaryFoodOptions } from '@/modules/diary/composables/useDiaryFoodOptions'
+import { useDiaryItems } from '@/modules/diary/composables/useDiaryItems'
 
 const dialog = useDialog()
 const message = useMessage()
@@ -31,20 +36,20 @@ const {
   removeEntry,
   reconcile
 } = useDiary()
-const { options: foodOptions, loadFoods } = useDiaryFoodOptions()
+const { items, foodOptions, loadItems } = useDiaryItems()
 
 const handleAdd = async (request: CreateDiaryEntryRequest) => {
   if (await addEntry(request)) message.success('Voce aggiunta.')
 }
 
-const handleUpdateGrams = async (entry: DiaryEntryDto, grams: number) => {
-  if (await editEntry(entry.id, { grams })) message.success('Grammi aggiornati.')
+const handleUpdate = async (entry: DiaryEntryDto, request: UpdateDiaryEntryRequest) => {
+  if (await editEntry(entry.id, request)) message.success('Voce aggiornata.')
 }
 
 const handleDelete = (entry: DiaryEntryDto) => {
   dialog.warning({
     title: 'Conferma eliminazione',
-    content: `Eliminare "${entry.foodName}" (${entry.grams} g) dal diario?`,
+    content: `Eliminare "${entry.foodName}" (${formatAmount(entry.grams, entry.measureLabel, entry.measureQuantity)}) dal diario?`,
     positiveText: 'Elimina',
     negativeText: 'Annulla',
     onPositiveClick: async () => {
@@ -58,7 +63,7 @@ const handleReconcile = async (entry: DiaryEntryDto, foodId: string) => {
 }
 
 onMounted(async () => {
-  await Promise.all([loadSections(), loadFoods(), loadDay(), loadUnresolved()])
+  await Promise.all([loadSections(), loadItems(), loadDay(), loadUnresolved()])
 })
 </script>
 
@@ -92,7 +97,8 @@ onMounted(async () => {
             v-for="entry in group.entries"
             :key="entry.id"
             :entry="entry"
-            @update-grams="handleUpdateGrams"
+            :items="items"
+            @update="handleUpdate"
             @delete="handleDelete"
           />
         </section>
@@ -101,7 +107,7 @@ onMounted(async () => {
 
         <DiaryEntryForm
           :day="day"
-          :food-options="foodOptions"
+          :items="items"
           :sections="sections"
           :is-submitting="isLoading"
           @submit="handleAdd"

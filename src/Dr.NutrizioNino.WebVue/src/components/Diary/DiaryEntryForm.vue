@@ -3,20 +3,13 @@
     <n-form label-placement="top" @submit.prevent="submit">
       <n-form-item label="Tipo di voce">
         <n-radio-group v-model:value="mode" name="entry-mode">
-          <n-radio-button value="food">Alimento in anagrafica</n-radio-button>
+          <n-radio-button value="food">Alimento o ricetta in anagrafica</n-radio-button>
           <n-radio-button value="text">Testo libero</n-radio-button>
         </n-radio-group>
       </n-form-item>
 
-      <n-form-item v-if="mode === 'food'" label="Alimento">
-        <n-select
-          v-model:value="foodId"
-          :options="foodOptions"
-          filterable
-          clearable
-          placeholder="Cerca un alimento..."
-          aria-label="Alimento"
-        />
+      <n-form-item v-if="mode === 'food'" label="Alimento o ricetta">
+        <ItemPicker v-model="itemSelection" :items="items" @select="onItemSelect" />
       </n-form-item>
       <n-form-item v-else label="Descrizione">
         <n-input
@@ -27,10 +20,13 @@
         />
       </n-form-item>
 
+      <MeasureInput
+        v-model:quantity="quantity"
+        v-model:measure-id="measureId"
+        :measures="measures"
+      />
+
       <div class="entry-form__row">
-        <n-form-item label="Grammi" class="entry-form__cell">
-          <n-input-number v-model:value="grams" :min="1" :max="5000" :show-button="false" />
-        </n-form-item>
         <n-form-item label="Sezione" class="entry-form__cell">
           <n-select
             v-model:value="sectionId"
@@ -59,27 +55,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   NButton,
   NCard,
   NForm,
   NFormItem,
   NInput,
-  NInputNumber,
   NRadioButton,
   NRadioGroup,
   NSelect,
   NTimePicker
 } from 'naive-ui'
 import { timeKey, toIsoWithOffset } from '@/core/utils/dayKey'
+import ItemPicker from '@/components/Diary/ItemPicker.vue'
+import MeasureInput from '@/components/Measures/MeasureInput.vue'
 import type { CreateDiaryEntryRequest } from '@/Interfaces/diary/DiaryDto'
+import type { DiaryItemDto } from '@/Interfaces/diary/DiaryItemDto'
 import type { SimulationSectionDto } from '@/Interfaces/sectionConfigs/SectionConfigDto'
-import type { FoodOption } from '@/modules/diary/composables/useDiaryFoodOptions'
 
 const props = defineProps<{
   day: string
-  foodOptions: FoodOption[]
+  items: DiaryItemDto[]
   sections: SimulationSectionDto[]
   isSubmitting: boolean
 }>()
@@ -89,31 +86,59 @@ const emit = defineEmits<{
 }>()
 
 const mode = ref<'food' | 'text'>('food')
-const foodId = ref<string | null>(null)
+const itemSelection = ref<string | null>(null)
+const selectedItem = ref<DiaryItemDto | null>(null)
 const foodName = ref('')
-const grams = ref<number | null>(null)
+const quantity = ref<number | null>(null)
+const measureId = ref<string | null>(null)
 const sectionId = ref<string | null>(null)
 const time = ref(timeKey(new Date()))
 
 const sectionOptions = computed(() => props.sections.map((s) => ({ label: s.name, value: s.id })))
 
+const measures = computed(() => (mode.value === 'food' ? (selectedItem.value?.measures ?? []) : []))
+
+// Misura predefinita = ultima usata per questa sorgente, altrimenti grammi
+const onItemSelect = (item: DiaryItemDto | null) => {
+  selectedItem.value = item
+  measureId.value = item?.lastMeasureId ?? null
+  quantity.value = null
+}
+
+// Il testo libero non ha misure: si torna ai grammi
+watch(mode, () => {
+  measureId.value = null
+})
+
 const canSubmit = computed(() => {
-  const hasFood = mode.value === 'food' ? foodId.value !== null : foodName.value.trim().length > 0
-  return hasFood && grams.value !== null && grams.value > 0 && !!time.value
+  const hasSource =
+    mode.value === 'food' ? selectedItem.value !== null : foodName.value.trim().length > 0
+  return hasSource && quantity.value !== null && quantity.value > 0 && !!time.value
 })
 
 const submit = () => {
-  if (!canSubmit.value || grams.value === null) return
-  emit('submit', {
+  if (!canSubmit.value || quantity.value === null) return
+  const item = mode.value === 'food' ? selectedItem.value : null
+  const request: CreateDiaryEntryRequest = {
     eatenAt: toIsoWithOffset(props.day, time.value),
-    foodId: mode.value === 'food' ? foodId.value : null,
+    foodId: item?.type === 'food' ? item.id : null,
+    recipeId: item?.type === 'recipe' ? item.id : null,
     foodName: mode.value === 'text' ? foodName.value.trim() : null,
-    grams: grams.value,
     sectionId: sectionId.value
-  })
-  foodId.value = null
+  }
+  // Con misura il server calcola i grammi: inviamo solo misura e quantità
+  if (measureId.value) {
+    request.measureId = measureId.value
+    request.measureQuantity = quantity.value
+  } else {
+    request.grams = quantity.value
+  }
+  emit('submit', request)
+  itemSelection.value = null
+  selectedItem.value = null
   foodName.value = ''
-  grams.value = null
+  measureId.value = null
+  quantity.value = null
 }
 </script>
 

@@ -80,7 +80,12 @@ public sealed record SyncRecipeDto(
     DateTime UpdatedAt,
     bool IsDeleted);
 
-/// <summary>Voce del diario dell'utente del token.</summary>
+/// <summary>
+/// Voce del diario dell'utente del token. <see cref="FoodName"/> è sempre il nome mostrato (alimento o ricetta): un'app
+/// che non conosce <see cref="RecipeId"/> vede la voce di ricetta come provvisoria con il nome giusto. Campi opzionali
+/// (<see cref="RecipeId"/>, <see cref="MeasureLabel"/>, <see cref="MeasureQuantity"/>, <see cref="Kcal"/>): null se non applicabili.
+/// <see cref="Kcal"/> viene dallo snapshot dei nutrienti (null per le voci provvisorie).
+/// </summary>
 public sealed record SyncDiaryEntryDto(
     Guid Id,
     DateTimeOffset EatenAt,
@@ -89,7 +94,11 @@ public sealed record SyncDiaryEntryDto(
     string FoodName,
     decimal Grams,
     DateTime UpdatedAt,
-    bool IsDeleted);
+    bool IsDeleted,
+    Guid? RecipeId = null,
+    string? MeasureLabel = null,
+    decimal? MeasureQuantity = null,
+    decimal? Kcal = null);
 
 /// <summary>Unità di misura.</summary>
 public sealed record SyncUnitDto(Guid Id, string Name, string Abbreviation);
@@ -116,7 +125,10 @@ public sealed record SyncLookupsDto(
 /// Modifica di una voce di diario fatta sul telefono (aggiunta, correzione o eliminazione).
 /// <see cref="ModifiedAt"/> (UTC, orologio del telefono) decide l'ultima modifica: se il server ha
 /// una versione più recente, l'esito è Unchanged e il pull successivo riallinea il telefono.
-/// Senza <see cref="FoodId"/> la voce è provvisoria e <see cref="FoodName"/> è obbligatorio.
+/// Senza <see cref="FoodId"/> né <see cref="RecipeId"/> la voce è provvisoria e <see cref="FoodName"/> è obbligatorio.
+/// Campi opzionali (JSON assenti = null): <see cref="RecipeId"/> (alternativa a FoodId), <see cref="MeasureId"/> +
+/// <see cref="MeasureQuantity"/> (i grammi li calcola il server). Un'app che non li conosce può omettere
+/// <see cref="RecipeId"/> su una voce di ricetta già esistente: il server lo conserva. I nutrienti non si inviano mai.
 /// </summary>
 public sealed record SyncDiaryChange(
     Guid Id,
@@ -126,7 +138,10 @@ public sealed record SyncDiaryChange(
     string? FoodName,
     decimal Grams,
     bool IsDeleted,
-    DateTime ModifiedAt);
+    DateTime ModifiedAt,
+    Guid? RecipeId = null,
+    Guid? MeasureId = null,
+    decimal? MeasureQuantity = null);
 
 /// <summary>Corpo di POST sync/diary.</summary>
 public sealed record SyncDiaryPushRequest(IList<SyncDiaryChange> Changes);

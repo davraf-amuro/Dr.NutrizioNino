@@ -33,6 +33,16 @@ public sealed class FoodDraftNutrient
     public bool Uncertain { get; init; }
 }
 
+/// <summary>Misura casalinga indicata nella bozza (es. "misurino" = 30 g), da creare sull'alimento.</summary>
+public sealed class FoodDraftMeasure
+{
+    [Description("Household measure name, 1-50 characters (e.g. 'misurino', 'cucchiaio raso', 'fetta'). Unique per food.")]
+    public string Name { get; init; } = string.Empty;
+
+    [Description("Grams (or ml for a food in ml) of ONE such measure, greater than 0 and at most 5000 (e.g. 30 for 'misurino = 30 g').")]
+    public decimal Grams { get; init; }
+}
+
 /// <summary>Bozza di un alimento letta da una o più foto. In aggiornamento, un campo null lascia il valore attuale.</summary>
 public sealed class FoodDraft
 {
@@ -51,6 +61,9 @@ public sealed class FoodDraft
     [Description("Nutrition values as printed. On update only the listed nutrients change, the others keep their current value.")]
     public IList<FoodDraftNutrient>? Nutrients { get; init; }
 
+    [Description("Optional household measures to add to the food (e.g. a printed '1 misurino = 30 g'). Existing measures are never removed; a name already present is skipped with a note. With basis 'perServing' the label serving is proposed automatically as the measure 'porzione (etichetta)' = servingSize, unless a listed measure already has that weight.")]
+    public IList<FoodDraftMeasure>? Measures { get; init; }
+
     [Description("Brand id from get_catalogs or quick_add_brand. Null keeps the current brand (none for a new food).")]
     public Guid? BrandId { get; init; }
 
@@ -67,6 +80,13 @@ public sealed class FoodDraft
 /// <summary>Riga del riepilogo: valore normalizzato per 100 e valore originale dell'etichetta.</summary>
 public sealed record FoodDraftNutrientLine(string Nutrient, decimal Per100, string Unit, string? FromLabel, bool Uncertain);
 
+/// <summary>
+/// Misura nel riepilogo: in get_food è una misura salvata (Origin "saved"); in preview_food è una misura che verrà
+/// creata (Origin "draft" = indicata nella bozza, "label" = porzione dell'etichetta proposta). Note valorizzata se
+/// la misura non verrà creata (es. nome già presente).
+/// </summary>
+public sealed record FoodDraftMeasureLine(string Name, decimal Grams, string Origin, string? Note = null);
+
 /// <summary>Riepilogo da mostrare all'utente prima del salvataggio, nell'ordine della scheda web.</summary>
 public sealed record FoodDraftPreview(
     Guid? FoodId,
@@ -81,10 +101,17 @@ public sealed record FoodDraftPreview(
     IList<FoodSuggestionDto> SimilarFoods,
     string? ConfirmationToken,
     IList<FoodWarning>? Issues = null,
-    IList<FoodIssueSummary>? OpenIssues = null);
+    IList<FoodIssueSummary>? OpenIssues = null,
+    IList<FoodDraftMeasureLine>? Measures = null);
 
 /// <summary>Esito di un salvataggio via MCP.</summary>
-public sealed record FoodSaveResult(Guid FoodId, string Name, string Message, IList<FoodIssueSummary> Issues);
+public sealed record FoodSaveResult(
+    Guid FoodId,
+    string Name,
+    string Message,
+    IList<FoodIssueSummary> Issues,
+    IList<PortionMeasureDto>? Measures = null,
+    IList<string>? MeasureWarnings = null);
 
 /// <summary>Nutriente del catalogo con unità di salvataggio e alias da etichetta.</summary>
 public sealed record CatalogNutrient(Guid Id, string Name, string Unit, IList<string> Aliases);
@@ -105,3 +132,18 @@ public sealed class FoodDraftException(string message) : Exception(message);
 
 /// <summary>Esito di quick_add_supermarket.</summary>
 public sealed record QuickSupermarketResult(Guid Id, string Name, bool Created);
+
+/// <summary>Dettaglio ricetta per i tool MCP: i campi di <see cref="RecipeDetailDto"/> più le misure casalinghe.</summary>
+public sealed record McpRecipeDetail(
+    Guid Id,
+    string Name,
+    decimal WeightGrams,
+    IList<RecipeDetailIngredientDto> Ingredients,
+    IList<RecipeDetailNutrientDto> Nutrients,
+    int UsageCount,
+    decimal? CookedWeightGrams,
+    IList<PortionMeasureDto> Measures)
+{
+    public static McpRecipeDetail From(RecipeDetailDto d, IList<PortionMeasureDto> measures) =>
+        new(d.Id, d.Name, d.WeightGrams, d.Ingredients, d.Nutrients, d.UsageCount, d.CookedWeightGrams, measures);
+}

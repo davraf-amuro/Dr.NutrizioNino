@@ -2,7 +2,7 @@
 
 ## 1. Introduzione
 
-Il gruppo `Units Of Measures` gestisce l'anagrafica delle unità di misura usate da alimenti, nutrienti e ricette (grammi, millilitri, porzioni e simili). Espone il CRUD.
+Il gruppo `Units Of Measures` gestisce l'anagrafica delle unità di misura usate da alimenti, nutrienti e ricette (grammi, millilitri e simili). Espone il CRUD. Le unità di misura sono un catalogo **globale**: le misure casalinghe di un singolo alimento o ricetta ("1 cucchiaio = 20 g") non sono unità di misura ma hanno una tabella e degli endpoint propri, descritti in `endpoint-measures.md`.
 
 - **Route base:** `api/v1/unitsOfMeasures`
 - **Tag Scalar:** `Units Of Measures`
@@ -81,4 +81,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-10 21:48 — claude-sonnet-5-5 — le misure casalinghe per alimento e ricetta rimandano a `endpoint-measures.md`*

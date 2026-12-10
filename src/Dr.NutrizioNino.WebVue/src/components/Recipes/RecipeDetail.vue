@@ -16,6 +16,10 @@
       aria-label="Ingredienti della ricetta"
     />
 
+    <n-divider title-placement="left">Misure</n-divider>
+
+    <MeasuresEditor source-type="recipe" :source-id="recipe.id" />
+
     <n-divider title-placement="left">Nutrienti</n-divider>
 
     <RecipeNutritionPreview
@@ -33,6 +37,7 @@
 import { NButton, NDivider, NDataTable, NH3, NSpace, type DataTableColumns } from 'naive-ui'
 import type { RecipeDetailDto, RecipeDetailIngredientDto } from '@/Interfaces/recipes/RecipeDetailDto'
 import { sumIngredientGrams } from '@/modules/recipes/recipeWeight'
+import MeasuresEditor from '@/components/Measures/MeasuresEditor.vue'
 import RecipeNutritionPreview from './RecipeNutritionPreview.vue'
 
 const props = defineProps<{ recipe: RecipeDetailDto }>()

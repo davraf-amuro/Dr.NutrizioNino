@@ -105,18 +105,27 @@ public class SyncDiaryChangeValidator(TimeProvider timeProvider) : IValidator<Sy
             errors["modifiedAt"] = ["modifiedAt is required (UTC)."];
         }
 
-        // Anche una cancellazione porta i grammi di una voce valida: il contratto è uno solo
-        DiaryEntryRequestValidator.AddGramsError(errors, input.Grams);
+        // Anche una cancellazione porta i grammi di una voce valida: il contratto è uno solo.
+        // Con una misura i grammi li ricalcola il server, quelli inviati non contano.
+        if (input.MeasureId is null)
+        {
+            DiaryEntryRequestValidator.AddGramsError(errors, input.Grams);
+        }
 
+        // Una voce di ricetta già esistente può arrivare senza FoodId né RecipeId (app vecchia): il nome serve comunque
+        // (è quello mostrato), il server conserva la ricetta.
         var name = input.FoodName?.Trim();
         if (input.FoodId == Guid.Empty)
         {
             errors["foodId"] = ["foodId must be a valid guid or omitted."];
         }
-        else if (input.FoodId is null && string.IsNullOrEmpty(name))
+        else if (input.FoodId is null && input.RecipeId is null && string.IsNullOrEmpty(name))
         {
-            errors["foodName"] = ["foodName is required when foodId is missing."];
+            errors["foodName"] = ["foodName is required when neither foodId nor recipeId is given."];
         }
+
+        DiaryEntryRequestValidator.AddSourceAndMeasureErrors(
+            errors, input.FoodId, input.RecipeId, input.MeasureId, input.MeasureQuantity, requireSourceForMeasure: true);
 
         if (name is { Length: > SyncLimits.DiaryFoodNameMaxLength })
         {

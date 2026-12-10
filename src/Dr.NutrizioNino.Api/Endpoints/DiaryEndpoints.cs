@@ -30,7 +30,7 @@ public static class DiaryEndpoints
         })
             .WithName("GetDiaryDay")
             .WithSummary("Diary entries of a day")
-            .WithDescription("Entries of the authenticated user for the local date of eatenAt (day=YYYY-MM-DD), ordered by eatenAt. kcal is null for provisional entries.")
+            .WithDescription("Entries of the authenticated user for the local date of eatenAt (day=YYYY-MM-DD), ordered by eatenAt. kcal comes from the nutrient snapshot and is null for provisional entries. recipeId, measureId, measureLabel and measureQuantity are null when not applicable.")
             .Produces<IList<DiaryEntryDto>>(StatusCodes.Status200OK);
 
         group.MapGet("totals", async (DiaryService service, ClaimsPrincipal user, [FromQuery] DateOnly day, CancellationToken ct) =>
@@ -45,6 +45,18 @@ public static class DiaryEndpoints
             .WithDescription("Totals per nutrient for the day (only values above zero, in the order of the food card) and the user's nutritional target, or null if not set.")
             .Produces<DiaryTotalsDto>(StatusCodes.Status200OK);
 
+        group.MapGet("items", async (DiaryService service, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var userId = user.GetUserId();
+            return userId.HasValue
+                ? Results.Ok(await service.GetItemsAsync(userId.Value, ct))
+                : Results.Forbid();
+        })
+            .WithName("GetDiaryItems")
+            .WithSummary("Foods and recipes for the diary picker")
+            .WithDescription("Foods and recipes visible to the user (no owner, or theirs): type (food|recipe), id, name, detail (brand for foods), household measures and lastMeasureId (the measure the user used last for that item, or null). Foods first, then recipes, each ordered by name.")
+            .Produces<IList<DiaryItemDto>>(StatusCodes.Status200OK);
+
         group.MapGet("unresolved", async (DiaryService service, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var userId = user.GetUserId();
@@ -54,7 +66,7 @@ public static class DiaryEndpoints
         })
             .WithName("GetDiaryUnresolved")
             .WithSummary("Provisional diary entries")
-            .WithDescription("Entries without a food (free text recorded from the phone) still to be reconciled with a food.")
+            .WithDescription("Entries without a food or a recipe (free text recorded from the phone) still to be reconciled.")
             .Produces<IList<DiaryEntryDto>>(StatusCodes.Status200OK);
 
         group.MapPost("entries", async (
@@ -91,7 +103,7 @@ public static class DiaryEndpoints
         })
             .WithName("PostDiaryEntry")
             .WithSummary("Add a diary entry")
-            .WithDescription("Same body as the service endpoint, but id is optional (generated when missing). Source is web, user is the current one. Idempotent on id: 201 {id, created: true} on first call, 200 {id, created: false} when the id already exists.")
+            .WithDescription("Same body as the service endpoint, but id is optional (generated when missing). Source is web, user is the current one. Use foodId or recipeId (never both); none = provisional entry with foodName. Quantity: measureId + measureQuantity (server computes grams = quantity x measure grams, the measure must belong to the food/recipe) or grams. Nutrients are snapshotted at registration. Idempotent on id: 201 {id, created: true} on first call, 200 {id, created: false} when the id already exists.")
             .Produces<DiaryEntryCreatedDto>(StatusCodes.Status201Created)
             .Produces<DiaryEntryCreatedDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -133,7 +145,7 @@ public static class DiaryEndpoints
         })
             .WithName("PutDiaryEntry")
             .WithSummary("Correct or reconcile a diary entry")
-            .WithDescription("Absent fields stay unchanged. Setting foodId on a provisional entry reconciles it: foodName becomes the food's name. 404 if the entry is not the user's.")
+            .WithDescription("Absent fields stay unchanged. Setting foodId or recipeId on a provisional entry reconciles it: foodName becomes the source name. Changing source, grams or measure recalculates the nutrient snapshot from the source; changing only eatenAt or sectionId does not. Grams without a measure clear the measure. 404 if the entry is not the user's.")
             .Produces<DiaryEntryDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest)

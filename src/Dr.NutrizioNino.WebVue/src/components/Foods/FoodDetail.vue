@@ -103,6 +103,11 @@
         </n-grid>
       </n-form>
 
+      <template v-if="isEditMode && localFood.id">
+        <n-divider title-placement="left">Misure</n-divider>
+        <MeasuresEditor source-type="food" :source-id="localFood.id" />
+      </template>
+
       <n-divider title-placement="left">Nutrienti</n-divider>
 
       <!-- Controlli AI vision -->
@@ -251,6 +256,7 @@ import SupermarketQuickAddModal from './SupermarketQuickAddModal.vue'
 import CategoryQuickAddModal from './CategoryQuickAddModal.vue'
 import LlmProviderSelect from './LlmProviderSelect.vue'
 import ExtractionReconciliation from './ExtractionReconciliation.vue'
+import MeasuresEditor from '@/components/Measures/MeasuresEditor.vue'
 import { useExtractionTimer } from '@/composables/useExtractionTimer'
 
 const props = defineProps<{

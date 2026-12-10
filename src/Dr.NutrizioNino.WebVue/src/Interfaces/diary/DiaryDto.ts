@@ -7,6 +7,10 @@ export interface DiaryEntryDto {
   foodName: string
   grams: number
   kcal: number | null
+  recipeId: string | null
+  measureId: string | null
+  measureLabel: string | null
+  measureQuantity: number | null
 }
 
 export interface DiaryTotalDto {
@@ -33,15 +37,22 @@ export interface CreateDiaryEntryRequest {
   id?: string
   eatenAt: string
   foodId: string | null
+  recipeId: string | null
   foodName: string | null
-  grams: number
+  /** Obbligatorio solo senza misura: con misura il server calcola i grammi */
+  grams?: number
   sectionId: string | null
+  measureId?: string
+  measureQuantity?: number
 }
 
 export interface UpdateDiaryEntryRequest {
   foodId?: string
+  recipeId?: string
   foodName?: string
   grams?: number
+  measureId?: string
+  measureQuantity?: number
   sectionId?: string | null
   eatenAt?: string
 }

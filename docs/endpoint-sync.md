@@ -20,7 +20,7 @@ Gli endpoint `sync/*` fanno parlare l'app Android con il server. Il telefono sca
 | `SyncCursor` | Cursore keyset `<updatedAt UTC>\|<id>` |
 | `SyncPullQueryValidator`, `SyncDiaryPushRequestValidator`, `SyncRecipePushRequestValidator` | Validano query e forma dei batch prima di ogni accesso ai dati |
 | `SyncDiaryChangeValidator`, `SyncRecipeCreateValidator` | Validano ogni elemento del batch: se non valido diventa `rejected`, il batch prosegue |
-| `DiaryService`, `SectionClock` | Deduzione della sezione di una voce senza `sectionId` |
+| `DiaryService`, `SectionClock` | Risoluzione di sorgente e quantità della voce, snapshot dei nutrienti, deduzione della sezione di una voce senza `sectionId` |
 | `RecipeService` | Creazione della ricetta con calcolo dei nutrienti |
 | `DrRepository` (`DrRepository.Sync.cs`) | Accesso dati EF Core |
 
@@ -68,6 +68,17 @@ Contenuto dei pull:
 | `recipes` | Tutte le ricette di qualsiasi proprietario, con ingredienti e nutrienti calcolati dal server sul peso della ricetta |
 | `diary` | Solo il diario dell'utente del token |
 
+**Campi opzionali del diario (pull).** Ogni voce di `SyncDiaryEntryDto` ha, oltre ai campi di base, quattro campi nuovi che valgono `null` quando non applicabili (un'app che non li conosce li ignora: `ignoreUnknownKeys`):
+
+| Campo | Contenuto |
+|-------|-----------|
+| `recipeId` | Ricetta della voce (alternativa a `foodId`) |
+| `measureLabel` | Nome della misura usata, copiato alla registrazione (es. `cucchiaio`) |
+| `measureQuantity` | Quantità di misure (es. `2`) |
+| `kcal` | Energia della voce dallo snapshot dei nutrienti, già riferita ai `grams`; `null` per le voci provvisorie |
+
+`foodName` è sempre il **nome mostrato**, alimento o ricetta: un'app che non conosce `recipeId` vede la voce di ricetta come provvisoria (`foodId` nullo) con il nome giusto. `grams` sono sempre i grammi risolti, anche quando la voce è in misura. Le **misure** (`PortionMeasures`) non fanno parte del pull: la sincronizzazione delle misure è prevista nella fase 2 dell'app Android.
+
 Risposta di una pagina:
 
 ```json
@@ -101,11 +112,16 @@ Corpo:
     "eatenAt": "2026-12-04T13:00:00+01:00",
     "sectionId": "guid | null",
     "foodId": "guid | null",
-    "foodName": "string, max 100 | null (obbligatorio se foodId è null)",
+    "foodName": "string, max 100 | null (obbligatorio se mancano foodId e recipeId)",
     "grams": 80,
     "isDeleted": false,
-    "modifiedAt": "2026-12-04T12:00:00Z" } ] }
+    "modifiedAt": "2026-12-04T12:00:00Z",
+    "recipeId": "guid | assente",
+    "measureId": "guid | assente",
+    "measureQuantity": 2 } ] }
 ```
+
+`recipeId`, `measureId` e `measureQuantity` sono **opzionali**: se assenti il contratto è quello di prima, un'app che non li invia continua a funzionare.
 
 Forma del batch (`SyncDiaryPushRequestValidator`): da 1 a **200** voci, nessuna `null`; altrimenti `400`.
 
@@ -116,9 +132,12 @@ Validazione di ogni voce (`SyncDiaryChangeValidator`). Una voce non valida diven
 | `id` | obbligatorio e non vuoto |
 | `eatenAt` | obbligatorio, con offset, non oltre ora + 1 giorno |
 | `modifiedAt` | obbligatorio (UTC, orologio del telefono) |
-| `grams` | maggiore di 0 anche dopo l'arrotondamento a 1 decimale, al massimo 5000. Vale anche per le eliminazioni |
+| `grams` | maggiore di 0 anche dopo l'arrotondamento a 1 decimale, al massimo 5000. Vale anche per le eliminazioni. **Con `measureId` non conta**: i grammi li ricalcola il server |
 | `foodId` | se presente, non vuoto |
-| `foodName` | obbligatorio se manca `foodId`; dopo il trim al massimo 100 caratteri |
+| `recipeId` | se presente, non vuoto; mai insieme a `foodId` |
+| `foodName` | obbligatorio se mancano sia `foodId` sia `recipeId`; dopo il trim al massimo 100 caratteri |
+| `measureId` | se presente, non vuoto, con `measureQuantity` e con `foodId` o `recipeId` |
+| `measureQuantity` | maggiore di 0 anche dopo l'arrotondamento a 2 decimali, al massimo 100; richiede `measureId` |
 | `sectionId` | se presente, non vuoto |
 
 Regole di applicazione:
@@ -129,7 +148,12 @@ Regole di applicazione:
 - **Aggiunta** (id nuovo): `created`. Eliminare un id che il server non ha mai visto: `unchanged`.
 - **Correzione** (id esistente e `modifiedAt` non più vecchio): `updated`. Una voce cancellata e rimandata più recente viene riesumata.
 - **Eliminazione** (`isDeleted = true`): cancellazione logica, esito `deleted`; se era già cancellata, `unchanged`.
-- **Alimento:** con `foodId` esistente il nome è quello dell'alimento. Se l'alimento non esiste più e c'è `foodName`, la voce diventa provvisoria con quel nome; senza nome è `rejected` (`Food <id> not found.`). Senza `foodId` la voce è provvisoria.
+- **Alimento:** con `foodId` esistente il nome è quello dell'alimento. Se l'alimento non esiste più e c'è `foodName`, la voce diventa provvisoria con quel nome; senza nome è `rejected` (`Food <id> not found.`). Senza `foodId` né `recipeId` la voce è provvisoria.
+- **Ricetta:** con `recipeId` esistente il nome è quello della ricetta. Se non esiste più e c'è `foodName` la voce diventa provvisoria; senza nome è `rejected` (`Recipe <id> not found.`).
+- **Misura:** con `measureId` + `measureQuantity` i grammi sono `quantità × grammi della misura`, calcolati dal server (quelli inviati sono ignorati); `measureLabel` si copia dalla misura. Una misura che non esiste o non appartiene alla sorgente **non respinge la voce**: si ricade sui `grams` inviati, che vengono **validati con gli stessi limiti** (maggiori di 0 e fino a 5000 g); la voce resta senza misura. Grammi non validi, o una misura che risolve fuori da 0-5000 g, rendono `rejected` la singola modifica, senza errore sul batch. Se la sorgente è stata cancellata e i grammi cambiano, lo snapshot viene scalato in proporzione (nuovo = vecchio × nuovi grammi / vecchi grammi).
+- **Snapshot dei nutrienti.** Il server fotografa i nutrienti dalla sorgente alla creazione e quando cambiano sorgente, grammi o misura; il telefono **non invia mai nutrienti**. Una voce che ha già lo snapshot e non cambia quantità non lo rifà; una voce con sorgente e senza snapshot (riconciliata con una modifica) lo riceve.
+- **Compatibilità con le app vecchie (conservazione di `recipeId`).** Un'app che non conosce le ricette vede la voce di ricetta come provvisoria e, se la corregge, rimanda la voce senza `foodId`, senza `recipeId` e senza `measureId`, con il `foodName` ricevuto. Se la voce esistente sul server ha un `recipeId`, il server lo **conserva** (insieme al nome e allo snapshot) invece di trasformarla in provvisoria; cambiano orario, sezione e, se diversi, i grammi (che ricalcolano lo snapshot e azzerano la misura). Per cambiare davvero sorgente l'app invia `foodId` o `recipeId`.
+- **Misura e grammi di un'app vecchia.** Se arrivano solo i grammi e sorgente e grammi sono quelli già registrati, la misura della voce (etichetta e quantità) resta; se i grammi cambiano la misura non descrive più la voce e viene azzerata.
 - **Sezione:** un `sectionId` inesistente dà `rejected` (`Section <id> not found.`). Se manca, si deduce con `SectionClock`: si prende l'ora locale di `eatenAt` (con il suo offset) e vince la sezione attiva con lo `StartTime` più alto non oltre quell'ora. Prima della prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario resta senza sezione.
 - I grammi si salvano arrotondati a 1 decimale.
 
@@ -210,4 +234,4 @@ Gli elementi si applicano in serie, nell'ordine ricevuto: l'esito di ciascuno di
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Sync.http`. I test automatici sono in `test/` (cerca `Sync`).
 
 ---
-*Revisione v1.0 — 2026-12-05 19:40 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-10 21:55 — claude-sonnet-5-5 — misura non valida: ricaduta sui grammi inviati, validati con gli stessi limiti, altrimenti `rejected`; snapshot scalato se la sorgente è cancellata*

@@ -18,6 +18,7 @@ public sealed class NutrizioNinoTools(
     FoodDraftService drafts,
     FoodService foods,
     RecipeService recipes,
+    PortionMeasureService measures,
     IOptions<McpOptions> mcpOptions,
     IValidator<FoodDraft> draftValidator,
     IValidator<ReportFoodIssueRequest> issueValidator,
@@ -35,6 +36,8 @@ public sealed class NutrizioNinoTools(
         "If a similar food already exists, ask whether to update it or create a new one. " +
         "Create a missing brand with quick_add_brand and a missing store (supermarket) with quick_add_supermarket, only if the user agrees; " +
         "pass the supermarket id in the supermarketIds of the draft. Values are stored per 100 g or 100 ml. " +
+        "Household measures (e.g. 1 misurino = 30 g) belong to the food: put a printed '1 misurino = 30 g' in the draft measures [{name, grams}]; " +
+        "with basis perServing the label serving becomes the measure 'porzione (etichetta)' = servingSize automatically, and preview_food lists the measures that will be created. " +
         "When you process several photos together, give every create_food/update_food the same batchId (a new guid) and, for the batch, " +
         "show one compact numbered list (name, brand, store, kcal, number of warnings) and ask a single cumulative confirmation; " +
         "items with warnings or uncertain values stay out until the user confirms them. " +
@@ -42,7 +45,7 @@ public sealed class NutrizioNinoTools(
         "and anything you only see on the photo (unreadable value, ambiguous photo, missing store) goes to report_food_issue. " +
         "Issues are for the backoffice only: never show them on the phone and never send them back to the photo app. " +
         "After saving, re-read each food with get_food and compare it with the label: the 7 mandatory EU nutrients are always listed, a 0 means declared 0 or not declared, " +
-        "and a nutrient missing from a read is 0. list_food_issues (by batchId) gives the list for the final summary. " +
+        "and a nutrient missing from a read is 0; get_food and get_recipe also list the household measures. list_food_issues (by batchId) gives the list for the final summary. " +
         "Recipes combine existing foods (grams of each): call find_similar_recipes first, show the user the ingredient list with grams and ask for explicit confirmation, " +
         "then call create_recipe; the server computes weight and nutrients from the foods. Pass cookedWeightGrams when the final weight differs from the sum of the ingredients " +
         "(e.g. water lost in cooking): total nutrients stay the same, values per 100 g change. Re-read with get_recipe.";
@@ -60,14 +63,14 @@ public sealed class NutrizioNinoTools(
         McpGuard.RunAsync(() => foods.FindSimilarNamesAsync(query, ct));
 
     [McpServerTool(Name = "get_food", ReadOnly = true)]
-    [Description("Current data of an existing food: name, brand, barcode, categories, supermarkets and nutrients per 100. The 7 mandatory EU nutrients (energy, fat, saturated fat, carbohydrates, sugars, protein, salt) are always listed, even at 0; the other nutrients only when not 0. openIssues lists the problems still open on this food.")]
+    [Description("Current data of an existing food: name, brand, barcode, categories, supermarkets and nutrients per 100, and measures (household measures: name and grams of one measure, e.g. 'misurino' = 30 g; the label serving appears as 'porzione (etichetta)'). The 7 mandatory EU nutrients (energy, fat, saturated fat, carbohydrates, sugars, protein, salt) are always listed, even at 0; the other nutrients only when not 0. openIssues lists the problems still open on this food.")]
     public Task<FoodDraftPreview> GetFood(
         [Description("Food id, as returned by find_similar_foods.")] Guid foodId,
         CancellationToken ct = default) =>
         McpGuard.RunAsync(() => drafts.GetFoodAsync(foodId, ct));
 
     [McpServerTool(Name = "preview_food", ReadOnly = true)]
-    [Description("Validate a food draft without saving: resolves nutrient names and aliases, converts units and serving values to per 100 g/ml, checks coherence (kcal vs macros, salt vs sodium, sums) and duplicates. Returns the summary to show the user and the confirmationToken required by create_food / update_food. Warnings come as 'issues' [{code, nutrient?, message}] and, for compatibility, as plain 'warnings' strings.")]
+    [Description("Validate a food draft without saving: resolves nutrient names and aliases, converts units and serving values to per 100 g/ml, checks coherence (kcal vs macros, salt vs sodium, sums) and duplicates. Also lists in 'measures' the household measures that create_food / update_food will add: those given in the draft plus, with basis perServing, the label serving proposed as 'porzione (etichetta)' = servingSize (a measure whose name already exists is marked in its note and kept as is). Returns the summary to show the user and the confirmationToken required by create_food / update_food. Warnings come as 'issues' [{code, nutrient?, message}] and, for compatibility, as plain 'warnings' strings.")]
     public Task<FoodDraftPreview> PreviewFood(
         [Description("The food draft read from the label.")] FoodDraft draft,
         [Description("Existing food id when previewing an update; omit for a new food.")] Guid? foodId = null,
@@ -78,7 +81,7 @@ public sealed class NutrizioNinoTools(
     }
 
     [McpServerTool(Name = "create_food", Destructive = false, Idempotent = false)]
-    [Description("Save a new food. Call it only after the user explicitly confirmed the preview_food summary, passing the same draft and its confirmationToken; any change to the draft requires a new preview. The warnings of the preview are stored as issues (source mcp, tagged with batchId); the result lists them in 'issues'.")]
+    [Description("Save a new food. Call it only after the user explicitly confirmed the preview_food summary, passing the same draft and its confirmationToken; any change to the draft requires a new preview. The warnings of the preview are stored as issues (source mcp, tagged with batchId); the result lists them in 'issues'. The measures of the preview are created right after the food: the result lists them in 'measures', and a measure that could not be created (e.g. duplicate name) is reported in 'measureWarnings' without failing the creation.")]
     public Task<FoodSaveResult> CreateFood(
         [Description("The same draft passed to preview_food.")] FoodDraft draft,
         [Description("confirmationToken returned by preview_food.")] string confirmationToken,
@@ -91,7 +94,7 @@ public sealed class NutrizioNinoTools(
     }
 
     [McpServerTool(Name = "update_food", Destructive = true, Idempotent = true)]
-    [Description("Correct an existing food. Null draft fields keep the current value; listed nutrients replace their value, the others stay unchanged. Requires the confirmationToken of a preview_food called with the same foodId and draft, after the user confirmed. Open issues of source mcp that no longer appear among the warnings are closed automatically; new warnings are stored (tagged with batchId).")]
+    [Description("Correct an existing food. Null draft fields keep the current value; listed nutrients replace their value, the others stay unchanged. Requires the confirmationToken of a preview_food called with the same foodId and draft, after the user confirmed. Open issues of source mcp that no longer appear among the warnings are closed automatically; new warnings are stored (tagged with batchId). Draft measures are added to the food (existing measures are never removed or changed; a duplicate name is reported in 'measureWarnings').")]
     public Task<FoodSaveResult> UpdateFood(
         [Description("Food id to update.")] Guid foodId,
         [Description("Fields to change.")] FoodDraft draft,
@@ -159,15 +162,16 @@ public sealed class NutrizioNinoTools(
         recipes.FindSimilarNamesAsync(query, ct);
 
     [McpServerTool(Name = "get_recipe", ReadOnly = true)]
-    [Description("Current data of an existing recipe: name, weightGrams (cookedWeightGrams if set, otherwise the sum of the ingredients; the portion weight after a rescale), cookedWeightGrams, ingredients (foodId, foodName, quantityGrams) and total nutrients of the whole recipe (divide by weightGrams and multiply by 100 for values per 100 g).")]
-    public async Task<RecipeDetailDto> GetRecipeAsync(
+    [Description("Current data of an existing recipe: name, weightGrams (cookedWeightGrams if set, otherwise the sum of the ingredients; the portion weight after a rescale), cookedWeightGrams, ingredients (foodId, foodName, quantityGrams) total nutrients of the whole recipe (divide by weightGrams and multiply by 100 for values per 100 g) and measures (household measures of the recipe: name and grams of one measure, e.g. 'fetta' = 120 g).")]
+    public async Task<McpRecipeDetail> GetRecipeAsync(
         [Description("Recipe id, as returned by find_similar_recipes or create_recipe.")] Guid recipeId,
         CancellationToken ct = default) =>
-        await recipes.GetRecipeDetailAsync(recipeId, ct) ?? throw new McpException($"Recipe {recipeId} not found.");
+        await WithMeasuresAsync(
+            await recipes.GetRecipeDetailAsync(recipeId, ct) ?? throw new McpException($"Recipe {recipeId} not found."), ct);
 
     [McpServerTool(Name = "create_recipe", Destructive = false, Idempotent = false)]
     [Description("Create a recipe from existing foods. Call it only after the user explicitly confirmed the ingredient list. The server computes weight and nutrients from the foods (values per 100 of each food times grams / 100); with cookedWeightGrams the recipe weight is that value and the total nutrients do not change (later recalculations keep it). The recipe belongs to the MCP owner. Result: the recipe detail as in get_recipe.")]
-    public async Task<RecipeDetailDto> CreateRecipeAsync(
+    public async Task<McpRecipeDetail> CreateRecipeAsync(
         [Description("Recipe name, 1-50 characters, unique among recipes.")] string name,
         [Description("Ingredients: foodId (from find_similar_foods or create_food) and quantityGrams (> 0, max 9999.99); 1-100 items, each food once.")] IList<RecipeIngredientDto> ingredients,
         [Description("Optional final weight in grams (e.g. after cooking). Omit to keep the sum of the ingredients.")] decimal? cookedWeightGrams = null,
@@ -184,8 +188,11 @@ public sealed class NutrizioNinoTools(
 
         var (detail, error) = await recipes.CreateRecipeAsync(
             new CreateRecipeDto(recipeName, ingredients, cookedWeightGrams), mcpOptions.Value.OwnerId, ct);
-        return detail ?? throw new McpException(error ?? "Recipe not created.");
+        return await WithMeasuresAsync(detail ?? throw new McpException(error ?? "Recipe not created."), ct);
     }
+
+    private async Task<McpRecipeDetail> WithMeasuresAsync(RecipeDetailDto detail, CancellationToken ct) =>
+        McpRecipeDetail.From(detail, await measures.GetForRecipeAsync(detail.Id, ct) ?? []);
 
     /// <summary>Un batchId vuoto (tutti zeri) è quasi sempre un errore del modello: lo rifiuto invece di raggruppare per errore.</summary>
     private static void EnsureBatchId(Guid? batchId)

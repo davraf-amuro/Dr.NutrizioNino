@@ -23,17 +23,17 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 |---|:---:|---|
 | `get_catalogs` | — | Nutrienti (id, nome, unità di salvataggio, alias da etichetta) nell'ordine della scheda web, unità, marche, categorie, supermercati |
 | `find_similar_foods` | — | Fino a 8 alimenti con nome simile (minimo 2 caratteri) |
-| `get_food` | — | Dati attuali di un alimento, valori per 100. Mostra **sempre** i 7 nutrienti obbligatori UE, anche a 0, e `openIssues` |
-| `preview_food` | — | Valida la bozza, risolve nomi e alias, converte unità e porzione → 100, controlla coerenza e duplicati; restituisce riepilogo e token |
-| `create_food` | ✅ | Crea l'alimento; richiede il token della preview. Parametro facoltativo `batchId` |
-| `update_food` | ✅ | Corregge un alimento: i campi null restano invariati, i nutrienti elencati sostituiscono il valore; richiede il token. Parametro facoltativo `batchId` |
+| `get_food` | — | Dati attuali di un alimento, valori per 100. Mostra **sempre** i 7 nutrienti obbligatori UE, anche a 0, `openIssues` e le `measures` (misure casalinghe salvate, `origin` = `saved`) |
+| `preview_food` | — | Valida la bozza, risolve nomi e alias, converte unità e porzione → 100, controlla coerenza e duplicati; elenca in `measures` le misure che verranno create; restituisce riepilogo e token |
+| `create_food` | ✅ | Crea l'alimento e poi le sue misure; richiede il token della preview. Risposta con `measures` create e `measureWarnings`. Parametro facoltativo `batchId` |
+| `update_food` | ✅ | Corregge un alimento: i campi null restano invariati, i nutrienti elencati sostituiscono il valore; aggiunge le misure della bozza; richiede il token. Parametro facoltativo `batchId` |
 | `quick_add_brand` | ✅ | Restituisce la marca con quel nome (senza distinguere maiuscole) o la crea |
 | `quick_add_supermarket` | ✅ | Restituisce il supermercato con quel nome (senza distinguere maiuscole e accenti) o lo crea. Risposta `{ id, name, created }`. Max 50 caratteri |
 | `report_food_issue` | ✅ | Registra un problema visto solo sulla foto: `foodId`, `code`, `message`, `severity` (`info`/`warning`/`error`, default `warning`), `nutrient?`, `batchId?`. Idempotente: con lo stesso (alimento, codice, nutriente) già aperto restituisce quello. Risposta `{ id, created }` |
 | `list_food_issues` | — | Problemi registrati (max 200, dal più recente): `foodId?`, `batchId?`, `status` = `open` (default), `resolved`, `all` |
 | `find_similar_recipes` | — | Fino a 8 ricette con nome simile (minimo 2 caratteri): `id`, `name`, `weightGrams` |
-| `get_recipe` | — | Dettaglio di una ricetta: nome, peso effettivo (`weightGrams`), peso cotto (`cookedWeightGrams`, `null` se non indicato), ingredienti (`foodId`, `foodName`, `quantityGrams`) e nutrienti **totali** della ricetta |
-| `create_recipe` | ✅ | Crea una ricetta da alimenti esistenti: `name`, `ingredients` [`foodId`, `quantityGrams`], `cookedWeightGrams?`. Peso e nutrienti li calcola il server |
+| `get_recipe` | — | Dettaglio di una ricetta: nome, peso effettivo (`weightGrams`), peso cotto (`cookedWeightGrams`, `null` se non indicato), ingredienti (`foodId`, `foodName`, `quantityGrams`), nutrienti **totali** della ricetta e `measures` (misure casalinghe: `id`, `name`, `grams`, `displayOrder`) |
+| `create_recipe` | ✅ | Crea una ricetta da alimenti esistenti: `name`, `ingredients` [`foodId`, `quantityGrams`], `cookedWeightGrams?`. Peso e nutrienti li calcola il server. Il risultato è quello di `get_recipe` (con `measures`, vuote alla creazione) |
 
 ### Avvisi strutturati e problemi
 
@@ -55,6 +55,16 @@ Il token è un HMAC del contenuto normalizzato e non viene salvato da nessuna pa
 | `SERVING_CONVERTED` | valori convertiti dalla porzione (severità `info`) |
 | `DUPLICATE_NAME` | nome già presente: solo nella preview, non si salva |
 | `UNREADABLE_VALUE`, `PHOTO_AMBIGUOUS`, `STORE_MISSING` | usati dalla skill con `report_food_issue` |
+
+### Misure casalinghe
+
+Le misure ("1 misurino = 30 g", vedi `endpoint-measures.md`) appartengono all'alimento. La bozza (`FoodDraft`) ha un campo facoltativo `measures: [{ name, grams }]`:
+
+- **Validazione** (`FoodDraftValidator`, stesse regole dell'API REST): al massimo 20 misure; `name` da 1 a 50 caratteri; `grams` maggiore di 0 e al massimo 5000; nessun nome ripetuto nella bozza.
+- **Porzione dell'etichetta.** Con `basis` = `perServing` e `servingSize` valorizzato, la porzione stampata sull'etichetta è proposta come misura **"porzione (etichetta)"** con quei grammi (`origin` = `label`). La proposta è **saltata** se una misura della bozza o già salvata ha lo stesso peso (confronto a 2 decimali) o se esiste già una misura con quel nome.
+- **`preview_food`** elenca in `measures` `[{ name, grams, origin, note? }]` le misure che verranno create: `origin` = `draft` (indicata nella bozza) o `label` (porzione dell'etichetta). Una misura il cui nome esiste già sull'alimento ha una `note` ("Already on this food...") e non verrà creata. **Le misure entrano nel token di conferma**: cambiarle richiede una nuova preview.
+- **`create_food` e `update_food`** salvano prima l'alimento, poi creano le misure con il proprietario MCP. Il risultato riporta `measures` (quelle create) e `measureWarnings` (nome già presente, misura non creata, errore di scrittura). Un problema su una misura **non annulla** il salvataggio dell'alimento, già avvenuto. `update_food` aggiunge soltanto: le misure esistenti non si rimuovono né si modificano (si fa dall'interfaccia web o con `PUT/DELETE measures/{id}`).
+- **`get_food`** mostra le misure salvate in `measures` (`origin` = `saved`); `get_recipe` e `create_recipe` le riportano in `measures`. Non esiste un tool per aggiungere misure a una ricetta: si fa dall'interfaccia web.
 
 ### Ricette
 
@@ -144,4 +154,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.6 — 2026-12-06 20:21 — claude-opus-5-5 — il peso cotto resta dopo ricalcolo e clone*
+*Revisione v1.7 — 2026-12-10 21:48 — claude-sonnet-5-5 — misure casalinghe: `measures` nella bozza, porzione dell'etichetta proposta come misura, `measureWarnings`, misure in `get_food`, `get_recipe` e `create_recipe`*

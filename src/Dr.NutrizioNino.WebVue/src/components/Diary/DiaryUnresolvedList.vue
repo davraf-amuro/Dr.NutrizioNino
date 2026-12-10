@@ -35,7 +35,7 @@
 import { reactive } from 'vue'
 import { NButton, NCard, NSelect, NTag, NText } from 'naive-ui'
 import type { DiaryEntryDto } from '@/Interfaces/diary/DiaryDto'
-import type { FoodOption } from '@/modules/diary/composables/useDiaryFoodOptions'
+import type { FoodOption } from '@/modules/diary/composables/useDiaryItems'
 
 defineProps<{
   entries: DiaryEntryDto[]

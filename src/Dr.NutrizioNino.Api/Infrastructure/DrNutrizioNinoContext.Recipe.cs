@@ -32,6 +32,8 @@ public partial class DrNutrizioNinoContext
         modelBuilder.ApplyConfiguration(new DailySimulationSectionConfiguration());
         modelBuilder.ApplyConfiguration(new DailySimulationEntryNutrientConfiguration());
         modelBuilder.ApplyConfiguration(new UnitConversionConfiguration());
+        modelBuilder.ApplyConfiguration(new PortionMeasureConfiguration());
+        modelBuilder.ApplyConfiguration(new DiaryEntryNutrientConfiguration());
     }
 
     /// <summary>
@@ -68,5 +70,6 @@ public partial class DrNutrizioNinoContext
         // Figli con navigazione obbligatoria verso un'entità filtrata: stesso filtro, così non restano orfani nelle query
         modelBuilder.Entity<RecipeIngredient>().HasQueryFilter(i => !i.Recipe.IsDeleted);
         modelBuilder.Entity<RecipeNutrient>().HasQueryFilter(n => !n.Recipe.IsDeleted);
+        modelBuilder.Entity<DiaryEntryNutrient>().HasQueryFilter(n => !n.Entry.IsDeleted);
     }
 }

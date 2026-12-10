@@ -24,6 +24,7 @@ public partial class FoodDraftService(
     FoodIssueService issues,
     UnitsOfMeasureService units,
     UnitConversionService conversions,
+    PortionMeasureService measures,
     DrRepository repository,
     IOptions<McpOptions> mcpOptions,
     ILogger<FoodDraftService> logger)
@@ -42,7 +43,12 @@ public partial class FoodDraftService(
         IList<CategoryDto> Categories,
         IList<SupermarketDto> Supermarkets);
 
-    private sealed record BuiltDraft(FoodInfo Food, FoodDraftPreview Preview, IReadOnlyList<DraftWarning> Warnings);
+    private sealed record BuiltDraft(
+        FoodInfo Food,
+        FoodDraftPreview Preview,
+        IReadOnlyList<DraftWarning> Warnings,
+        IList<PlannedMeasure> Measures,
+        IList<PortionMeasureDto> SavedMeasures);
 
     public async Task<FoodCatalogs> GetCatalogsAsync(CancellationToken ct)
     {
@@ -69,7 +75,10 @@ public partial class FoodDraftService(
         // Anche i nutrienti obbligatori a 0 vengono mostrati: "non dichiarato" e "assente" si leggono come 0.
         var built = await BuildAsync(new FoodDraft(), foodId, ct, showMandatoryZeros: true).ConfigureAwait(false);
         var open = await issues.GetOpenSummariesAsync(foodId, ct).ConfigureAwait(false);
-        return built.Preview with { OpenIssues = open };
+        var savedLines = built.SavedMeasures
+            .Select(m => new FoodDraftMeasureLine(m.Name, m.Grams, FoodDraftCalculator.MeasureOriginSaved))
+            .ToList();
+        return built.Preview with { OpenIssues = open, Measures = savedLines };
     }
 
     public async Task<FoodDraftPreview> PreviewAsync(FoodDraft draft, Guid? foodId, CancellationToken ct)
@@ -96,14 +105,14 @@ public partial class FoodDraftService(
             Warnings = structured.Select(w => w.Message).ToList(),
             Issues = structured,
             SimilarFoods = similar,
-            ConfirmationToken = FoodDraftCalculator.ComputeToken(built.Food, foodId, TokenKey()),
+            ConfirmationToken = FoodDraftCalculator.ComputeToken(built.Food, foodId, TokenKey(), built.Measures),
         };
     }
 
     public async Task<FoodSaveResult> CreateAsync(FoodDraft draft, string confirmationToken, Guid? batchId, CancellationToken ct)
     {
         var built = await BuildAsync(draft, null, ct).ConfigureAwait(false);
-        EnsureConfirmed(built.Food, null, confirmationToken);
+        EnsureConfirmed(built, null, confirmationToken);
 
         var name = built.Food.Name;
         if (await foods.IsFoodNameTakenAsync(name, ct: ct).ConfigureAwait(false))
@@ -115,7 +124,8 @@ public partial class FoodDraftService(
         logger.LogInformation("Food created via MCP: {FoodName} (FoodId {FoodId}, BatchId {BatchId})", name, id, batchId);
 
         var (saved, message) = await SaveIssuesAsync(id, built, batchId, closeMissing: false, "Food created. It is visible in the web app under Alimenti.", ct).ConfigureAwait(false);
-        return new FoodSaveResult(id, name, message, saved);
+        var (created, measureWarnings) = await CreateMeasuresAsync(id, built.Measures, mcpOptions.Value.OwnerId ?? Guid.Empty, ct).ConfigureAwait(false);
+        return new FoodSaveResult(id, name, message, saved, created, measureWarnings);
     }
 
     public async Task<FoodSaveResult> UpdateAsync(Guid foodId, FoodDraft draft, string confirmationToken, Guid? batchId, CancellationToken ct)
@@ -127,7 +137,7 @@ public partial class FoodDraftService(
         }
 
         var built = await BuildAsync(draft, foodId, ct).ConfigureAwait(false);
-        EnsureConfirmed(built.Food, foodId, confirmationToken);
+        EnsureConfirmed(built, foodId, confirmationToken);
 
         var name = built.Food.Name;
         if (await foods.IsFoodNameTakenAsync(name, foodId, ct).ConfigureAwait(false))
@@ -143,7 +153,8 @@ public partial class FoodDraftService(
         logger.LogInformation("Food updated via MCP: {FoodName} (FoodId {FoodId}, BatchId {BatchId})", name, foodId, batchId);
 
         var (saved, message) = await SaveIssuesAsync(foodId, built, batchId, closeMissing: true, "Food updated.", ct).ConfigureAwait(false);
-        return new FoodSaveResult(foodId, name, message, saved);
+        var (created, measureWarnings) = await CreateMeasuresAsync(foodId, built.Measures, mcpOptions.Value.OwnerId ?? Guid.Empty, ct).ConfigureAwait(false);
+        return new FoodSaveResult(foodId, name, message, saved, created, measureWarnings);
     }
 
     public async Task<QuickSupermarketResult> QuickAddSupermarketAsync(string name, CancellationToken ct)
@@ -217,6 +228,53 @@ public partial class FoodDraftService(
     }
 
     /// <summary>
+    /// Crea le misure della bozza dopo il salvataggio dell'alimento. Un errore su una misura (nome duplicato, scrittura
+    /// fallita) diventa un avviso: l'alimento è già salvato e non va ripetuto.
+    /// </summary>
+    private async Task<(IList<PortionMeasureDto> Created, IList<string> Warnings)> CreateMeasuresAsync(
+        Guid foodId, IList<PlannedMeasure> planned, Guid callerId, CancellationToken ct)
+    {
+        var created = new List<PortionMeasureDto>();
+        var warnings = new List<string>();
+        var order = 0;
+        foreach (var m in planned)
+        {
+            if (m.Exists)
+            {
+                warnings.Add($"Measure '{m.Name}' already exists on this food: kept as is.");
+                continue;
+            }
+
+            try
+            {
+                var result = await measures
+                    .CreateForFoodAsync(foodId, new PortionMeasureRequest(m.Name, m.Grams, order++), callerId, ct)
+                    .ConfigureAwait(false);
+                if (result.Status == PortionMeasureStatus.Ok && result.Measure is not null)
+                {
+                    created.Add(result.Measure);
+                }
+                else
+                {
+                    warnings.Add($"Measure '{m.Name}' not created ({result.Status}).");
+                }
+            }
+            catch (DbUpdateException ex)
+            {
+                logger.LogError(ex, "Measure not created: {MeasureName} (FoodId {FoodId})", m.Name, foodId);
+                warnings.Add($"Measure '{m.Name}' could not be saved.");
+            }
+        }
+
+        if (warnings.Count > 0)
+        {
+            logger.LogWarning("Food saved with measure warnings: {WarningCount} (FoodId {FoodId})", warnings.Count, foodId);
+        }
+
+        return (created, warnings);
+    }
+
+    /// <summary>
     /// Salva i warning del salvataggio come problemi dell'alimento. Il salvataggio dell'alimento è già avvenuto:
     /// se i problemi non si scrivono lo dice il messaggio, senza far ripetere un create che troverebbe il nome occupato.
     /// </summary>
@@ -241,6 +299,10 @@ public partial class FoodDraftService(
         var current = await foods.GetFullFoodAsync(foodId, ct).ConfigureAwait(false)
             ?? throw new FoodDraftException($"Food {foodId} not found.");
         var context = await LoadContextAsync(ct).ConfigureAwait(false);
+        var savedMeasures = foodId is { } measuresFoodId
+            ? await measures.GetForFoodAsync(measuresFoodId, ct).ConfigureAwait(false) ?? []
+            : [];
+        var plannedMeasures = FoodDraftCalculator.ResolveMeasures(draft, savedMeasures);
         var errors = new List<string>();
         var warnings = new List<DraftWarning>();
         var nutrientsGiven = draft.Nutrients is { Count: > 0 };
@@ -402,9 +464,16 @@ public partial class FoodDraftService(
         var preview = new FoodDraftPreview(
             foodId, name, $"{quantity:0.##} {referenceLabel}", brandName, barcode,
             categoryNames, supermarketNames, lines, structured.Select(w => w.Message).ToList(), [], ConfirmationToken: null,
-            Issues: structured);
+            Issues: structured,
+            Measures: plannedMeasures
+                .Select(m => new FoodDraftMeasureLine(
+                    m.Name,
+                    m.Grams,
+                    m.Origin,
+                    m.Exists ? "Already on this food: will be kept as is, not created." : null))
+                .ToList());
 
-        return new BuiltDraft(food, preview, warnings);
+        return new BuiltDraft(food, preview, warnings, plannedMeasures, savedMeasures);
     }
 
     private async Task<DraftContext> LoadContextAsync(CancellationToken ct)
@@ -416,9 +485,9 @@ public partial class FoodDraftService(
         return new DraftContext(unitList, aliases, categoryList, supermarketList);
     }
 
-    private void EnsureConfirmed(FoodInfo food, Guid? foodId, string confirmationToken)
+    private void EnsureConfirmed(BuiltDraft built, Guid? foodId, string confirmationToken)
     {
-        var expected = FoodDraftCalculator.ComputeToken(food, foodId, TokenKey());
+        var expected = FoodDraftCalculator.ComputeToken(built.Food, foodId, TokenKey(), built.Measures);
         if (!FoodDraftCalculator.TokensMatch(expected, confirmationToken))
         {
             throw new FoodDraftException("Confirmation token missing or not matching this data: call preview_food with the final values, show the summary to the user and use the new token only after the user confirms.");

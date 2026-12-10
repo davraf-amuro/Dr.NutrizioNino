@@ -2,6 +2,7 @@ using Dr.NutrizioNino.Api.Infrastructure.Models;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Api.Validators;
+using Dr.NutrizioNino.Models.Dto;
 using Names = Dr.NutrizioNino.Api.Services.FoodDraftCalculator.NutrientNames;
 
 [Trait("Category", "Unit")]
@@ -216,6 +217,82 @@ public class FoodDraftCalculatorTest
         Assert.True(validator.Validate(new FoodDraft { Name = "Test", Nutrients = nutrients, Basis = NutrientBasis.PerServing, ServingSize = 30m }).IsValid);
         Assert.False(validator.Validate(new FoodDraft { Name = new string('x', 51) }).IsValid);
         Assert.False(validator.Validate(new FoodDraft { ReferenceUnit = "kg" }).IsValid);
+    }
+
+    [Fact]
+    public void ResolveMeasures_PerServing_ProposesLabelServingAsMeasure()
+    {
+        var draft = new FoodDraft { Basis = NutrientBasis.PerServing, ServingSize = 30m };
+
+        var planned = Assert.Single(FoodDraftCalculator.ResolveMeasures(draft, null));
+
+        Assert.Equal(FoodDraftCalculator.LabelServingMeasureName, planned.Name);
+        Assert.Equal(30m, planned.Grams);
+        Assert.Equal(FoodDraftCalculator.MeasureOriginLabel, planned.Origin);
+        Assert.False(planned.Exists);
+    }
+
+    [Fact]
+    public void ResolveMeasures_Per100_ProposesNothing() =>
+        Assert.Empty(FoodDraftCalculator.ResolveMeasures(new FoodDraft { Basis = NutrientBasis.Per100 }, null));
+
+    [Fact]
+    public void ResolveMeasures_PerServing_SkipsProposalWhenAMeasureHasThatWeight()
+    {
+        var draft = new FoodDraft
+        {
+            Basis = NutrientBasis.PerServing,
+            ServingSize = 30m,
+            Measures = [new FoodDraftMeasure { Name = "misurino", Grams = 30m }],
+        };
+
+        var planned = Assert.Single(FoodDraftCalculator.ResolveMeasures(draft, null));
+        Assert.Equal("misurino", planned.Name);
+        Assert.Equal(FoodDraftCalculator.MeasureOriginDraft, planned.Origin);
+
+        var saved = new List<PortionMeasureDto> { new(Guid.NewGuid(), "scoop", 30m, 0) };
+        Assert.Empty(FoodDraftCalculator.ResolveMeasures(new FoodDraft { Basis = NutrientBasis.PerServing, ServingSize = 30m }, saved));
+    }
+
+    [Fact]
+    public void ResolveMeasures_DuplicateNameOnFood_IsMarkedAsExisting()
+    {
+        var saved = new List<PortionMeasureDto> { new(Guid.NewGuid(), "Misurino", 25m, 0) };
+        var draft = new FoodDraft { Measures = [new FoodDraftMeasure { Name = " misurino ", Grams = 30m }] };
+
+        var planned = Assert.Single(FoodDraftCalculator.ResolveMeasures(draft, saved));
+
+        Assert.True(planned.Exists);
+        Assert.Equal("misurino", planned.Name);
+    }
+
+    [Fact]
+    public void ComputeToken_ChangesWithMeasures_AndIgnoresExistingOnes()
+    {
+        var baseToken = FoodDraftCalculator.ComputeToken(Food(fat: 10m), null, _key);
+        var withMeasure = FoodDraftCalculator.ComputeToken(Food(fat: 10m), null, _key, [new PlannedMeasure("misurino", 30m, "draft", false)]);
+        var withOther = FoodDraftCalculator.ComputeToken(Food(fat: 10m), null, _key, [new PlannedMeasure("misurino", 25m, "draft", false)]);
+        var existingOnly = FoodDraftCalculator.ComputeToken(Food(fat: 10m), null, _key, [new PlannedMeasure("misurino", 30m, "draft", true)]);
+
+        Assert.NotEqual(baseToken, withMeasure);
+        Assert.NotEqual(withMeasure, withOther);
+        Assert.Equal(baseToken, existingOnly);
+    }
+
+    [Fact]
+    public void Validator_Measures_UseTheMeasureRules()
+    {
+        var validator = new FoodDraftValidator();
+        static FoodDraft Draft(params FoodDraftMeasure[] m) => new() { Name = "Test", Measures = m };
+
+        Assert.True(validator.Validate(Draft(new FoodDraftMeasure { Name = "misurino", Grams = 30m })).IsValid);
+        Assert.False(validator.Validate(Draft(new FoodDraftMeasure { Name = "", Grams = 30m })).IsValid);
+        Assert.False(validator.Validate(Draft(new FoodDraftMeasure { Name = new string('x', 51), Grams = 30m })).IsValid);
+        Assert.False(validator.Validate(Draft(new FoodDraftMeasure { Name = "a", Grams = 0m })).IsValid);
+        Assert.False(validator.Validate(Draft(new FoodDraftMeasure { Name = "a", Grams = 5001m })).IsValid);
+        Assert.False(validator.Validate(Draft(
+            new FoodDraftMeasure { Name = "Scoop", Grams = 30m },
+            new FoodDraftMeasure { Name = "scoop", Grams = 20m })).IsValid);
     }
 
     private static FoodInfo Food(decimal fat, string name = "Fette biscottate") =>

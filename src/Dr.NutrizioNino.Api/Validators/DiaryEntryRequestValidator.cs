@@ -7,8 +7,8 @@ public class DiaryEntryRequestValidator(TimeProvider timeProvider) : IValidator<
 {
     // Limiti: FoodDiaryEntries.FoodName nvarchar(100), Grams decimal(7,1).
     public const int MaxFoodNameLength = 100;
-    public const decimal MaxGrams = 5000m;
     private const int GramsDecimals = 1;
+    private const int MeasureQuantityDecimals = 2;
 
     // Tolleranza sull'orologio del telefono: una voce non può stare più di un giorno nel futuro.
     private static readonly TimeSpan _maxFutureOffset = TimeSpan.FromDays(1);
@@ -34,17 +34,30 @@ public class DiaryEntryRequestValidator(TimeProvider timeProvider) : IValidator<
             errors["eatenAt"] = ["eatenAt cannot be more than one day in the future."];
         }
 
-        AddGramsError(errors, input.Grams);
+        // Con una misura i grammi li calcola il server: quelli inviati sono ignorati. Senza misura sono obbligatori.
+        if (input.MeasureId is null)
+        {
+            if (input.Grams is null)
+            {
+                errors["grams"] = ["grams is required when no measure is given."];
+            }
+            else
+            {
+                AddGramsError(errors, input.Grams.Value);
+            }
+        }
 
         var name = input.FoodName?.Trim();
         if (input.FoodId == Guid.Empty)
         {
             errors["foodId"] = ["foodId must be a valid guid or omitted."];
         }
-        else if (input.FoodId is null && string.IsNullOrEmpty(name))
+        else if (input.FoodId is null && input.RecipeId is null && string.IsNullOrEmpty(name))
         {
-            errors["foodName"] = ["foodName is required when foodId is missing."];
+            errors["foodName"] = ["foodName is required when neither foodId nor recipeId is given."];
         }
+
+        AddSourceAndMeasureErrors(errors, input.FoodId, input.RecipeId, input.MeasureId, input.MeasureQuantity, requireSourceForMeasure: true);
 
         if (name is { Length: > MaxFoodNameLength })
         {
@@ -59,11 +72,52 @@ public class DiaryEntryRequestValidator(TimeProvider timeProvider) : IValidator<
         return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
     }
 
+    /// <summary>
+    /// Regole comuni di sorgente e misura: foodId e recipeId mutuamente esclusivi, guid validi, misura con quantità
+    /// (0 &lt; q &le; 100) e viceversa. Con <paramref name="requireSourceForMeasure"/> la misura richiede una sorgente
+    /// (creazione); in correzione o sync la sorgente può essere quella già registrata.
+    /// </summary>
+    internal static void AddSourceAndMeasureErrors(
+        Dictionary<string, string[]> errors, Guid? foodId, Guid? recipeId, Guid? measureId, decimal? measureQuantity, bool requireSourceForMeasure, bool quantityNeedsMeasureId = true)
+    {
+        if (foodId is not null && recipeId is not null)
+        {
+            errors["recipeId"] = ["foodId and recipeId are mutually exclusive."];
+        }
+        else if (recipeId == Guid.Empty)
+        {
+            errors["recipeId"] = ["recipeId must be a valid guid or omitted."];
+        }
+
+        if (measureId == Guid.Empty)
+        {
+            errors["measureId"] = ["measureId must be a valid guid or omitted."];
+        }
+        else if (measureId is not null && measureQuantity is null)
+        {
+            errors["measureQuantity"] = ["measureQuantity is required with measureId."];
+        }
+        else if (measureId is not null && requireSourceForMeasure && foodId is null && recipeId is null)
+        {
+            errors["measureId"] = ["measureId requires foodId or recipeId."];
+        }
+        else if (measureId is null && measureQuantity is not null && quantityNeedsMeasureId)
+        {
+            errors["measureId"] = ["measureId is required with measureQuantity."];
+        }
+
+        if (measureQuantity is { } quantity
+            && (quantity <= 0 || Math.Round(quantity, MeasureQuantityDecimals) <= 0 || quantity > MeasureLimits.MaxMeasureQuantity))
+        {
+            errors["measureQuantity"] = [$"measureQuantity must be greater than 0 and at most {MeasureLimits.MaxMeasureQuantity:0}."];
+        }
+    }
+
     internal static void AddGramsError(Dictionary<string, string[]> errors, decimal grams)
     {
-        if (grams <= 0 || Math.Round(grams, GramsDecimals) <= 0 || grams > MaxGrams)
+        if (grams <= 0 || Math.Round(grams, GramsDecimals) <= 0 || grams > MeasureLimits.MaxGrams)
         {
-            errors["grams"] = [$"grams must be greater than 0 and at most {MaxGrams:0}."];
+            errors["grams"] = [$"grams must be greater than 0 and at most {MeasureLimits.MaxGrams:0}."];
         }
     }
 }
