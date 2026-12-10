@@ -49,5 +49,18 @@
     "additionalDirectories": [
       "e:\\Davide\\Progetti\\Dr.NutrizioNino\\.claude\\skills"
     ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/nutrizionista-reminder.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
