@@ -30,8 +30,8 @@ Entrambi gli endpoint sono dichiarati `AllowAnonymous()`: l'autenticazione dipen
 ### Comportamento reale
 
 - `GET` esegue un controllo **live** (`CheckConnectionAsync`): oltre a `CanConnect` fa una lettura reale su una tabella, quindi un database che accetta connessioni ma ha dati illeggibili risulta non pronto. Non esegue il seed dei ruoli.
-- `POST retry-database` esegue `TryInitializeAsync`: connessione più seed dei ruoli `User` e `Admin`. In caso di fallimento il `detail` del `503` contiene l'ultimo errore.
-- **Esposizione dell'errore**: `lastError` e il `detail` del `503` riportano il messaggio dell'eccezione (`ex.Message`) a chiunque, senza autenticazione. Può contenere nomi di server o database: valutare se mascherarlo fuori dallo sviluppo (**Da verificare**).
+- `POST retry-database` esegue `TryInitializeAsync`: connessione più seed dei ruoli `User` e `Admin`. In caso di fallimento il `detail` del `503` contiene il messaggio generico `Il database non è raggiungibile.`.
+- **Esposizione dell'errore**: `lastError` e il `detail` del `503` riportano sempre il messaggio generico `Il database non è raggiungibile.`, mai il testo dell'eccezione (che può contenere nomi di server o database). L'eccezione completa è solo nel log strutturato (`ExceptionType`, stack trace).
 - **Nessun limite di frequenza** sull'endpoint di retry: il rate limiter definisce solo le policy `vision`, `aliases`, `food-search`, `mcp`.
 - Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Il criterio di esito dello script (solo risposta HTTP o anche `databaseReady`) è **Da verificare**.
 
@@ -61,4 +61,4 @@ Allo startup `Program.cs` invoca `TryInitializeAsync`: in caso di esito negativo
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/Health.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-10 — claude-sonnet-5-5 — `lastError` generico, eccezione solo nel log*

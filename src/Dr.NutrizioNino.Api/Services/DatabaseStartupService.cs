@@ -19,7 +19,7 @@ public class DatabaseStartupService(
     /// <summary>Vero se l'ultimo controllo/inizializzazione ha trovato il database pronto.</summary>
     public bool IsDatabaseReady { get; private set; }
 
-    /// <summary>Messaggio dell'ultimo errore di connessione/inizializzazione, null se nessuno.</summary>
+    /// <summary>Messaggio generico dell'ultimo errore (mai il testo dell'eccezione, esposto da /status), null se nessuno; il dettaglio è nel log.</summary>
     public string? LastError { get; private set; }
 
     /// <summary>Istante UTC dell'ultimo controllo eseguito.</summary>
@@ -59,8 +59,8 @@ public class DatabaseStartupService(
         catch (Exception ex)
         {
             IsDatabaseReady = false;
-            LastError = timeout.IsCancellationRequested ? UnreachableMessage : ex.Message;
-            logger.LogError(ex, "Errore durante l'inizializzazione del database");
+            LastError = UnreachableMessage;
+            logger.LogError(ex, "Errore durante l'inizializzazione del database: {ExceptionType}, timeout sonda scaduto: {TimedOut}", ex.GetType().Name, timeout.IsCancellationRequested);
             return false;
         }
     }
@@ -94,8 +94,8 @@ public class DatabaseStartupService(
         catch (Exception ex)
         {
             IsDatabaseReady = false;
-            LastError = timeout.IsCancellationRequested ? UnreachableMessage : ex.Message;
-            logger.LogWarning(ex, "Verifica connessione database fallita");
+            LastError = UnreachableMessage;
+            logger.LogWarning(ex, "Verifica connessione database fallita: {ExceptionType}, timeout sonda scaduto: {TimedOut}", ex.GetType().Name, timeout.IsCancellationRequested);
             return false;
         }
     }

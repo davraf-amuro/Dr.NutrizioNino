@@ -80,7 +80,9 @@ public static class DiaryEndpoints
             try
             {
                 var result = await service.AddEntryAsync(request, userId.Value, FoodDiarySource.Web, ct);
-                return Results.Json(result, statusCode: StatusCodes.Status201Created);
+                return result.Created
+                    ? Results.Json(result, statusCode: StatusCodes.Status201Created)
+                    : Results.Ok(result);
             }
             catch (DiaryException ex)
             {
@@ -89,8 +91,9 @@ public static class DiaryEndpoints
         })
             .WithName("PostDiaryEntry")
             .WithSummary("Add a diary entry")
-            .WithDescription("Same body as the service endpoint, but id is optional (generated when missing). Source is web, user is the current one.")
+            .WithDescription("Same body as the service endpoint, but id is optional (generated when missing). Source is web, user is the current one. Idempotent on id: 201 {id, created: true} on first call, 200 {id, created: false} when the id already exists.")
             .Produces<DiaryEntryCreatedDto>(StatusCodes.Status201Created)
+            .Produces<DiaryEntryCreatedDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest)
             .ProducesDefaultProblem(StatusCodes.Status409Conflict);

@@ -23,7 +23,7 @@ Le simulazioni sono **separate dal diario alimentare** (`endpoint-diary.md`): il
 | `DailySimulationListItemDto`, `DailySimulationDetailDto`, `DailySimulationCompareDto` | DTO di risposta |
 | `CreateDailySimulationDto`, `RenameDailySimulationDto`, `AddSimulationEntryDto`, `UpdateEntryQuantityDto` | DTO di richiesta |
 
-**Copia propria dei nutrienti.** Ogni voce salva `SourceType` (0 = alimento, 1 = ricetta), `SourceId`, `SourceName` e le righe `DailySimulationEntryNutrient` calcolate al momento dell'inserimento (quantità × nutriente ÷ quantità di riferimento, arrotondata a 4 decimali). Se l'alimento o la ricetta cambiano dopo, le voci già inserite **non cambiano**: nome e nutrienti restano quelli della copia. La copia si ricalcola solo quando si cambia la quantità della voce (`PUT .../entries/{entryId}`), e in quel caso si usano i dati *attuali* della sorgente.
+**Copia propria dei nutrienti.** Ogni voce salva `SourceType` (0 = alimento, 1 = ricetta), `SourceId`, `SourceName` e le righe `DailySimulationEntryNutrient` calcolate al momento dell'inserimento (quantità × nutriente ÷ quantità di riferimento, arrotondata a 4 decimali). Se l'alimento o la ricetta cambiano dopo, le voci già inserite **non cambiano**: nome e nutrienti restano quelli della copia. Quando si cambia la quantità della voce (`PUT .../entries/{entryId}`) la copia viene scalata in proporzione (`valore × nuoviGrammi ÷ vecchiGrammi`, 4 decimali) senza rileggere la sorgente: una modifica successiva dell'alimento o della ricetta non entra nella simulazione, che funziona anche se la sorgente è stata eliminata.
 
 Le sezioni sono gestite dal gruppo `Sections` (`endpoint-sections.md`); le soglie dei grafici dal gruppo `NutritionalTarget`.
 
@@ -38,7 +38,7 @@ Le sezioni sono gestite dal gruppo `Sections` (`endpoint-sections.md`); le sogli
 | DELETE | `/api/v1/daily-simulations/{id}` | Elimina una simulazione | `id` | `200` · `403` · `404` |
 | POST | `/api/v1/daily-simulations/{id}/clone` | Copia la simulazione (voci e nutrienti) con nome `"<nome> (copia)"` | `id` | `201` `{ id }` · `403` · `404` |
 | POST | `/api/v1/daily-simulations/{id}/entries` | Aggiunge una voce a una sezione | `id`, body `{ sectionId, sourceType, sourceId, quantityGrams }` | `201` `{ id }` · `400` · `403` · `404` |
-| PUT | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Cambia la quantità di una voce e ricalcola i nutrienti | `id`, `entryId`, body `{ quantityGrams }` | `200` · `400` · `403` · `404` · `422` |
+| PUT | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Cambia la quantità di una voce e scala i nutrienti della copia | `id`, `entryId`, body `{ quantityGrams }` | `200` · `400` · `403` · `404` · `422` |
 | DELETE | `/api/v1/daily-simulations/{id}/entries/{entryId}` | Rimuove una voce | `id`, `entryId` | `200` · `403` · `404` |
 | GET | `/api/v1/daily-simulations/compare` | Confronta i nutrienti di due simulazioni | `id1`, `id2` (query, Guid) | `200` `DailySimulationCompareDto` · `403` · `404` |
 
@@ -49,7 +49,7 @@ Tutte le rotte rispondono anche `401` senza token valido.
 - **Ownership.** Ogni rotta con `{id}` legge il proprietario: simulazione inesistente → `404` (`Simulazione non trovata.`), di un altro utente → `403` senza corpo. `GET` elenco, `POST` e `compare` usano l'id utente del token e rispondono `403` se manca.
 - **`sourceType`:** `0` = alimento, `1` = ricetta. Nel dettaglio e nell'elenco delle voci il campo è restituito come numero.
 - **Aggiunta voce.** `quantityGrams` deve essere maggiore di 0 (`400` `Quantità non valida`). Alimento o ricetta inesistente → `404` `Sorgente non trovata` (`Alimento non trovato.` / `Ricetta non trovata.`). Il codice non verifica che `sectionId` esista né che `sourceType` sia 0 o 1: Da verificare il comportamento con valori non validi (un valore diverso da 0 è trattato come ricetta).
-- **Modifica quantità.** `quantityGrams` maggiore di 0 (`400`). Voce non trovata (o di un'altra simulazione) → `404` `Voce non trovata.`. Se la sorgente è stata eliminata o non esiste più → `422` `Ricalcolo non eseguito`, `Sorgente originale eliminata: impossibile ricalcolare.` La voce resta com'era.
+- **Modifica quantità.** `quantityGrams` maggiore di 0 (`400`). Voce non trovata (o di un'altra simulazione) → `404` `Voce non trovata.`. I nutrienti della copia sono scalati in proporzione alla quantità precedente, senza consultare la sorgente (nessun errore se è stata eliminata). Se la quantità precedente della voce è ≤ 0 → `422` `Ricalcolo non eseguito`, `Quantità attuale della voce non valida: impossibile ricalcolare.` La voce resta com'era.
 - **Rinomina e creazione.** Il nome viene troncato dagli spazi ai bordi; non c'è un controllo esplicito di lunghezza o di nome vuoto nel codice: Da verificare i limiti applicati dal database.
 - **Clone.** Copia voci e nutrienti così come sono (nessun ricalcolo dalle sorgenti) in una transazione; la copia appartiene al chiamante.
 - **Confronto.** Considera solo le simulazioni dell'utente: se una delle due non esiste o non è sua la risposta è `404` (`Una o entrambe le simulazioni non trovate.`), non `403`. Per ogni nutriente restituisce `sim1Quantity` e `sim2Quantity` (nulli se assenti in quella simulazione) e l'unità.
@@ -94,4 +94,4 @@ flowchart LR
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.2 — 2026-12-05 19:32 — claude-sonnet-5-5 — aggiunto 403 su compare (token senza id utente)*
+*Revisione v1.3 — 2026-12-10 — claude-sonnet-5-5 — modifica quantità: scala la copia, non rilegge la sorgente*

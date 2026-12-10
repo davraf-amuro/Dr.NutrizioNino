@@ -105,26 +105,20 @@ public class DailySimulationService(DrRepository drRepository)
             return (false, null);
         }
 
-        if (entry.SourceId is null)
+        // La voce ha una copia propria dei nutrienti: la scalo senza rileggere alimento o ricetta
+        if (entry.QuantityGrams <= 0)
         {
-            return (true, "Sorgente originale eliminata: impossibile ricalcolare.");
+            return (true, "Quantità attuale della voce non valida: impossibile ricalcolare.");
         }
 
-        var nutrients = entry.SourceType == DailySimulationSourceType.Food
-            ? await BuildFoodSnapshotAsync(entry.SourceId.Value, newQuantityGrams, ct).ConfigureAwait(false)
-            : await BuildRecipeSnapshotAsync(entry.SourceId.Value, newQuantityGrams, ct).ConfigureAwait(false);
-
-        if (nutrients is null)
-        {
-            return (true, "Sorgente originale eliminata: impossibile ricalcolare.");
-        }
-
+        var factor = newQuantityGrams / entry.QuantityGrams;
+        var nutrients = await drRepository.GetEntryNutrientsAsync(entryId, ct).ConfigureAwait(false);
         var newNutrients = nutrients.Select(n => new DailySimulationEntryNutrient
         {
             EntryId = entryId,
             NutrientName = n.NutrientName,
             PositionOrder = n.PositionOrder,
-            Quantity = n.Quantity,
+            Quantity = Math.Round(n.Quantity * factor, 4),
             UnitAbbreviation = n.UnitAbbreviation
         }).ToList();
 

@@ -249,6 +249,13 @@ public partial class DrRepository
             .FirstOrDefaultAsync(e => e.Id == entryId, ct)
             .ConfigureAwait(false);
 
+    public async Task<IList<DailySimulationEntryNutrient>> GetEntryNutrientsAsync(Guid entryId, CancellationToken ct = default) =>
+        await drContext.DailySimulationEntryNutrients!
+            .AsNoTracking()
+            .Where(n => n.EntryId == entryId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     public async Task<Guid> CloneSimulationAsync(Guid sourceId, Guid userId, string newName, CancellationToken ct = default)
     {
         var source = await drContext.DailySimulations
