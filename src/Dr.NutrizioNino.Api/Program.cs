@@ -182,6 +182,7 @@ try
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<FoodIssueService>();
     builder.Services.AddScoped<DiaryService>();
+    builder.Services.AddScoped<PortionMeasureService>();
     builder.Services.AddScoped<FoodDraftService>();
     builder.Services.AddScoped<SyncService>();
 
@@ -194,6 +195,7 @@ try
     builder.Services.AddScoped<IValidator<DiaryEntryRequest>, DiaryEntryRequestValidator>();
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
+    builder.Services.AddScoped<IValidator<PortionMeasureRequest>, PortionMeasureRequestValidator>();
     builder.Services.AddScoped<IValidator<CreateRecipeDto>, CreateRecipeDtoValidator>();
     builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();
     builder.Services.AddScoped<IValidator<McpCreateRecipeRequest>, McpCreateRecipeRequestValidator>();
@@ -323,6 +325,7 @@ try
     app.MapUserPreferencesEndpoints(versionSet);
     app.MapFoodIssuesEndpoints(versionSet);
     app.MapDiaryEndpoints(versionSet);
+    app.MapPortionMeasureEndpoints(versionSet);
     app.MapServiceEndpoints(versionSet);
     app.MapDeviceTokenEndpoints(versionSet);
     app.MapSyncEndpoints(versionSet);

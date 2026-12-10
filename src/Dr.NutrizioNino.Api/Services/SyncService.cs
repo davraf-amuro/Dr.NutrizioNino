@@ -21,8 +21,6 @@ public class SyncService(
     TimeProvider timeProvider,
     ILogger<SyncService> logger)
 {
-    private const int GramsDecimals = 1;
-
     /// <summary>Elenchi piccoli e sempre completi: sezioni attive, unità, nutrienti, marche.</summary>
     public async Task<SyncLookupsDto> GetLookupsAsync(Guid userId, CancellationToken ct)
     {
@@ -147,22 +145,25 @@ public class SyncService(
                     return new SyncItemResultDto(change.Id, SyncItemStatus.Unchanged, null);
                 }
 
-                var (foodId, foodName) = await ResolveFoodAsync(change, ct).ConfigureAwait(false);
+                var newSource = await diaryService.ResolveSourceAsync(change.FoodId, change.RecipeId, change.FoodName, null, provisionalFallback: true, ct).ConfigureAwait(false);
+                await diaryService.EnsureRecipeFreshAsync(newSource.RecipeId, ct).ConfigureAwait(false);
+                var newQuantity = await diaryService.ResolveQuantityAsync(newSource.FoodId, newSource.RecipeId, change.MeasureId, change.MeasureQuantity, change.Grams, lenientMeasure: true, ct).ConfigureAwait(false);
                 var sectionId = await diaryService.ResolveSectionAsync(change.SectionId, change.EatenAt, ct).ConfigureAwait(false);
-                await repository.AddDiaryEntryAsync(
-                    new FoodDiaryEntry
-                    {
-                        Id = change.Id,
-                        UserId = userId,
-                        EatenAt = change.EatenAt,
-                        SectionId = sectionId,
-                        FoodId = foodId,
-                        FoodName = foodName,
-                        Grams = Math.Round(change.Grams, GramsDecimals),
-                        Source = FoodDiarySource.Android,
-                        CreatedAt = UtcNow(),
-                    },
-                    ct).ConfigureAwait(false);
+                var created = new FoodDiaryEntry
+                {
+                    Id = change.Id,
+                    UserId = userId,
+                    EatenAt = change.EatenAt,
+                    SectionId = sectionId,
+                    FoodId = newSource.FoodId,
+                    RecipeId = newSource.RecipeId,
+                    FoodName = newSource.Name,
+                    Source = FoodDiarySource.Android,
+                    CreatedAt = UtcNow(),
+                };
+                DiaryService.ApplyQuantity(created, newQuantity);
+                await diaryService.RefreshSnapshotAsync(created, ct).ConfigureAwait(false);
+                await repository.AddDiaryEntryAsync(created, ct).ConfigureAwait(false);
                 return new SyncItemResultDto(change.Id, SyncItemStatus.Created, null);
             }
 
@@ -192,14 +193,56 @@ public class SyncService(
                 return new SyncItemResultDto(change.Id, SyncItemStatus.Deleted, null);
             }
 
-            // Aggiornamento (anche la riesumazione di una voce cancellata, se il telefono la rimanda più recente)
-            var (newFoodId, newFoodName) = await ResolveFoodAsync(change, ct).ConfigureAwait(false);
+            // Aggiornamento (anche la riesumazione di una voce cancellata, se il telefono la rimanda più recente).
+            // App che non conosce le ricette: invia la voce di ricetta senza FoodId né RecipeId (la vede provvisoria).
+            // Il server conserva la ricetta (e il nome) invece di trasformare la voce in provvisoria.
+            var keepsRecipe = change.FoodId is null && change.RecipeId is null && change.MeasureId is null && existing.RecipeId is not null;
+            var source = keepsRecipe
+                ? new DiaryService.ResolvedSource(null, existing.RecipeId, existing.FoodName)
+                : await diaryService.ResolveSourceAsync(change.FoodId, change.RecipeId, change.FoodName, null, provisionalFallback: true, ct).ConfigureAwait(false);
+            var sourceChanged = source.FoodId != existing.FoodId || source.RecipeId != existing.RecipeId;
+
+            // Ricetta obsoleta: si ricalcola prima di toccare la voce (il ricalcolo salva e svuota il change tracker)
+            if (await diaryService.EnsureRecipeFreshAsync(source.RecipeId, ct).ConfigureAwait(false))
+            {
+                existing = await repository.GetDiaryEntryForSyncAsync(change.Id, ct).ConfigureAwait(false)
+                    ?? throw new DiaryException("The diary entry no longer exists.");
+            }
+
+            var previousGrams = existing.Grams;
+
+            var quantity = await diaryService.ResolveQuantityAsync(source.FoodId, source.RecipeId, change.MeasureId, change.MeasureQuantity, change.Grams, lenientMeasure: true, ct).ConfigureAwait(false);
+
+            // Senza misura (app che non la conosce, o misura non più valida) contano solo i grammi: se sorgente e grammi
+            // sono quelli di prima la misura registrata resta; se cambiano, non descrive più la voce e si azzera.
+            var gramsOnly = quantity.MeasureId is null;
+            var quantityChanged = gramsOnly
+                ? sourceChanged || quantity.Grams != existing.Grams
+                : quantity.Grams != existing.Grams || quantity.MeasureId != existing.MeasureId || quantity.MeasureQuantity != existing.MeasureQuantity;
+            var needsSnapshot = quantityChanged
+                || (existing.NutrientsSnapshotAt is null && (source.FoodId is not null || source.RecipeId is not null));
+
             existing.EatenAt = change.EatenAt;
             existing.SectionId = await diaryService.ResolveSectionAsync(change.SectionId, change.EatenAt, ct).ConfigureAwait(false);
-            existing.FoodId = newFoodId;
-            existing.FoodName = newFoodName;
-            existing.Grams = Math.Round(change.Grams, GramsDecimals);
+            existing.FoodId = source.FoodId;
+            existing.RecipeId = source.RecipeId;
+            existing.FoodName = source.Name;
+            if (!gramsOnly)
+            {
+                DiaryService.ApplyQuantity(existing, quantity);
+            }
+            else if (quantityChanged)
+            {
+                DiaryService.ClearMeasure(existing);
+                existing.Grams = quantity.Grams;
+            }
+
             existing.IsDeleted = false;
+            if (needsSnapshot)
+            {
+                await diaryService.RefreshSnapshotAsync(existing, ct, previousGrams).ConfigureAwait(false);
+            }
+
             await repository.SaveDiaryChangesAsync(ct).ConfigureAwait(false);
             return new SyncItemResultDto(change.Id, SyncItemStatus.Updated, null);
         }
@@ -207,27 +250,6 @@ public class SyncService(
         {
             return Rejected(change.Id, ex.Message);
         }
-    }
-
-    // Con foodId esistente il nome è quello dell'alimento. Se l'alimento non c'è più (cancellato sul PC nel frattempo)
-    // la voce diventa provvisoria con il nome inviato dal telefono; senza nome non c'è modo di registrarla.
-    private async Task<(Guid? FoodId, string FoodName)> ResolveFoodAsync(SyncDiaryChange change, CancellationToken ct)
-    {
-        var typedName = change.FoodName?.Trim();
-        if (change.FoodId is { } id)
-        {
-            var name = await repository.GetFoodNameAsync(id, ct).ConfigureAwait(false);
-            if (name is not null)
-            {
-                return (id, name);
-            }
-
-            return string.IsNullOrEmpty(typedName)
-                ? throw new DiaryException($"Food {id} not found.")
-                : (null, typedName);
-        }
-
-        return (null, typedName!);
     }
 
     private async Task<SyncItemResultDto> CreateRecipeAsync(Guid userId, SyncRecipeCreate recipe, CancellationToken ct)

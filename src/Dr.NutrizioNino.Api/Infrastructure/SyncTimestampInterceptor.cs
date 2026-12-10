@@ -69,6 +69,19 @@ public sealed class SyncTimestampInterceptor : SaveChangesInterceptor
                 case RecipeNutrient rn:
                     recipeIds.Add(rn.RecipeId);
                     break;
+                case PortionMeasure pm:
+                    // Una misura cambia ciò che il telefono mostra dell'alimento o della ricetta
+                    if (pm.FoodId is { } measureFoodId)
+                    {
+                        foodIds.Add(measureFoodId);
+                    }
+
+                    if (pm.RecipeId is { } measureRecipeId)
+                    {
+                        recipeIds.Add(measureRecipeId);
+                    }
+
+                    break;
             }
         }
 

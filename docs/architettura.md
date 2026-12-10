@@ -57,7 +57,7 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D9 | Correzioni dell'audit di sincronizzazione | Cursore keyset al posto di `page`, margine di 5 secondi sul `serverTime`, indice univoco sull'orario delle sezioni, log SQL sensibili solo in Development. Piano 2026-12-05-audit-fix-sync |
 | D10 | Retry su guasti transitori di SQL Server | `EnableRetryOnFailure` sul `DbContext`; le transazioni manuali stanno dentro la execution strategy. Piano 2026-12-05-sql-retry-on-failure |
 | D11 | Diario e foto: app | Nessuna seconda app per il diario: è un ambito di dr-photodrop. Piano 2026-12-01-alimenti-foto-e-diario |
-| D12 | Diario: totali | Nessuno snapshot dei nutrienti nelle voci di diario: i totali si calcolano con la vista `vw_DiaryDailyTotals`, quindi una correzione dell'alimento corregge anche il diario. Piano 2026-12-01-alimenti-foto-e-diario |
+| D12 | Diario: totali | **Sostituita da D27.** In origine nessuno snapshot: i totali si calcolavano dalla vista `vw_DiaryDailyTotals` sui valori correnti dell'alimento, quindi una correzione dell'alimento correggeva anche il diario. Piano 2026-12-01-alimenti-foto-e-diario |
 | D13 | Diario: ora e idempotenza | `EatenAt` è il momento del tocco sul telefono; l'`Id` generato dal telefono è la chiave unica della voce, così i tentativi ripetuti non creano doppioni. Piano 2026-12-01-alimenti-foto-e-diario |
 | D14 | Alimento non ancora nel DB | La voce di diario è provvisoria (`FoodId` nullo, nome a testo libero) e compare nel backoffice come "da riconciliare". Piano 2026-12-01-alimenti-foto-e-diario |
 | D15 | Problemi sugli alimenti | Tabella `FoodIssues`, salvata dal server in `create_food` e `update_food` e dal tool `report_food_issue`; visibile solo nella pagina Problemi per gli amministratori, mai sul telefono. Piano 2026-12-01-alimenti-foto-e-diario |
@@ -72,6 +72,7 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 24 ore e 1 minuto). Piano 2026-06-20-cache-cleanup-service |
 | D25 | Avvio senza database | Un database irraggiungibile non impedisce l'avvio dell'API: stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`. Piano 2026-06-30-db-startup-resilience |
 | D26 | Peso cotto delle ricette | Salvato in grammi in `Recipes.CookedWeightGrams`, non come percentuale di resa; `WeightGrams` resta il peso effettivo letto da tutti. Ricalcolo e clone lo conservano, i nutrienti totali non cambiano. Piano 2026-12-06-peso-cotto-ricette |
+| D27 | Diario: ricette, misure e snapshot | Il diario accetta alimenti e ricette (entità separate, nessun "Item" unificato) con quantità in grammi o in misura casalinga per alimento/ricetta; i nutrienti sono fotografati alla registrazione in `DiaryEntryNutrients` e i totali sommano gli snapshot, per uno storico stabile. Il calcolo sta in un servizio C# (`ItemNutrientCalculator`), non in una vista. Le misure si chiamano "misura" per non confonderle con le unità di misura globali. Android e sincronizzazione delle misure: fase 2. Piano 2026-12-10-misure-ricette-diario |
 
 Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti di pacchetti, struttura delle cartelle, migrazione alle linee guida): non ricostruite una per una, Da verificare.
 
@@ -86,6 +87,9 @@ Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti
 | T5 | Base dei nutrienti (MCP) | Base canonica per 100 g/ml con conversione lato server; controlli di coerenza restituiti come avvisi; alias dei nutrienti risolti nel server. Warroom 2026-11-26 |
 | T6 | Conflitti di sincronizzazione | Il server è l'autorità: perimetro "tutti gli alimenti e le ricette, solo il proprio diario" applicato dall'identità del token, mai da un `userId` nel body. Warroom 2026-12-04 |
 | T7 | Ricalcolo delle ricette | Ricalcolo sincrono nella stessa transazione, senza broker. Warroom 2026-12-01 (piano ricette-modifica-clona) |
+| T8 | Sorgente della voce di diario | Due chiavi esterne `FoodId` / `RecipeId` con CHECK "non entrambi" (scelta di ARCH, BE e DBADMIN) invece di `SourceType` + `SourceId` senza integrità referenziale (proposta di UI/UX). Warroom 2026-12-10 (piano misure-ricette-diario) |
+| T9 | Calcolo dei nutrienti della voce | Servizio C# `ItemNutrientCalculator` invece di una vista SQL (proposta di DBADMIN); decisione dell'utente 2026-12-10 |
+| T10 | App Android e misure | Android in fase 2 (proposta: fase 1); in fase 1 il sync accetta i campi nuovi come opzionali e le app vecchie non perdono dati. Warroom 2026-12-10 |
 
 ### Convenzioni dei pacchetti `dr-*` (C)
 
@@ -131,6 +135,7 @@ Regole che valgono:
 - **Il server decide l'identità.** L'utente è quello del token (`X-Device-Key`, confronto per hash SHA-256 sul DB): un `userId` nel body non esiste. Così il telefono non può scrivere il diario di un altro.
 - **Il push precede il pull.** Le modifiche locali partono per prime, così il pull non le sovrascrive; una voce ancora "da inviare" non viene mai sovrascritta dal pull.
 - **Il push è idempotente.** Diario e ricette hanno l'`Id` generato dal telefono: un tentativo ripetuto dà `unchanged`. Una voce con `modifiedAt` più vecchio della versione del server resta `unchanged` e il telefono rifà il pull del diario.
+- **Le app vecchie non perdono le ricette del diario.** Il pull espone la voce di ricetta con `foodName` giusto e `foodId` nullo (l'app vecchia la vede provvisoria); se la rimanda corretta senza `foodId` né `recipeId`, il server conserva il `RecipeId`. I campi nuovi (`recipeId`, `measureLabel`, `measureQuantity`, `kcal`, e in push `measureId`) sono opzionali e i nutrienti non si accettano mai dal telefono.
 - **Le ricette del telefono sono sempre nuove.** Un `Id` già esistente non viene mai sovrascritto; peso e nutrienti li ricalcola il server; un nome già usato o un alimento inesistente danno `rejected`.
 - **Il cursore keyset evita le pagine che scalano.** Con `Skip` una riga modificata fra due pagine spostava le altre; il cursore `(updatedAt, id)` dell'ultima riga resta valido. `page` è ignorato quando c'è `cursor`.
 - **`serverTime` ha un margine di 5 secondi.** `UpdatedAt` è assegnato al `SaveChanges`, non al commit: senza margine una scrittura lenta potrebbe sfuggire al `since` successivo. La sovrapposizione è innocua perché i merge sono idempotenti.
@@ -185,7 +190,9 @@ Regole che valgono:
 - **Il proprietario è fisso.** Le voci appartengono a `Service:OwnerId`; senza `Service:ApiKey` e `Service:OwnerId` gli endpoint rispondono 401.
 - **La voce è idempotente.** L'`Id` generato dal telefono è la chiave: i tentativi ripetuti non creano doppioni.
 - **L'ora è quella del pasto.** `EatenAt` è l'istante del tocco, non dell'invio: fuori casa la voce può restare in coda per ore.
-- **Alimento sconosciuto = voce provvisoria.** Senza `FoodId` serve il nome a testo libero; la voce si riconcilia dal backoffice.
+- **Alimento sconosciuto = voce provvisoria.** Senza `FoodId` né `RecipeId` serve il nome a testo libero; la voce si riconcilia dal backoffice e **ottiene lo snapshot alla riconciliazione**. Una voce che perde la sorgente per cancellazione **conserva il suo snapshot** e lo scala in proporzione se cambiano i grammi.
+- **I nutrienti si fotografano alla registrazione.** Una voce con alimento o ricetta salva i suoi nutrienti (snapshot) in `DiaryEntryNutrients`; i totali del giorno sommano gli snapshot. Modificare l'alimento o la ricetta non riscrive il passato (vedi `endpoint-diary.md`).
+- **Alimenti, ricette e misure.** Il diario accetta alimenti e ricette, in grammi o in misura casalinga ("2 × cucchiaio (40 g)"); i grammi di una misura li calcola il server (`ItemNutrientCalculator`, vedi `endpoint-measures.md`).
 
 ## 7. Come funziona l'estrazione dei nutrienti da un'immagine
 
@@ -243,7 +250,9 @@ Regole che valgono:
 | `Recipes` | `Id`, `Name`, `WeightGrams` (peso effettivo), `CookedWeightGrams` (facoltativo), `UnitOfMeasureId`, `IsNutritionStale`, `NutrientsCalculatedAt`, `OwnerId`, `UpdatedAt`, `IsDeleted` | filtro globale su `IsDeleted`; indice `IX_Recipes_UpdatedAt` |
 | `RecipeIngredients` | `RecipeId`, `FoodId`, `QuantityGrams` | un alimento in una ricetta non è eliminabile |
 | `Recipes_Nutrients` | `RecipeId`, `NutrientId` | nutrienti ricalcolati dal server |
-| `FoodDiaryEntries` | `Id` (dal client), `UserId`, `EatenAt`, `SectionId`, `FoodId` (nullo = provvisoria), `FoodName`, `Grams`, `Source`, `UpdatedAt`, `IsDeleted` | CHECK su `Source` (`photodrop`, `web`, `android`); indice `(UserId, UpdatedAt)` |
+| `FoodDiaryEntries` | `Id` (dal client), `UserId`, `EatenAt`, `SectionId`, `FoodId` o `RecipeId` (entrambi nulli = provvisoria), `FoodName`, `Grams`, `MeasureId`, `MeasureQuantity`, `MeasureLabel`, `NutrientsSnapshotAt`, `Source`, `UpdatedAt`, `IsDeleted` | CHECK su `Source` (`photodrop`, `web`, `android`); CHECK "non entrambi" su `FoodId`/`RecipeId`; CHECK sulla misura (`MeasureQuantity` > 0); FK `RecipeId` con `ON DELETE SET NULL`; FK `MeasureId` senza `SET NULL` (la cancellazione della misura azzera prima `MeasureId`, etichetta e quantità restano); indice `(UserId, UpdatedAt)` |
+| `DiaryEntryNutrients` | `EntryId`, `NutrientId`, `Quantity` `decimal(12,4)` | PK `(EntryId, NutrientId)`; cancellazione a cascata con la voce; snapshot dei nutrienti della voce ai grammi mangiati |
+| `PortionMeasures` | `Id`, `FoodId` o `RecipeId`, `Name`, `Grams`, `DisplayOrder`, `UpdatedAt` | CHECK: uno solo fra `FoodId` e `RecipeId`; `Grams` > 0; nome unico per alimento e per ricetta (indici univoci filtrati); cancellazione a cascata con la sorgente |
 | `DailySimulationSections` | `Id`, `Name`, `DisplayOrder`, `IsActive`, `StartTime` | indice univoco filtrato su `StartTime` (`StartTime IS NOT NULL AND IsActive = 1`); sezioni globali, non per utente |
 | `DailySimulations`, `DailySimulationEntries`, `DailySimulationEntryNutrients` | `UserId`, `SimulationId`, `SectionId`, `SourceType`, `SourceId`, `QuantityGrams`, `SnapshotAt` | le simulazioni lavorano su una copia delle ricette |
 | `DeviceTokens` | `Id`, `UserId`, `Name`, `TokenHash` (32 byte), `CreatedAt`, `LastUsedAt`, `RevokedAt` | `UQ_DeviceTokens_TokenHash`; indice su `UserId`; cancellazione a cascata con l'utente; al massimo 10 token attivi per utente |
@@ -253,7 +262,7 @@ Regole che valgono:
 | `UserProfileEntries`, `SciaudoneCards` | misurazioni dell'utente e scheda calcolata | `UQ_SciaudoneCards_ProfileEntryId` |
 | Cataloghi: `Brands`, `Categories`, `Nutrients`, `UnitsOfMeasures`, `UnitConversions`, `FoodCategory`, `FoodSupermarket` | chiavi e relazioni dei cataloghi | `UQ` su coppia di unità in `UnitConversions` |
 | `NutrientExtractionCache` | hash immagine, provider, risultato, `CreatedAt` | pulita da `CacheCleanupService` |
-| Viste | `vw_DiaryDailyTotals`, `Foods_Dashboard`, `Recipes_Dashboard` | totali del diario e griglie, calcolati senza snapshot |
+| Viste | `vw_DiaryDailyTotals`, `Foods_Dashboard`, `Recipes_Dashboard` | `vw_DiaryDailyTotals` somma gli snapshot di `DiaryEntryNutrients` (voci non cancellate); le griglie sono calcolate al volo |
 
 ```mermaid
 erDiagram
@@ -269,7 +278,13 @@ erDiagram
     Recipe ||--o{ RecipeIngredient : "RecipeId"
     Recipe ||--o{ RecipeNutrient : "RecipeId"
     Food ||--o{ FoodIssue : "FoodId"
-    Food |o--o{ FoodDiaryEntry : "FoodId nullo = provvisoria"
+    Food |o--o{ FoodDiaryEntry : "FoodId nullo = ricetta o provvisoria"
+    Recipe |o--o{ FoodDiaryEntry : "RecipeId"
+    Food |o--o{ PortionMeasure : "FoodId"
+    Recipe |o--o{ PortionMeasure : "RecipeId"
+    PortionMeasure |o--o{ FoodDiaryEntry : "MeasureId"
+    FoodDiaryEntry ||--o{ DiaryEntryNutrient : "EntryId (snapshot)"
+    Nutrient ||--o{ DiaryEntryNutrient : "NutrientId"
     DailySimulationSection ||--o{ FoodDiaryEntry : "SectionId"
     DailySimulationSection ||--o{ DailySimulationEntry : "SectionId"
     DailySimulation ||--o{ DailySimulationEntry : "SimulationId"
@@ -288,7 +303,8 @@ Note su stati e cancellazione:
 - **Non usa HTTPS verso il telefono.** Scelta dichiarata del piano per la LAN domestica; HTTPS, mDNS e VPN sono fuori perimetro.
 - **Non pubblica l'app Android su store.** L'APK si installa a mano.
 - **Non permette di modificare gli alimenti dal telefono.** Gli alimenti sono in sola lettura; si caricano dalle foto (skill e MCP) o dal web.
-- **Non mette le ricette nel diario.** Una voce di diario si collega solo a un alimento, oppure è provvisoria.
+- **Non annida le ricette.** Una ricetta si compone solo di alimenti; i semilavorati (ricette dentro ricette) sono previsti nella fase 2.
+- **Non sincronizza le misure con il telefono.** L'app Android riceve grammi, etichetta e quantità delle voci, ma non le misure: il selettore con le misure sul telefono è fase 2.
 - **Non mostra il diario di un altro utente.** Il telefono scarica solo il diario dell'utente del token.
 - **Non mostra i problemi sugli alimenti sul telefono.** Stanno solo nella pagina Problemi del backoffice (`Admin`).
 - **Non revoca un JWT già emesso né emette refresh token.** La sessione web scade dopo 8 ore (vedi [authentication.md](authentication.md)); i token dei dispositivi invece si revocano subito.
@@ -308,7 +324,12 @@ Note su stati e cancellazione:
 | Dopo `docker compose up --build` la porta 80 dell'host può arrivare al container sbagliato (Docker Desktop) | Il sito mostra un altro servizio | `docker restart nginx-proxy` |
 | Il margine di 5 secondi fa rileggere righe già viste | Pull con qualche riga ripetuta | Innocuo: i merge sono idempotenti |
 | Le istruzioni di `dr-minimalapi` prescrivono Provider e `Filter.ToExpression()`; il codice usa `DrRepository` | Divergenza fra regola e codice | Da decidere con il team prima di allineare: tocca tutti i gruppi di endpoint |
+| Dal frontend la riconciliazione delle voci provvisorie propone solo alimenti | Una voce provvisoria che è in realtà una ricetta non si riconcilia dalla web app | Fase 2; per ora si registra la voce con la ricetta |
+| Gli errori `400` del diario sono mostrati col testo generico | L'utente non vede il motivo preciso del rifiuto | Fase 2: mostrare il `detail` dell'errore |
+| Le misure di una ricetta sono in grammi fissi anche se cambia il peso finale | Dopo una modifica del peso cotto "1 fetta = 120 g" può non corrispondere più | Aggiornare le misure a mano; avviso previsto in fase 2 |
+| Le misure non sono sincronizzate su Android | L'app non mostra né usa le misure; vede le voci con i grammi risolti | Fase 2 (app Android) |
+| Nessun tool MCP per aggiungere misure a una ricetta | Le misure di una ricetta si creano solo dalla web app | Aggiungerle dalla pagina della ricetta |
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.3 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: tool MCP per le ricette nella sezione 5, proprietario MCP esteso a marche e ricette*
+*Revisione v1.5 — 2026-12-10 21:55 — claude-sonnet-5-5 — decisioni T8-T10 del warroom, limiti noti sulle misure, snapshot alla riconciliazione e alla cancellazione della sorgente*

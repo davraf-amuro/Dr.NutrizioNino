@@ -84,7 +84,7 @@ public sealed class EntryCorrectionsDatabaseTest(ITestOutputHelper output) : IAs
     private static DiaryService NewDiaryService(DrNutrizioNinoContext context)
     {
         var repository = new DrRepository(context);
-        return new DiaryService(repository, new DailySimulationSectionService(repository), new NutritionalTargetService(context), TimeProvider.System, NullLogger<DiaryService>.Instance);
+        return new DiaryService(repository, new RecipeService(repository, NullLogger<RecipeService>.Instance), new DailySimulationSectionService(repository), new NutritionalTargetService(context), TimeProvider.System, NullLogger<DiaryService>.Instance);
     }
 
     [Fact]

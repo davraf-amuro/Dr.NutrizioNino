@@ -35,6 +35,8 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 | `PATCH {id}/quantity` con `recalculate = false` | non toccato: cambiano `weightGrams` e nutrienti; un ricalcolo successivo torna alla ricetta intera |
 | ricetta creata dal telefono (sync) | `null` |
 
+**Misure casalinghe e diario.** Una ricetta può avere misure proprie ("fetta = 120 g"), gestite con `GET/POST recipes/{id}/measures` e `PUT/DELETE measures/{id}` (vedi `endpoint-measures.md`); `RecipeDetailDto` non le contiene. Una ricetta si registra nel diario in grammi o in misura (vedi `endpoint-diary.md`): i grammi sono "come mangiati" e i nutrienti della voce sono calcolati sul peso effettivo, cioè sul peso cotto se presente. Il diario fotografa i nutrienti alla registrazione, quindi modificare la ricetta **non cambia** i giorni già registrati. Le misure hanno grammi fissi, scelti dall'utente: se il peso finale della ricetta cambia molto, vanno riviste a mano (un avviso automatico è previsto nella fase 2).
+
 **Ricette e simulazioni.** Le simulazioni di giornata (`daily-simulations`) hanno una copia propria di nome e nutrienti della ricetta (`SourceName` e `DailySimulationEntryNutrient`): modificare una ricetta con `PUT {id}` **non cambia** le simulazioni già create. Il dettaglio riporta `usageCount`, il numero di simulazioni distinte che contengono la ricetta, usato dalla UI per avvisare prima della modifica. Attenzione: cambiare la quantità di una voce di simulazione (`PUT daily-simulations/{id}/entries/{entryId}`) ricalcola i nutrienti dalla ricetta *attuale* (vedi `endpoint-daily-simulations.md`).
 
 ## 3. Descrizione endpoint
@@ -185,4 +187,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.4 — 2026-12-06 20:21 — claude-opus-5-5 — peso cotto permanente, validatore sul POST*
+*Revisione v1.5 — 2026-12-10 21:48 — claude-sonnet-5-5 — rimando alle misure casalinghe e alla registrazione della ricetta nel diario*

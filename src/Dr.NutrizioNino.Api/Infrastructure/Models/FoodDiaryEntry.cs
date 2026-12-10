@@ -18,6 +18,19 @@ public class FoodDiaryEntry : ISyncTracked
     public Guid? SectionId { get; set; }
     public Guid? FoodId { get; set; }
 
+    /// <summary>Ricetta mangiata; alternativa a <see cref="FoodId"/> (mai entrambi). Entrambi nulli = voce provvisoria.</summary>
+    public Guid? RecipeId { get; set; }
+
+    /// <summary>Misura usata; nulla se la quantità è in grammi o se la misura è stata cancellata (etichetta e quantità restano).</summary>
+    public Guid? MeasureId { get; set; }
+    public decimal? MeasureQuantity { get; set; }
+
+    /// <summary>Copia del nome della misura al momento della registrazione.</summary>
+    public string? MeasureLabel { get; set; }
+
+    /// <summary>Quando sono stati fotografati i nutrienti; nullo per le voci provvisorie.</summary>
+    public DateTime? NutrientsSnapshotAt { get; set; }
+
     /// <summary>Nome dell'alimento al momento della registrazione, oppure testo libero se provvisoria.</summary>
     public string FoodName { get; set; } = null!;
     public decimal Grams { get; set; }
@@ -26,6 +39,9 @@ public class FoodDiaryEntry : ISyncTracked
 
     public virtual DailySimulationSection? Section { get; set; }
     public virtual Food? Food { get; set; }
+    public virtual Recipe? Recipe { get; set; }
+    public virtual PortionMeasure? Measure { get; set; }
+    public virtual ICollection<DiaryEntryNutrient> Nutrients { get; set; } = [];
 }
 
 /// <summary>Valori ammessi per <see cref="FoodDiaryEntry.Source"/> (CHECK CK_FoodDiaryEntries_Source).</summary>

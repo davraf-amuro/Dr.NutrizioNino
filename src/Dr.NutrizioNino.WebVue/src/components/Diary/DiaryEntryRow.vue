@@ -4,23 +4,22 @@
       <n-text depth="3" class="entry-row__time">{{ time }}</n-text>
       <div class="entry-row__name">
         <n-text strong>{{ entry.foodName }}</n-text>
-        <n-tag v-if="!entry.foodId" size="small" type="warning" round>Provvisoria</n-tag>
+        <n-tag v-if="entry.recipeId" size="small" type="info" round>ricetta</n-tag>
+        <n-tag v-else-if="!entry.foodId" size="small" type="warning" round>Provvisoria</n-tag>
       </div>
     </div>
 
     <div class="entry-row__values">
       <template v-if="!editing">
-        <n-text>{{ entry.grams }} g</n-text>
+        <n-text>{{ amountLabel }}</n-text>
         <n-text depth="3">{{ entry.kcal === null ? '— kcal' : `${Math.round(entry.kcal)} kcal` }}</n-text>
       </template>
       <template v-else>
-        <n-input-number
-          v-model:value="draftGrams"
-          :min="1"
-          :max="5000"
-          :show-button="false"
+        <MeasureInput
+          v-model:quantity="draftQuantity"
+          v-model:measure-id="draftMeasureId"
+          :measures="measures"
           class="entry-row__input"
-          aria-label="Grammi"
         />
       </template>
     </div>
@@ -44,31 +43,61 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NButton, NInputNumber, NTag, NText } from 'naive-ui'
+import { NButton, NTag, NText } from 'naive-ui'
+import MeasureInput from '@/components/Measures/MeasureInput.vue'
+import { formatAmount } from '@/core/utils/formatMeasure'
 import { timeKey } from '@/core/utils/dayKey'
-import type { DiaryEntryDto } from '@/Interfaces/diary/DiaryDto'
+import type { DiaryEntryDto, UpdateDiaryEntryRequest } from '@/Interfaces/diary/DiaryDto'
+import type { DiaryItemDto } from '@/Interfaces/diary/DiaryItemDto'
 
-const props = defineProps<{ entry: DiaryEntryDto }>()
+const props = defineProps<{ entry: DiaryEntryDto; items: DiaryItemDto[] }>()
 
 const emit = defineEmits<{
-  'update-grams': [entry: DiaryEntryDto, grams: number]
+  update: [entry: DiaryEntryDto, request: UpdateDiaryEntryRequest]
   delete: [entry: DiaryEntryDto]
 }>()
 
 const editing = ref(false)
-const draftGrams = ref<number | null>(null)
+const draftQuantity = ref<number | null>(null)
+const draftMeasureId = ref<string | null>(null)
 
 const time = computed(() => timeKey(new Date(props.entry.eatenAt)))
-const canSave = computed(() => draftGrams.value !== null && draftGrams.value > 0)
+const amountLabel = computed(() =>
+  formatAmount(props.entry.grams, props.entry.measureLabel, props.entry.measureQuantity)
+)
 
+// Misure della sorgente della voce; le voci provvisorie non ne hanno
+const measures = computed(() => {
+  const { foodId, recipeId } = props.entry
+  const source = foodId
+    ? props.items.find((i) => i.type === 'food' && i.id === foodId)
+    : recipeId
+      ? props.items.find((i) => i.type === 'recipe' && i.id === recipeId)
+      : undefined
+  return source?.measures ?? []
+})
+
+const canSave = computed(() => draftQuantity.value !== null && draftQuantity.value > 0)
+
+// Precompila misura e quantità della voce; se la misura è stata cancellata si riparte dai grammi
 const startEdit = () => {
-  draftGrams.value = props.entry.grams
+  const stillExists = measures.value.some((m) => m.id === props.entry.measureId)
+  if (props.entry.measureId && props.entry.measureQuantity !== null && stillExists) {
+    draftMeasureId.value = props.entry.measureId
+    draftQuantity.value = props.entry.measureQuantity
+  } else {
+    draftMeasureId.value = null
+    draftQuantity.value = props.entry.grams
+  }
   editing.value = true
 }
 
 const save = () => {
-  if (draftGrams.value === null) return
-  emit('update-grams', props.entry, draftGrams.value)
+  if (draftQuantity.value === null) return
+  const request: UpdateDiaryEntryRequest = draftMeasureId.value
+    ? { measureId: draftMeasureId.value, measureQuantity: draftQuantity.value }
+    : { grams: draftQuantity.value }
+  emit('update', props.entry, request)
   editing.value = false
 }
 </script>
@@ -106,11 +135,12 @@ const save = () => {
   display: flex;
   align-items: center;
   gap: 16px;
-  flex: 0 1 180px;
+  flex: 0 1 260px;
 }
 
 .entry-row__input {
-  width: 120px;
+  width: 100%;
+  min-width: 220px;
 }
 
 .entry-row__actions {

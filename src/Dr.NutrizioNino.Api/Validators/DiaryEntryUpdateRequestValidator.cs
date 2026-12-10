@@ -31,6 +31,10 @@ public class DiaryEntryUpdateRequestValidator(TimeProvider timeProvider) : IVali
             DiaryEntryRequestValidator.AddGramsError(errors, grams);
         }
 
+        // In correzione la sorgente può essere quella già registrata; measureQuantity da sola cambia la quantità della misura attuale
+        DiaryEntryRequestValidator.AddSourceAndMeasureErrors(
+            errors, input.FoodId, input.RecipeId, input.MeasureId, input.MeasureQuantity, requireSourceForMeasure: false, quantityNeedsMeasureId: false);
+
         if (input.SectionId == Guid.Empty)
         {
             errors["sectionId"] = ["sectionId must be a valid guid or omitted."];

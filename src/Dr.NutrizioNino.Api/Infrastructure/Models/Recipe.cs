@@ -23,4 +23,7 @@ public class Recipe : ISyncTracked
     public virtual UnitOfMeasure UnitOfMeasure { get; set; } = null!;
     public virtual ICollection<RecipeNutrient> RecipeNutrients { get; set; } = [];
     public virtual ICollection<RecipeIngredient> RecipeIngredients { get; set; } = [];
+
+    /// <summary>Misure casalinghe della ricetta ("fetta = 120 g").</summary>
+    public virtual ICollection<PortionMeasure> Measures { get; set; } = [];
 }

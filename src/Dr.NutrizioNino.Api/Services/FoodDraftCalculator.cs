@@ -6,9 +6,21 @@ using Dr.NutrizioNino.Api.Models;
 
 namespace Dr.NutrizioNino.Api.Services;
 
-/// <summary>Calcoli puri della bozza alimento: unità, base per 100, coerenza dei valori, token di conferma.</summary>
+/// <summary>Misura che il salvataggio della bozza creerà (o salterà, se <see cref="Exists"/>).</summary>
+public sealed record PlannedMeasure(string Name, decimal Grams, string Origin, bool Exists);
+
+/// <summary>Calcoli puri della bozza alimento: unità, base per 100, coerenza dei valori, misure, token di conferma.</summary>
 public static class FoodDraftCalculator
 {
+    /// <summary>Nome della misura proposta dalla porzione stampata sull'etichetta.</summary>
+    public const string LabelServingMeasureName = "porzione (etichetta)";
+
+    public const string MeasureOriginDraft = "draft";
+    public const string MeasureOriginLabel = "label";
+    public const string MeasureOriginSaved = "saved";
+
+    private const int MeasureGramsDecimals = 2;
+
     /// <summary>Nomi dei nutrienti del catalogo usati nei controlli di coerenza.</summary>
     public static class NutrientNames
     {
@@ -181,10 +193,45 @@ public static class FoodDraftCalculator
     }
 
     /// <summary>
+    /// Misure che il salvataggio creerà: quelle indicate nella bozza più, con basis 'perServing', la porzione
+    /// dell'etichetta ("porzione (etichetta)" = servingSize) se nessuna misura (della bozza o già salvata) ha quel peso
+    /// o quel nome. Una misura il cui nome esiste già sull'alimento è segnata <c>Exists</c> e non verrà creata.
+    /// </summary>
+    public static IList<PlannedMeasure> ResolveMeasures(FoodDraft draft, IEnumerable<PortionMeasureDto>? existing)
+    {
+        var saved = (existing ?? []).ToList();
+        var planned = new List<PlannedMeasure>();
+
+        foreach (var m in draft.Measures ?? [])
+        {
+            var name = m.Name.Trim();
+            var exists = saved.Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+            planned.Add(new PlannedMeasure(name, m.Grams, MeasureOriginDraft, exists));
+        }
+
+        if (draft.Basis == NutrientBasis.PerServing
+            && draft.ServingSize is { } serving
+            && serving > 0
+            && serving <= MeasureLimits.MaxGrams)
+        {
+            var sameWeight = planned.Select(p => p.Grams).Concat(saved.Select(e => e.Grams));
+            var sameName = planned.Select(p => p.Name).Concat(saved.Select(e => e.Name));
+            var rounded = Math.Round(serving, MeasureGramsDecimals);
+            if (!sameWeight.Any(g => Math.Round(g, MeasureGramsDecimals) == rounded)
+                && !sameName.Any(n => string.Equals(n, LabelServingMeasureName, StringComparison.OrdinalIgnoreCase)))
+            {
+                planned.Add(new PlannedMeasure(LabelServingMeasureName, rounded, MeasureOriginLabel, false));
+            }
+        }
+
+        return planned;
+    }
+
+    /// <summary>
     /// Token di conferma: HMAC-SHA256 del contenuto che verrà salvato. Cambia se cambia anche un solo valore,
     /// quindi create/update salvano esattamente ciò che l'utente ha visto nella preview.
     /// </summary>
-    public static string ComputeToken(FoodInfo food, Guid? foodId, byte[] key)
+    public static string ComputeToken(FoodInfo food, Guid? foodId, byte[] key, IEnumerable<PlannedMeasure>? measures = null)
     {
         var sb = new StringBuilder();
         sb.Append(foodId?.ToString() ?? "new").Append('|')
@@ -201,6 +248,13 @@ public static class FoodDraftCalculator
             sb.Append(n.NutrientId).Append(':')
               .Append(n.Quantity.ToString("0.###", CultureInfo.InvariantCulture)).Append(':')
               .Append(n.UnitOfMeasureId).Append(';');
+        }
+
+        // Le misure entrano nel token solo se presenti: senza misure il token resta quello di prima.
+        foreach (var m in (measures ?? []).Where(m => !m.Exists).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            sb.Append("|m:").Append(m.Name.ToLowerInvariant()).Append('=')
+              .Append(m.Grams.ToString("0.##", CultureInfo.InvariantCulture));
         }
 
         var mac = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(sb.ToString()));

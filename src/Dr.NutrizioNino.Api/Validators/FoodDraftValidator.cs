@@ -11,6 +11,10 @@ public class FoodDraftValidator : IValidator<FoodDraft>
     private const int MaxNutrients = 60;
     private const decimal MaxServingSize = 10000m;
     private const decimal MaxLabelValue = 100000m;
+    private const int MaxMeasures = 20;
+
+    // Stesse regole (nome, grammi) delle misure create dall'API: nessuna costante duplicata.
+    private static readonly PortionMeasureRequestValidator _measureValidator = new();
 
     public ValidationResult Validate(FoodDraft input)
     {
@@ -66,6 +70,45 @@ public class FoodDraftValidator : IValidator<FoodDraft>
             errors["ids"] = ["Category and supermarket ids must be valid."];
         }
 
+        ValidateMeasures(input.Measures, errors);
+
         return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
+    }
+
+    private static void ValidateMeasures(IList<FoodDraftMeasure>? measures, Dictionary<string, string[]> errors)
+    {
+        if (measures is null || measures.Count == 0)
+        {
+            return;
+        }
+
+        if (measures.Count > MaxMeasures)
+        {
+            errors["measures"] = [$"At most {MaxMeasures} measures."];
+            return;
+        }
+
+        var messages = new List<string>();
+        foreach (var m in measures)
+        {
+            var result = _measureValidator.Validate(new PortionMeasureRequest(m.Name, m.Grams));
+            if (!result.IsValid)
+            {
+                messages.AddRange(result.Errors.SelectMany(e => e.Value).Select(v => $"measures['{m.Name}']: {v}"));
+            }
+        }
+
+        var duplicate = measures
+            .GroupBy(m => m.Name?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+        {
+            messages.Add($"measures: the name '{duplicate.Key}' is given twice.");
+        }
+
+        if (messages.Count > 0)
+        {
+            errors["measures"] = [.. messages];
+        }
     }
 }
