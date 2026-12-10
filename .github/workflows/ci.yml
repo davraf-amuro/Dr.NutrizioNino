@@ -30,11 +30,12 @@ jobs:
       - name: Build
         run: dotnet build Dr.NutrizioNino.sln --configuration Release --no-restore
 
-      # I test di integrazione non girano qui: Dr.NutrizioNino.Api.IntegrationTest
-      # usa WebApplicationFactory<Program> e chiama endpoint reali che leggono da
-      # SQL Server. Senza un database raggiungibile fallirebbero sempre.
-      # Per abilitarli serve un service container SQL Server e una connection
-      # string dedicata passata via ConnectionStrings__DrNutrizioNinoSql.
+      # Solo i test senza database (Trait Category=Unit: validatori, calcoli, logica pura).
+      # Gli altri test di Dr.NutrizioNino.Api.IntegrationTest usano WebApplicationFactory<Program>
+      # o SQL Server e qui fallirebbero sempre: per abilitarli serve un service container
+      # SQL Server e una connection string passata via ConnectionStrings__DrNutrizioNinoSql.
+      - name: Test (unit, senza DB)
+        run: dotnet test test/Dr.NutrizioNino.Api.IntegrationTest --configuration Release --no-build --filter Category=Unit
 
   frontend:
     name: Frontend (Vue 3)

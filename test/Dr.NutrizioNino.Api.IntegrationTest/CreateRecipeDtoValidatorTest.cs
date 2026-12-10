@@ -1,6 +1,7 @@
 using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
 
+[Trait("Category", "Unit")]
 public class CreateRecipeDtoValidatorTest
 {
     private readonly CreateRecipeDtoValidator _validator = new();

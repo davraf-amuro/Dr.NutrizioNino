@@ -1,8 +1,8 @@
 # CI: nome job .NET 11, test senza DB, pulizia repository
 
 Data: 2026-12-02
-Stato: PROPOSTO — punto aperto, da eseguire su richiesta dell'utente
-Branch: da decidere (proposto: plan/ci-net11-test)
+Stato: IN CORSO (approvato dall'utente il 2026-12-10)
+Branch: master (scelta dell'utente, 2026-12-10)
 
 ## Obiettivo
 
@@ -16,12 +16,18 @@ Allineare il workflow CI a .NET 11 e far girare in CI i test che non richiedono 
 
 ## Fasi
 
-- [ ] 1. Branch dedicato da `master`, porta con sé la modifica a `ci.yml`
-- [ ] 2. Individuare i test puri (senza DB): validatori (`*ValidatorTest`, `DiaryValidatorsTest`), `FoodDraftCalculatorTest`; marcarli con `[Trait("Category", "Unit")]` o filtrarli per nome
-- [ ] 3. Step CI `dotnet test --filter Category=Unit --configuration Release --no-build` nel job Backend
-- [ ] 4. Aggiungere `tools/dr-mcp-dbschema/` al `.gitignore`
-- [ ] 5. Verifica: `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes`, `dotnet test --filter Category=Unit` in locale, controllo fine riga
-- [ ] 6. Commit, push, PR verso `master`, check CI verdi
+- [x] 1. Branch: nessuno, si lavora su master (scelta dell'utente); nome job "Backend (.NET 11)" già in master
+- [x] 2. Individuare i test puri (senza DB): validatori (`*ValidatorTest`, `DiaryValidatorsTest`), `FoodDraftCalculatorTest`; marcarli con `[Trait("Category", "Unit")]` o filtrarli per nome
+- [x] 3. Step CI `dotnet test --filter Category=Unit --configuration Release --no-build` nel job Backend
+- [x] 4. ~~Aggiungere `tools/dr-mcp-dbschema/` al `.gitignore`~~ — ⚠️ Divergenza: è un submodule voluto (`.gitmodules`, commit 17fb7e8 → v0.5.0), già tracciato; ignorarlo non ha senso. Nessuna modifica
+- [x] 5. Verifica: `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes`, `dotnet test --filter Category=Unit` in locale, controllo fine riga
+- [ ] 6. Commit e push su `master`, check CI verdi
+
+## Note di esecuzione (2026-12-10)
+- `[Trait("Category", "Unit")]` su 11 classi senza DB: CreateRecipeDtoValidatorTest, DiaryValidatorsTest, FoodDraftCalculatorTest, McpCreateRecipeValidatorTest, ReportFoodIssueValidatorTest, SectionClockTest, SyncValidatorsTest, UpdateRecipeValidatorTest, SyncKeysetTest, SyncServerTimeTest, ExtractNutrientsValidatorTest (nuovo).
+- Step CI `Test (unit, senza DB)` dopo la build Release.
+- Locale: `dotnet test ... --configuration Release --no-build --filter Category=Unit` → 0 (157/157); `dotnet format Dr.NutrizioNino.sln --verify-no-changes` → 0.
+- Verifica isolata (opus, 2026-12-10): le 11 classi `Category=Unit` non usano DB né `WebApplicationFactory`, nessun fixture di assembly; step CI dopo la build Release con `--no-build`, filtro corretto. Rieseguito: `dotnet build Dr.NutrizioNino.sln --configuration Release` → 0; `dotnet test test/Dr.NutrizioNino.Api.IntegrationTest --configuration Release --no-build --filter Category=Unit` → 0 (157/157). Restano aperti fase 6 e criterio "test in CI verdi" (dopo la push).
 
 ## Perimetro negativo
 
@@ -30,6 +36,6 @@ Allineare il workflow CI a .NET 11 e far girare in CI i test che non richiedono 
 
 ## Criteri di verifica
 
-- [ ] Job CI chiamato "Backend (.NET 11)"
+- [x] Job CI chiamato "Backend (.NET 11)"
 - [ ] Test unitari eseguiti in CI e verdi, test con DB esclusi
-- [ ] `tools/dr-mcp-dbschema` ignorato da git
+- [x] ~~`tools/dr-mcp-dbschema` ignorato da git~~ — non applicabile: submodule voluto

@@ -4,6 +4,7 @@ using Dr.NutrizioNino.Api.Services;
 namespace Dr.NutrizioNino.Api.IntegrationTest;
 
 /// <summary>Margine del serverTime dei pull: logica pura con orologio fittizio, senza database.</summary>
+[Trait("Category", "Unit")]
 public sealed class SyncServerTimeTest
 {
     [Fact]

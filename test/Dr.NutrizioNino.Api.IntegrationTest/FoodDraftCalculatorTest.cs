@@ -4,6 +4,7 @@ using Dr.NutrizioNino.Api.Services;
 using Dr.NutrizioNino.Api.Validators;
 using Names = Dr.NutrizioNino.Api.Services.FoodDraftCalculator.NutrientNames;
 
+[Trait("Category", "Unit")]
 public class FoodDraftCalculatorTest
 {
     private static readonly byte[] _key = [1, 2, 3, 4, 5, 6, 7, 8];

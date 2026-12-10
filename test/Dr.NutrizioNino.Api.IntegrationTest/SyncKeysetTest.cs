@@ -7,6 +7,7 @@ namespace Dr.NutrizioNino.Api.IntegrationTest;
 /// Cursore keyset dei pull di sync: formato, parsing e validazione. La paginazione su DB reale è in
 /// <see cref="SyncKeysetDatabaseTest"/>.
 /// </summary>
+[Trait("Category", "Unit")]
 public class SyncKeysetTest
 {
     private static readonly Guid _id = Guid.Parse("3f2b8c1e-0000-4000-8000-000000000001");

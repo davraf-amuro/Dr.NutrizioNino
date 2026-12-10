@@ -182,7 +182,7 @@ public class VisionExtractionService(
                 // Valore 0 = quantità non letta dall'OCR: resta IncompleteMatch anche con unità valida.
                 if (!string.IsNullOrEmpty(r.Unit) && r.Value != 0)
                 {
-                    if (string.IsNullOrEmpty(matched.CanonicalUnit) || matched.CanonicalUnit == r.Unit)
+                    if (string.IsNullOrEmpty(matched.CanonicalUnit) || string.Equals(matched.CanonicalUnit, r.Unit, StringComparison.OrdinalIgnoreCase))
                     {
                         status = ExtractionStatus.Matched;
                     }

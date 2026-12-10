@@ -1,6 +1,7 @@
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Validators;
 
+[Trait("Category", "Unit")]
 public class DiaryValidatorsTest
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);

@@ -2,6 +2,7 @@ using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
 
+[Trait("Category", "Unit")]
 public class McpCreateRecipeValidatorTest
 {
     private readonly McpCreateRecipeRequestValidator _validator = new();

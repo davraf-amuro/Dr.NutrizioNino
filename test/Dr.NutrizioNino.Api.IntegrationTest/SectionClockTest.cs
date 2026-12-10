@@ -7,6 +7,7 @@ namespace Dr.NutrizioNino.Api.IntegrationTest;
 /// Regola di deduzione della sezione dall'ora (SectionClock). Gli stessi casi sono in SectionPickerTest dell'app
 /// Android: server e telefono devono proporre la stessa sezione.
 /// </summary>
+[Trait("Category", "Unit")]
 public class SectionClockTest
 {
     private static readonly IList<SimulationSectionDto> _sections =

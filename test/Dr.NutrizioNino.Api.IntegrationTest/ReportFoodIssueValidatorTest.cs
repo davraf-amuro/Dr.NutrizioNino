@@ -1,6 +1,7 @@
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Validators;
 
+[Trait("Category", "Unit")]
 public class ReportFoodIssueValidatorTest
 {
     private readonly ReportFoodIssueRequestValidator _validator = new();

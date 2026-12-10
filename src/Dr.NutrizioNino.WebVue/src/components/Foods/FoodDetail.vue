@@ -109,7 +109,7 @@
       <n-space size="small" align="center" style="margin-bottom: 8px; flex-wrap: wrap">
         <LlmProviderSelect v-model="selectedProviderKey" :disabled="isExtracting" />
 
-        <n-button size="small" :loading="isExtracting" @click="triggerImagePaste">
+        <n-button size="small" :loading="isExtracting" aria-label="Incolla immagine etichetta dagli appunti" @click="triggerImagePaste">
           📋 Incolla
         </n-button>
 
@@ -133,16 +133,6 @@
           🔄 Rivaluta
         </n-button>
 
-        <n-button
-          v-if="pastedImageUrl"
-          size="small"
-          quaternary
-          @click="openImageInNewWindow"
-          aria-label="Apri immagine etichetta in nuova finestra"
-        >
-          🔍 Apri immagine
-        </n-button>
-
         <!-- Cronometro semaforo -->
         <n-space v-if="isExtracting" align="center" size="small">
           <span
@@ -159,7 +149,11 @@
       <!-- Anteprima immagine + JSON raw Ollama (affiancati) -->
       <n-space v-if="pastedImageUrl" align="start" size="medium" style="margin-bottom: 12px">
         <div style="max-width: 200px">
-          <img :src="pastedImageUrl" alt="Etichetta" style="max-width: 100%; border-radius: 6px; border: 1px solid #ddd" />
+          <n-image
+            :src="pastedImageUrl"
+            alt="Etichetta"
+            :img-props="{ style: 'max-width: 100%; border-radius: 6px; border: 1px solid #ddd' }"
+          />
         </div>
 
         <n-collapse v-if="lastRawJson" style="max-width: 360px; font-size: 12px">
@@ -225,6 +219,7 @@ import {
   NGi,
   NGrid,
   NH3,
+  NImage,
   NInput,
   NInputGroup,
   NInputNumber,
@@ -432,10 +427,6 @@ const cancelExtraction = () => {
   isExtracting.value = false
 }
 
-const openImageInNewWindow = () => {
-  if (pastedImageUrl.value) window.open(pastedImageUrl.value, '_blank')
-}
-
 const handleImageExtraction = async (base64: string, mediaType: string) => {
   isExtracting.value = true
   extractionConversions.value = []
@@ -487,6 +478,19 @@ const handleImageExtraction = async (base64: string, mediaType: string) => {
   }
 }
 
+// Legge il file/blob come data URL, aggiorna anteprima e stato immagine, poi avvia l'estrazione AI
+const loadImageFromFile = (file: File | Blob, mediaType: string) => {
+  const reader = new FileReader()
+  reader.onload = async () => {
+    const dataUrl = reader.result as string
+    pastedImageUrl.value = dataUrl
+    pastedImageBase64.value = dataUrl.split(',')[1]
+    pastedMediaType.value = mediaType
+    await handleImageExtraction(pastedImageBase64.value!, mediaType)
+  }
+  reader.readAsDataURL(file)
+}
+
 const reanalyze = async () => {
   if (!pastedImageBase64.value) return
   await handleImageExtraction(pastedImageBase64.value, pastedMediaType.value)
@@ -525,15 +529,7 @@ const triggerImagePaste = () => {
       const imageType = item.types.find((t) => t.startsWith('image/'))
       if (!imageType) continue
       const blob = await item.getType(imageType)
-      const reader = new FileReader()
-      reader.onload = async () => {
-        const dataUrl = reader.result as string
-        pastedImageUrl.value = dataUrl
-        pastedImageBase64.value = dataUrl.split(',')[1]
-        pastedMediaType.value = imageType
-        await handleImageExtraction(pastedImageBase64.value!, imageType)
-      }
-      reader.readAsDataURL(blob)
+      loadImageFromFile(blob, imageType)
       break
     }
   }).catch(() => {
@@ -541,15 +537,7 @@ const triggerImagePaste = () => {
       document.removeEventListener('paste', handler)
       const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'))
       if (!file) return
-      const reader = new FileReader()
-      reader.onload = async () => {
-        const dataUrl = reader.result as string
-        pastedImageUrl.value = dataUrl
-        pastedImageBase64.value = dataUrl.split(',')[1]
-        pastedMediaType.value = file.type
-        await handleImageExtraction(pastedImageBase64.value!, file.type)
-      }
-      reader.readAsDataURL(file)
+      loadImageFromFile(file, file.type)
     }
     document.addEventListener('paste', handler, { once: true })
   })
@@ -565,15 +553,7 @@ const onFileSelected = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
 
-  const reader = new FileReader()
-  reader.onload = async () => {
-    const dataUrl = reader.result as string
-    pastedImageUrl.value = dataUrl
-    pastedImageBase64.value = dataUrl.split(',')[1]
-    pastedMediaType.value = file.type
-    await handleImageExtraction(pastedImageBase64.value!, file.type)
-  }
-  reader.readAsDataURL(file)
+  loadImageFromFile(file, file.type)
 
   // Reset per permettere di ricaricare lo stesso file consecutivamente
   ;(e.target as HTMLInputElement).value = ''

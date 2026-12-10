@@ -190,6 +190,7 @@ try
     builder.Services.AddScoped<IValidator<AddProfileEntryRequest>, AddProfileEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<FoodDraft>, FoodDraftValidator>();
     builder.Services.AddScoped<IValidator<ReportFoodIssueRequest>, ReportFoodIssueRequestValidator>();
+    builder.Services.AddScoped<IValidator<ExtractNutrientsRequest>, ExtractNutrientsRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryRequest>, DiaryEntryRequestValidator>();
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();

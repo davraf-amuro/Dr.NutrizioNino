@@ -65,7 +65,7 @@ Body:
 { "base64Image": "<immagine in base64>", "providerKey": "ollama", "mediaType": "image/jpeg" }
 ```
 
-- `base64Image` e `providerKey` sono obbligatori: se vuoti o solo spazi la risposta è `400` con corpo `{ "error": "..." }` (non `ProblemDetails`). `mediaType` vale `image/jpeg` se omesso.
+- `base64Image` e `providerKey` sono obbligatori (`ExtractNutrientsRequestValidator`): se vuoti o solo spazi, o se `base64Image` supera 14.000.000 caratteri (circa 10 MB di immagine), la risposta è `400` `ValidationProblem` con gli errori per campo (`base64Image`, `providerKey`). `mediaType` vale `image/jpeg` se omesso e non ha regole.
 - `providerKey` è una delle chiavi di `GET /api/v1/vision/providers` (vedi `endpoint-vision.md`). Una chiave sconosciuta ricade su `ollama`.
 - Se l'estrazione non produce nutrienti (immagine non riconosciuta, risposta vuota o errore del provider) la risposta è `422`: `Etichetta non riconosciuta. Verifica che l'immagine sia una tabella nutrizionale.` Le estrazioni senza nutrienti non entrano in cache.
 - `ExtractionResultDto`: `nutrients` (`name`, `value`, `unit`, `convertedValue`, `canonicalUnit`, `matchedNutrientId`, `confidenceScore`, `status`) e `rawJson`. `status` vale `Matched`, `IncompleteMatch` o `Unrecognized`.
@@ -128,4 +128,4 @@ flowchart LR
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http` e `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.3 — 2026-12-05 19:55 — claude-sonnet-5-5 — limite di frequenza dichiarato come globale, non per utente*
+*Revisione v1.4 — 2026-12-10 20:56 — claude-opus-5-5 — `extract-nutrients`: 400 come `ValidationProblem` dal validator, tetto di circa 10 MB all'immagine*

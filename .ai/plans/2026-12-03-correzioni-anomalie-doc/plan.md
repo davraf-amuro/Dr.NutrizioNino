@@ -1,7 +1,7 @@
 # Correzioni delle anomalie emerse dalla riscrittura della documentazione
 
 Data: 2026-12-03
-Stato: IN CORSO (approvato dall'utente il 2026-12-10; codice in master eb7f8fb, manca solo la prova a mano della fase 6)
+Stato: COMPLETATO (2026-12-10)
 Branch: plan/correzioni-anomalie (worktree isolato del subagente, da origin/master a414269)
 Origine: note di esecuzione di `.ai/plans/2026-12-02-riscrittura-documentazione/plan.md`
 
@@ -31,7 +31,7 @@ Non è un'anomalia: `usageCount` non conta le simulazioni con ricetta eliminata 
 - [x] 3. Status: messaggio generico + log dell'eccezione in `DatabaseStartupService.cs` — `LastError = UnreachableMessage` sempre, `LogError`/`LogWarning` con eccezione e placeholder `{ExceptionType}`, `{TimedOut}`
 - [x] 4. Documenti: `docs/endpoint-diary.md`, `docs/endpoint-daily-simulations.md`, `docs/endpoint-status.md` (togliere le note di anomalia, descrivere il comportamento nuovo, versione nel footer) — diary v1.3, daily-simulations v1.3, status v1.2
 - [x] 5. Verifica: `dotnet build Dr.NutrizioNino.sln`, `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes`, `dotnet test`, controllo fine riga — 2026-12-10: build → 0 (0 errori); format → 0; `dotnet test test/Dr.NutrizioNino.Api.IntegrationTest` → 0 (242/242; nel worktree serve `appsettings.local.json`, copiato solo per il test e rimosso); fine riga pulito
-- [ ] 6. Container `api` ricostruito; prova manuale: cambio quantità in una simulazione con ricetta modificata — 2026-12-10: container ricostruito da master eb7f8fb, healthy, `GET /api/v1/status` ok; prova a mano a cura dell'utente
+- [x] 6. Container `api` ricostruito; prova manuale: cambio quantità in una simulazione con ricetta modificata — 2026-12-10: container ricostruito da master eb7f8fb, healthy, `GET /api/v1/status` ok; prova a mano confermata dall'utente (2026-12-10)
 
 Fasi 1-3 toccano file disgiunti: eseguibili in parallelo da sub-agenti (sonnet), fase 4 dopo.
 
