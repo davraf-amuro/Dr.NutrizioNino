@@ -1,7 +1,7 @@
 # Piano: app Android di Dr.NutrizioNino con sincronizzazione in Wi-Fi di casa
 Brief: [briefs/20261204-01.md](../../../briefs/20261204-01.md)
 Data: 2026-12-04
-Stato: IN CORSO (approvato dall'utente il 2026-12-04)
+Stato: COMPLETATO (approvato dall'utente il 2026-12-04; prova dal telefono confermata il 2026-12-10)
 Branch: plan/app-android (da master, scelta utente)
 
 ## Obiettivo
@@ -95,7 +95,7 @@ App Android offline-first, versione ridotta di Dr.NutrizioNino: alimenti in cons
 - **Verifica**: ricetta creata offline compare sul web con nutrienti ricalcolati dal server; modifica di una ricetta del PC crea una copia, l'originale resta intatto
 
 ### Fase 7: Documentazione
-- **Stato**: [ ]
+- **Stato**: [x] uscita con la v1.3.0 (commit b7ac0ef): `docs/endpoint-sync.md`, `docs/endpoint-device-tokens.md`, `docs/card-Dr.NutrizioNino.Android.md`, onboarding, architettura
 - **Dipende da**: 4, 6
 - **Azione**: `/dr-professor` — endpoint di sync, guida all'app (installazione APK, token, sincronizzazione), architettura, onboarding (cartella Android)
 - **Verifica**: documenti con footer di revisione
@@ -113,10 +113,10 @@ App Android offline-first, versione ridotta di Dr.NutrizioNino: alimenti in cons
 Fasi 1–4 (backend) in serie nella sessione. Fase 5 a un agente dedicato appena il contratto DTO della Fase 2 è fissato: file disgiunti (`src/Dr.NutrizioNino.Android/`). Su Copilot/Codex: tutto in serie.
 
 ## Criteri di verifica finale
-- [ ] Gate di push: `dotnet format` sul progetto API → exit 0; `npm run lint` frontend → exit 0; build Gradle dell'app → exit 0
-- [ ] Test di integrazione nuovi e esistenti verdi
-- [ ] Nessun endpoint di sync accessibile senza token valido; diario sempre filtrato dall'identità del token
-- [ ] Endpoint `diary/*` e `service/*` di photodrop invariati e funzionanti
-- [ ] Flusso M1 e M2 provati dal telefono (prova dell'utente)
-- [ ] Nessuna credenziale committata (token solo come hash nel DB, indirizzo e token sul telefono nelle impostazioni)
-- [ ] Fine riga LF sui file nuovi
+- [x] Gate di push: `dotnet format` sul progetto API → exit 0; `npm run lint` frontend → exit 0; build Gradle dell'app → exit 0 — 2026-12-10 su a414269: `dotnet format src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.csproj --verify-no-changes` → 0; `npm run lint` → 0; `gradlew assembleDebug testDebugUnitTest lint` → 0
+- [x] Test di integrazione nuovi e esistenti verdi — `dotnet test test/Dr.NutrizioNino.Api.IntegrationTest` → 0 (238 superati)
+- [x] Nessun endpoint di sync accessibile senza token valido; diario sempre filtrato dall'identità del token — gruppo `api/v1/sync` con `RequireAuthorization(DeviceKeyAuthenticationHandler.PolicyName)`, `SyncAuthorizationTest` verde
+- [x] Endpoint `diary/*` e `service/*` di photodrop invariati e funzionanti — `ServiceAndDiaryAuthorizationTest` verde (54 test di autorizzazione)
+- [x] Flusso M1 e M2 provati dal telefono (confermato dall'utente il 2026-12-10)
+- [x] Nessuna credenziale committata (token solo come hash nel DB, indirizzo e token sul telefono nelle impostazioni) — `git grep` di chiavi letterali: nessun risultato
+- [x] Fine riga LF sui file nuovi — controllo index: zero righe
