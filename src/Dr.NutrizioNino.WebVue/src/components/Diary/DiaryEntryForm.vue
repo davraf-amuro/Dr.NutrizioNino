@@ -29,7 +29,7 @@
       <div class="entry-form__row">
         <n-form-item label="Sezione" class="entry-form__cell">
           <n-select
-            v-model:value="sectionId"
+            v-model:value="selectedSectionId"
             :options="sectionOptions"
             clearable
             placeholder="Automatica dall'ora"
@@ -79,6 +79,8 @@ const props = defineProps<{
   items: DiaryItemDto[]
   sections: SimulationSectionDto[]
   isSubmitting: boolean
+  /** Sezione preselezionata dall'esterno (es. bottone + sulla riga sezione) */
+  sectionId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -91,8 +93,15 @@ const selectedItem = ref<DiaryItemDto | null>(null)
 const foodName = ref('')
 const quantity = ref<number | null>(null)
 const measureId = ref<string | null>(null)
-const sectionId = ref<string | null>(null)
+const selectedSectionId = ref<string | null>(null)
 const time = ref(timeKey(new Date()))
+
+watch(
+  () => props.sectionId,
+  (value) => {
+    if (value) selectedSectionId.value = value
+  }
+)
 
 const sectionOptions = computed(() => props.sections.map((s) => ({ label: s.name, value: s.id })))
 
@@ -124,7 +133,7 @@ const submit = () => {
     foodId: item?.type === 'food' ? item.id : null,
     recipeId: item?.type === 'recipe' ? item.id : null,
     foodName: mode.value === 'text' ? foodName.value.trim() : null,
-    sectionId: sectionId.value
+    sectionId: selectedSectionId.value
   }
   // Con misura il server calcola i grammi: inviamo solo misura e quantità
   if (measureId.value) {

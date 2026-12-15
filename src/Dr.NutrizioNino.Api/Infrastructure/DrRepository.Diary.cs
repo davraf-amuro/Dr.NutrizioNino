@@ -178,6 +178,23 @@ public partial class DrRepository
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    /// <summary>
+    /// Valori snapshot (<c>DiaryEntryNutrients</c>) delle voci non cancellate dell'utente nel giorno locale di <c>EatenAt</c>
+    /// (stesso filtro di <see cref="GetDiaryDayAsync"/>): una riga per voce e nutriente. Le voci provvisorie non ne hanno.
+    /// </summary>
+    public async Task<IList<DiaryEntryNutrientValueDto>> GetDiaryDayValuesAsync(Guid userId, DateOnly day, CancellationToken ct = default)
+    {
+        var start = day.ToDateTime(TimeOnly.MinValue);
+        var end = start.AddDays(1);
+
+        // Voci del giorno dell'utente (il filtro globale esclude le cancellate); un join per leggere gli snapshot, una sola query
+        return await drContext.FoodDiaryEntries!.AsNoTracking()
+            .Where(e => e.UserId == userId && e.EatenAt.DateTime >= start && e.EatenAt.DateTime < end)
+            .SelectMany(e => e.Nutrients, (e, n) => new DiaryEntryNutrientValueDto(e.Id, n.NutrientId, n.Quantity))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>Nome e ordine di visualizzazione (<c>DisplayOrder</c>, lo stesso del diario) delle sezioni indicate, anche non attive.</summary>
     public async Task<IList<DiarySectionInfo>> GetDiarySectionInfosAsync(IReadOnlyCollection<Guid> sectionIds, CancellationToken ct = default) =>
         await drContext.DailySimulationSections!.AsNoTracking()

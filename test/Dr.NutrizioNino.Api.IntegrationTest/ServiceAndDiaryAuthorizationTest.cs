@@ -29,6 +29,7 @@ public class ServiceAndDiaryAuthorizationTest(WebApplicationFactory<Program> fac
         { "POST", $"api/v1/food-issues/{AnyId}/resolve" },
         { "GET", $"api/v1/diary?day={AnyDay}" },
         { "GET", $"api/v1/diary/totals?day={AnyDay}" },
+        { "GET", $"api/v1/diary/day?day={AnyDay}" },
         { "GET", "api/v1/diary/unresolved" },
         { "GET", $"api/v1/diary/days?from={AnyDay}&to={AnyDay}" },
         { "GET", $"api/v1/diary/analysis?days={AnyDay}" },

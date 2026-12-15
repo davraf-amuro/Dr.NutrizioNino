@@ -1,3 +1,5 @@
+import type { DiaryAnalysisNutrientDto } from '@/Interfaces/diary/DiaryAnalysisDto'
+
 export interface DiaryEntryDto {
   id: string
   eatenAt: string
@@ -55,4 +57,20 @@ export interface UpdateDiaryEntryRequest {
   measureQuantity?: number
   sectionId?: string | null
   eatenAt?: string
+}
+
+/** Quantità di un nutriente per una voce, dallo snapshot (già riferita ai grammi mangiati) */
+export interface DiaryEntryNutrientValueDto {
+  entryId: string
+  nutrientId: string
+  quantity: number
+}
+
+/** Risposta di GET diary/day: le voci provvisorie non hanno valori */
+export interface DiaryDayDetailDto {
+  day: string
+  entries: DiaryEntryDto[]
+  nutrients: DiaryAnalysisNutrientDto[]
+  values: DiaryEntryNutrientValueDto[]
+  target: DiaryTargetDto | null
 }

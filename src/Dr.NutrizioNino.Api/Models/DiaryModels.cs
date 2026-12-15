@@ -109,6 +109,20 @@ public sealed record DiaryAnalysisDto(
     DiaryTargetDto? Target,
     IList<DiaryAnalysisDayDto> Days);
 
+/// <summary>Quantità di un nutriente per una voce del diario, dallo snapshot (già riferita ai grammi mangiati).</summary>
+public sealed record DiaryEntryNutrientValueDto(Guid EntryId, Guid NutrientId, decimal Quantity);
+
+/// <summary>
+/// Risposta di GET diary/day: voci del giorno in ordine di orario, nutrienti presenti negli snapshot (ordine della scheda),
+/// valori per voce e fabbisogno. Le voci provvisorie non hanno valori.
+/// </summary>
+public sealed record DiaryDayDetailDto(
+    DateOnly Day,
+    IList<DiaryEntryDto> Entries,
+    IList<DiaryAnalysisNutrientDto> Nutrients,
+    IList<DiaryEntryNutrientValueDto> Values,
+    DiaryTargetDto? Target);
+
 /// <summary>Voce di un elenco di scelta con un dettaglio facoltativo (es. la marca di un alimento).</summary>
 public sealed record FoodLookupDto(Guid Id, string Name, string? Detail);
 

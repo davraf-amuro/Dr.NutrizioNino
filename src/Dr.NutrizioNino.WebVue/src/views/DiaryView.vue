@@ -1,123 +1,101 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { NAlert, NButton, NCard, NEmpty, NSpace, useDialog, useMessage } from 'naive-ui'
-import DiaryDaySelector from '@/components/Diary/DiaryDaySelector.vue'
-import DiaryEntryForm from '@/components/Diary/DiaryEntryForm.vue'
-import DiaryEntryRow from '@/components/Diary/DiaryEntryRow.vue'
-import DiaryTotalsPanel from '@/components/Diary/DiaryTotalsPanel.vue'
-import DiaryUnresolvedList from '@/components/Diary/DiaryUnresolvedList.vue'
-import { todayKey } from '@/core/utils/dayKey'
-import { formatAmount } from '@/core/utils/formatMeasure'
-import type {
-  CreateDiaryEntryRequest,
-  DiaryEntryDto,
-  UpdateDiaryEntryRequest
-} from '@/Interfaces/diary/DiaryDto'
-import { useDiary } from '@/modules/diary/composables/useDiary'
-import { useDiaryItems } from '@/modules/diary/composables/useDiaryItems'
+import { NAlert, NButton, NCard, NDatePicker, NSpace, NSpin, useMessage } from 'naive-ui'
+import DiaryDayDetail from '@/components/Diary/DiaryDayDetail.vue'
+import DiaryDaysList from '@/components/Diary/DiaryDaysList.vue'
+import { parseDayKey, toDayKey, todayKey } from '@/core/utils/dayKey'
+import { MAX_RANGE_DAYS, useDiaryDays } from '@/modules/diary/composables/useDiaryDays'
 
-const dialog = useDialog()
+const MS_PER_DAY = 86_400_000
+
 const message = useMessage()
-const {
-  day,
-  unresolved,
-  sections,
-  groups,
-  totalRows,
-  isLoading,
-  errorMessage,
-  loadSections,
-  loadDay,
-  loadUnresolved,
-  setDay,
-  shiftDay,
-  addEntry,
-  editEntry,
-  removeEntry,
-  reconcile
-} = useDiary()
-const { items, foodOptions, loadItems } = useDiaryItems()
+const { from, to, sortedDays, target, isLoading, errorMessage, loadDays, setRange } = useDiaryDays()
 
-const handleAdd = async (request: CreateDiaryEntryRequest) => {
-  if (await addEntry(request)) message.success('Voce aggiunta.')
+const currentDay = ref<string | null>(null)
+const showNew = ref(false)
+const newDay = ref<number>(parseDayKey(todayKey()).getTime())
+
+const rangeValue = (): [number, number] => [
+  parseDayKey(from.value).getTime(),
+  parseDayKey(to.value).getTime()
+]
+
+const handleRange = async (value: [number, number] | null) => {
+  if (!value) return
+  const [start, end] = value
+  if ((end - start) / MS_PER_DAY + 1 > MAX_RANGE_DAYS) {
+    message.warning(`L'intervallo può coprire al massimo ${MAX_RANGE_DAYS} giorni.`)
+    return
+  }
+  await setRange(toDayKey(new Date(start)), toDayKey(new Date(end)))
 }
 
-const handleUpdate = async (entry: DiaryEntryDto, request: UpdateDiaryEntryRequest) => {
-  if (await editEntry(entry.id, request)) message.success('Voce aggiornata.')
+const openDay = (day: string) => {
+  currentDay.value = day
+  showNew.value = false
 }
 
-const handleDelete = (entry: DiaryEntryDto) => {
-  dialog.warning({
-    title: 'Conferma eliminazione',
-    content: `Eliminare "${entry.foodName}" (${formatAmount(entry.grams, entry.measureLabel, entry.measureQuantity)}) dal diario?`,
-    positiveText: 'Elimina',
-    negativeText: 'Annulla',
-    onPositiveClick: async () => {
-      if (await removeEntry(entry.id)) message.success('Voce eliminata.')
-    }
-  })
+const handleOpenNew = () => {
+  if (newDay.value) openDay(toDayKey(new Date(newDay.value)))
 }
 
-const handleReconcile = async (entry: DiaryEntryDto, foodId: string) => {
-  if (await reconcile(entry.id, foodId)) message.success('Voce associata all\'alimento.')
+const handleClose = async () => {
+  currentDay.value = null
+  await loadDays()
 }
 
-onMounted(async () => {
-  await Promise.all([loadSections(), loadItems(), loadDay(), loadUnresolved()])
-})
+onMounted(loadDays)
 </script>
 
 <template>
   <n-space vertical size="large" class="diary-page">
     <n-card title="Diario" size="large">
       <template #header-extra>
-        <router-link :to="{ name: 'diary-analysis' }" custom v-slot="{ navigate }">
-          <n-button secondary @click="navigate">Analisi</n-button>
-        </router-link>
+        <n-space size="small">
+          <n-button
+            v-if="!currentDay && !showNew"
+            type="primary"
+            @click="showNew = true"
+          >
+            Nuova giornata
+          </n-button>
+          <router-link :to="{ name: 'diary-analysis' }" custom v-slot="{ navigate }">
+            <n-button secondary @click="navigate">Analisi</n-button>
+          </router-link>
+        </n-space>
       </template>
-      <n-space vertical size="large">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
+
+      <n-space vertical size="medium">
+        <n-alert v-if="errorMessage && !currentDay" type="error" :show-icon="true" :bordered="false">
           {{ errorMessage }}
         </n-alert>
 
-        <DiaryDaySelector
-          :day="day"
-          @shift="shiftDay"
-          @today="setDay(todayKey())"
-          @select="setDay"
-        />
-
-        <DiaryTotalsPanel :rows="totalRows" />
-
-        <DiaryUnresolvedList
-          v-if="unresolved.length"
-          :entries="unresolved"
-          :food-options="foodOptions"
-          @reconcile="handleReconcile"
-        />
-
-        <section v-for="group in groups" :key="group.id ?? 'none'" class="diary-section">
-          <h3 class="diary-section__title">{{ group.name }}</h3>
-          <DiaryEntryRow
-            v-for="entry in group.entries"
-            :key="entry.id"
-            :entry="entry"
-            :items="items"
-            @update="handleUpdate"
-            @delete="handleDelete"
+        <n-space v-if="showNew && !currentDay" size="small" align="center">
+          <n-date-picker
+            v-model:value="newDay"
+            type="date"
+            format="dd/MM/yyyy"
+            aria-label="Scegli la giornata da aprire"
           />
-        </section>
+          <n-button type="primary" :disabled="!newDay" @click="handleOpenNew">Apri</n-button>
+          <n-button @click="showNew = false">Annulla</n-button>
+        </n-space>
 
-        <n-empty v-if="!groups.length && !isLoading" description="Nessuna voce registrata per questo giorno." />
+        <template v-if="!currentDay">
+          <n-date-picker
+            :value="rangeValue()"
+            type="daterange"
+            format="dd/MM/yyyy"
+            :update-value-on-close="true"
+            aria-label="Intervallo di giorni da mostrare"
+            @update:value="handleRange"
+          />
+          <DiaryDaysList :days="sortedDays" :target="target" @open="openDay" />
+          <n-spin v-if="isLoading" :show="true" />
+        </template>
 
-        <DiaryEntryForm
-          :day="day"
-          :items="items"
-          :sections="sections"
-          :is-submitting="isLoading"
-          @submit="handleAdd"
-        />
+        <DiaryDayDetail v-else :key="currentDay" :initial-day="currentDay" @close="handleClose" />
       </n-space>
     </n-card>
   </n-space>
@@ -126,10 +104,5 @@ onMounted(async () => {
 <style scoped>
 .diary-page {
   width: 100%;
-}
-
-.diary-section__title {
-  margin: 0 0 4px;
-  font-size: 16px;
 }
 </style>
