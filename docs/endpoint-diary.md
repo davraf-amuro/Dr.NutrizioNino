@@ -41,8 +41,35 @@ I dati stanno nella tabella `FoodDiaryEntries`; i nutrienti fotografati in `Diar
 | POST | `/api/v1/diary/entries` | Registra una voce. Come l'endpoint di servizio, ma `id` facoltativo (generato se manca); origine `web` | body `DiaryEntryRequest` | `201` `{ id, created: true }` (voce creata) · `200` `{ id, created: false }` (id già presente) · `400` · `403` · `409` |
 | PUT | `/api/v1/diary/entries/{id}` | Corregge o riconcilia una voce; i campi assenti restano invariati | `id` (route, Guid), body `DiaryEntryUpdateRequest` | `200` voce aggiornata · `400` · `403` · `404` |
 | DELETE | `/api/v1/diary/entries/{id}` | Elimina la voce (cancellazione logica) | `id` (route, Guid) | `200` · `403` · `404` |
+| GET | `/api/v1/diary/days` | Dashboard: riepilogo dei giorni con voci nell'intervallo, dal più recente | `from`, `to` (query, `YYYY-MM-DD`, estremi inclusi) | `200` `DiaryDaysDto` (campi sotto) · `400` · `403` |
+| GET | `/api/v1/diary/analysis` | Analisi per pasto e per giorno di 1–8 giorni, per il confronto | `days` (query ripetuta: `days=2026-12-14&days=2026-12-15`) | `200` `DiaryAnalysisDto` (campi sotto) · `400` · `403` |
 
 Tutte le rotte rispondono anche `401` senza token. Con un `day` mancante o non valido il binding della query dà `400` (Da verificare il corpo della risposta).
+
+### Analisi del diario (`days`, `analysis`)
+
+I due endpoint servono la pagina web **Analisi diario** (`/diary/analysis`). Non scrivono nulla: sommano gli **snapshot** delle voci non cancellate dell'utente, con la stessa regola del giorno della vista `vw_DiaryDailyTotals` (`CAST(EatenAt AS DATE)`), quindi i totali coincidono con `GET diary/totals`. I valori sono arrotondati come in `diary/totals`.
+
+`DiaryDaysDto`: `{ days: [DiaryDaySummaryDto], target: { kcal, carbs, protein, fat } | null }`, con:
+
+| Campo | Significato |
+|-------|-------------|
+| `day` | Giorno (`YYYY-MM-DD`); compaiono solo i giorni con almeno una voce |
+| `entryCount` | Voci del giorno, provvisorie comprese |
+| `mealCount` | Pasti: sezioni distinte con voci (le voci senza sezione contano come un pasto) |
+| `unresolvedCount` | Voci provvisorie: non hanno snapshot, quindi i totali del giorno sono sottostimati |
+| `kcal`, `protein`, `carbs`, `fat`, `fiber`, `sugars`, `salt` | Somme dei nutrienti Energia, Proteine, Carboidrati, Grassi, Fibre, Zuccheri, Sale (0 se assenti) |
+
+`DiaryAnalysisDto`: `{ nutrients, target, days }`.
+
+- `nutrients`: `[{ nutrientId, name, unit, order }]`, i nutrienti presenti negli snapshot dei giorni richiesti, ordinati per `order` (= `PositionOrder` dell'anagrafica).
+- `days`: tutti i giorni richiesti in ordine cronologico, `{ day, entryCount, unresolvedCount, sections, totals }`. Un giorno senza voci ha `entryCount: 0` e `sections`/`totals` vuoti.
+- `sections`: `[{ sectionId, sectionName, order, values: [{ nutrientId, total }] }]`, ordinate per `DisplayOrder` della sezione; le voci senza sezione sono in "Senza sezione", in fondo.
+- `values` e `totals` sono **densi**: contengono tutti i nutrienti di `nutrients` (0 se assente). La somma dei `values` delle sezioni è uguale a `totals` a meno dell'arrotondamento: gli snapshot hanno 4 decimali e ogni valore (sezione e totale) è arrotondato a 3 decimali per conto suo, quindi lo scarto è al massimo 0,0005 per ogni valore arrotondato. `totals` è arrotondato come in `diary/totals` e coincide con esso.
+
+Validazioni (`Validators/DiaryAnalysisQueryValidators.cs`): in `days`, `from` e `to` obbligatori, `from ≤ to`, intervallo di al massimo 366 giorni; in `analysis`, da 1 a 8 date, tutte diverse. Altrimenti `400` `ValidationProblem`.
+
+Le elaborazioni di presentazione (percentuali dei macro sulle kcal calcolate dai macro con 4/4/9 kcal/g, posizione rispetto al fabbisogno con tolleranza ±10%, media/min/max, giorni probabilmente incompleti) le calcola il frontend in `modules/diary/diaryAnalysis.ts`, non l'API.
 
 ### Risposte
 
@@ -161,7 +188,7 @@ flowchart LR
 
 ## 5. Test
 
-`DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio), `ItemNutrientCalculatorTest` (formula, unitario). Con database, `DiarySnapshotDatabaseTest`: snapshot da alimento e da ricetta con peso cotto, misura con grammi calcolati dal server, misura di un'altra sorgente rifiutata, storico stabile dopo la modifica dell'alimento, voce provvisoria senza snapshot fino alla riconciliazione, app vecchia su una voce di ricetta, selettore `diary/items`.
+`DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio), `ItemNutrientCalculatorTest` (formula, unitario). Con database, `DiarySnapshotDatabaseTest`: snapshot da alimento e da ricetta con peso cotto, misura con grammi calcolati dal server, misura di un'altra sorgente rifiutata, storico stabile dopo la modifica dell'alimento, voce provvisoria senza snapshot fino alla riconciliazione, app vecchia su una voce di ricetta, selettore `diary/items`. Analisi: `DiaryAnalysisValidatorsTest` (limiti di intervallo e numero di date) e, con database, `DiaryAnalysisDatabaseTest` (somme e ordine dei giorni, coerenza con `diary/totals`, voci di altri utenti e cancellate escluse, somma dei pasti = totale del giorno, giorni vuoti e con sole voci provvisorie).
 
 ---
-*Revisione v1.6 — 2026-12-10 22:06 — claude-opus-5-5 — formato "2 × cucchiaio (40 g)" allineato in tutto il documento*
+*Revisione v1.7 — 2026-12-15 12:36 — claude-opus-5-5 — endpoint di analisi `diary/days` e `diary/analysis` (dashboard e confronto fino a 8 giorni)*

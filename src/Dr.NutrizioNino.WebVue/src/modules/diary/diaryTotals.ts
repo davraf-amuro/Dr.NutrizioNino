@@ -1,4 +1,5 @@
 import type { DiaryTargetDto, DiaryTotalDto } from '@/Interfaces/diary/DiaryDto'
+import { NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
 
 export interface DiaryTotalRow {
   key: keyof DiaryTargetDto
@@ -11,10 +12,10 @@ export interface DiaryTotalRow {
 
 // Nutrienti mostrati con il confronto sul fabbisogno: nome in anagrafica, chiave del target
 const TRACKED: { key: keyof DiaryTargetDto; nutrientName: string; label: string; unit: string }[] = [
-  { key: 'kcal', nutrientName: 'Energia', label: 'Energia', unit: 'kcal' },
-  { key: 'carbs', nutrientName: 'Carboidrati', label: 'Carboidrati', unit: 'g' },
-  { key: 'protein', nutrientName: 'Proteine', label: 'Proteine', unit: 'g' },
-  { key: 'fat', nutrientName: 'Grassi', label: 'Grassi', unit: 'g' }
+  { key: 'kcal', nutrientName: NUTRIENT_NAMES.energy, label: 'Energia', unit: 'kcal' },
+  { key: 'carbs', nutrientName: NUTRIENT_NAMES.carbs, label: 'Carboidrati', unit: 'g' },
+  { key: 'protein', nutrientName: NUTRIENT_NAMES.protein, label: 'Proteine', unit: 'g' },
+  { key: 'fat', nutrientName: NUTRIENT_NAMES.fat, label: 'Grassi', unit: 'g' }
 ]
 
 export const buildTotalRows = (

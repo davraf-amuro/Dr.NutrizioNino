@@ -59,6 +59,56 @@ public sealed record DiaryTargetDto(decimal? Kcal, decimal? Carbs, decimal? Prot
 /// <summary>Totali del giorno e fabbisogno (nullo se l'utente non l'ha impostato).</summary>
 public sealed record DiaryTotalsDto(DateOnly Day, IList<DiaryTotalDto> Totals, DiaryTargetDto? Target);
 
+/// <summary>Query di GET diary/days: intervallo di giorni (estremi inclusi) della dashboard.</summary>
+public sealed record DiaryDaysQuery(DateOnly From, DateOnly To);
+
+/// <summary>
+/// Riepilogo di un giorno con voci (GET diary/days). I valori nutrizionali sommano gli snapshot delle voci non cancellate;
+/// le voci provvisorie (<see cref="UnresolvedCount"/>) non hanno snapshot, quindi i totali di quel giorno sono sottostimati.
+/// <see cref="MealCount"/> = sezioni distinte con almeno una voce (le voci senza sezione contano come una).
+/// </summary>
+public sealed record DiaryDaySummaryDto(
+    DateOnly Day,
+    int EntryCount,
+    int MealCount,
+    int UnresolvedCount,
+    decimal Kcal,
+    decimal Protein,
+    decimal Carbs,
+    decimal Fat,
+    decimal Fiber,
+    decimal Sugars,
+    decimal Salt);
+
+/// <summary>Risposta di GET diary/days: giorni con voci (dal più recente) e fabbisogno dell'utente.</summary>
+public sealed record DiaryDaysDto(IList<DiaryDaySummaryDto> Days, DiaryTargetDto? Target);
+
+/// <summary>Query di GET diary/analysis: da 1 a 8 giorni distinti.</summary>
+public sealed record DiaryAnalysisQuery(IList<DateOnly> Days);
+
+/// <summary>Nutriente presente nell'analisi, nell'ordine dell'anagrafica (<see cref="Order"/> = <c>PositionOrder</c>).</summary>
+public sealed record DiaryAnalysisNutrientDto(Guid NutrientId, string Name, string Unit, int Order);
+
+/// <summary>Valore di un nutriente (somma degli snapshot).</summary>
+public sealed record DiaryNutrientValueDto(Guid NutrientId, decimal Total);
+
+/// <summary>Pasto (sezione) di un giorno; <see cref="SectionId"/> null = voci senza sezione, ordinate per ultime.</summary>
+public sealed record DiaryAnalysisSectionDto(Guid? SectionId, string SectionName, int Order, IList<DiaryNutrientValueDto> Values);
+
+/// <summary>Giorno dell'analisi: pasti e totale. Un giorno senza voci ha <see cref="Sections"/> e <see cref="Totals"/> vuoti.</summary>
+public sealed record DiaryAnalysisDayDto(
+    DateOnly Day,
+    int EntryCount,
+    int UnresolvedCount,
+    IList<DiaryAnalysisSectionDto> Sections,
+    IList<DiaryNutrientValueDto> Totals);
+
+/// <summary>Risposta di GET diary/analysis: nutrienti presenti, fabbisogno e giorni richiesti in ordine cronologico.</summary>
+public sealed record DiaryAnalysisDto(
+    IList<DiaryAnalysisNutrientDto> Nutrients,
+    DiaryTargetDto? Target,
+    IList<DiaryAnalysisDayDto> Days);
+
 /// <summary>Voce di un elenco di scelta con un dettaglio facoltativo (es. la marca di un alimento).</summary>
 public sealed record FoodLookupDto(Guid Id, string Name, string? Detail);
 

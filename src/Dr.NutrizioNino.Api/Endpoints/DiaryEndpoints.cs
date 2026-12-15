@@ -45,6 +45,74 @@ public static class DiaryEndpoints
             .WithDescription("Totals per nutrient for the day (only values above zero, in the order of the food card) and the user's nutritional target, or null if not set.")
             .Produces<DiaryTotalsDto>(StatusCodes.Status200OK);
 
+        group.MapGet("days", async (
+            DiaryService service,
+            IValidator<DiaryDaysQuery> validator,
+            ClaimsPrincipal user,
+            [FromQuery] DateOnly? from,
+            [FromQuery] DateOnly? to,
+            CancellationToken ct) =>
+        {
+            // Parametri mancanti: errore di validazione come per un intervallo non valido
+            var errors = new Dictionary<string, string[]>();
+            if (from is null)
+            {
+                errors["from"] = ["from is required (YYYY-MM-DD)."];
+            }
+
+            if (to is null)
+            {
+                errors["to"] = ["to is required (YYYY-MM-DD)."];
+            }
+
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var query = new DiaryDaysQuery(from!.Value, to!.Value);
+            var validation = validator.Validate(query);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var userId = user.GetUserId();
+            return userId.HasValue
+                ? Results.Ok(await service.GetDaySummariesAsync(userId.Value, query, ct))
+                : Results.Forbid();
+        })
+            .WithName("GetDiaryDays")
+            .WithSummary("Diary days dashboard")
+            .WithDescription("Days with at least one entry of the authenticated user between from and to (YYYY-MM-DD, inclusive, at most 366 days), most recent first, with entryCount, mealCount (distinct sections, entries without a section count as one), unresolvedCount (provisional entries: no snapshot, so the day totals are underestimated) and kcal, protein, carbs, fat, fiber, sugars, salt summed from the nutrient snapshots (0 when absent). Includes the user's target, or null if not set.")
+            .Produces<DiaryDaysDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
+        group.MapGet("analysis", async (
+            DiaryService service,
+            IValidator<DiaryAnalysisQuery> validator,
+            ClaimsPrincipal user,
+            [FromQuery] DateOnly[]? days,
+            CancellationToken ct) =>
+        {
+            var query = new DiaryAnalysisQuery(days ?? []);
+            var validation = validator.Validate(query);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var userId = user.GetUserId();
+            return userId.HasValue
+                ? Results.Ok(await service.GetAnalysisAsync(userId.Value, query, ct))
+                : Results.Forbid();
+        })
+            .WithName("GetDiaryAnalysis")
+            .WithSummary("Per-meal and per-day nutrient analysis")
+            .WithDescription("Analysis of 1 to 8 distinct days (days=YYYY-MM-DD repeated). nutrients lists the nutrients present in the snapshots (name, unit, order = card order). Every requested day is returned in chronological order, also when empty (no sections, no totals). Each section (meal, by display order; entries without a section last as 'Senza sezione' with sectionId null) and each day total carry a value for every listed nutrient (0 when absent); the day total is the sum of its sections. Includes the user's target, or null if not set.")
+            .Produces<DiaryAnalysisDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
         group.MapGet("items", async (DiaryService service, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var userId = user.GetUserId();
