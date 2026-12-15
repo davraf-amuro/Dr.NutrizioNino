@@ -20,6 +20,21 @@ public class DiaryService(
 {
     private const int GramsDecimals = ItemNutrientCalculator.GramsDecimals;
 
+    /// <summary>Nome della sezione per le voci senza sezione nell'analisi; ordinate in fondo.</summary>
+    private const string NoSectionName = "Senza sezione";
+    private const int NoSectionOrder = int.MaxValue;
+
+    private static readonly string[] _summaryNutrientNames =
+    [
+        FoodDraftCalculator.NutrientNames.Energy,
+        FoodDraftCalculator.NutrientNames.Protein,
+        FoodDraftCalculator.NutrientNames.Carbohydrates,
+        FoodDraftCalculator.NutrientNames.Fat,
+        FoodDraftCalculator.NutrientNames.Fibre,
+        FoodDraftCalculator.NutrientNames.Sugars,
+        FoodDraftCalculator.NutrientNames.Salt,
+    ];
+
     /// <summary>Sorgente risolta di una voce: alimento, ricetta o nessuna (provvisoria) e nome da mostrare.</summary>
     internal readonly record struct ResolvedSource(Guid? FoodId, Guid? RecipeId, string Name);
 
@@ -194,13 +209,109 @@ public class DiaryService(
         var rows = await repository.GetDiaryTotalsAsync(userId, day, ct).ConfigureAwait(false);
         var totals = rows.Select(r => r with { Total = Math.Round(r.Total, FoodDraftCalculator.StoredDecimals) }).ToList();
 
+        return new DiaryTotalsDto(day, totals, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+    }
+
+    private async Task<DiaryTargetDto?> GetTargetAsync(Guid userId, CancellationToken ct)
+    {
         var target = await targets.GetAsync(userId, ct).ConfigureAwait(false);
-        var targetDto = target is null
+        return target is null
             ? null
             : new DiaryTargetDto(target.KcalTarget, target.CarbsTarget, target.ProteinTarget, target.FatTarget);
-
-        return new DiaryTotalsDto(day, totals, targetDto);
     }
+
+    /// <summary>
+    /// Dashboard delle giornate: solo i giorni con voci non cancellate dell'utente, dal più recente, con conteggi e nutrienti chiave
+    /// (somma degli snapshot, 0 se assenti) e il fabbisogno. Le voci provvisorie non hanno snapshot: contano in
+    /// <c>UnresolvedCount</c> e i totali del loro giorno sono sottostimati.
+    /// </summary>
+    public async Task<DiaryDaysDto> GetDaySummariesAsync(Guid userId, DiaryDaysQuery query, CancellationToken ct)
+    {
+        var aggregate = await repository.GetDiaryAggregateAsync(userId, query.From, query.To, null, _summaryNutrientNames, ct).ConfigureAwait(false);
+
+        var sumsByDay = aggregate.Sums
+            .GroupBy(s => s.Day)
+            .ToDictionary(g => g.Key, g => g.GroupBy(s => s.NutrientName).ToDictionary(n => n.Key, n => n.Sum(s => s.Total)));
+
+        // Una riga per (giorno, sezione): i pasti sono le righe del giorno, la voce senza sezione ne vale una
+        var days = aggregate.Counts
+            .GroupBy(c => c.Day)
+            .OrderByDescending(g => g.Key)
+            .Select(g =>
+            {
+                var totals = sumsByDay.GetValueOrDefault(g.Key) ?? [];
+                return new DiaryDaySummaryDto(
+                    g.Key,
+                    g.Sum(c => c.EntryCount),
+                    g.Count(),
+                    g.Sum(c => c.UnresolvedCount),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Energy),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Protein),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Carbohydrates),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Fat),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Fibre),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Sugars),
+                    Total(totals, FoodDraftCalculator.NutrientNames.Salt));
+            })
+            .ToList();
+
+        logger.LogDebug("Diary day summaries: {From}..{To} -> {DayCount} days", query.From, query.To, days.Count);
+        return new DiaryDaysDto(days, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Analisi di 1-8 giorni: nutrienti presenti negli snapshot (ordine di scheda), e per ogni giorno richiesto (cronologico,
+    /// anche se vuoto) pasti e totale con tutti i nutrienti (0 se assenti). I pasti sono ordinati come nel diario (<c>DisplayOrder</c>);
+    /// le voci senza sezione vanno in fondo. Il totale del giorno è la somma dei pasti.
+    /// </summary>
+    public async Task<DiaryAnalysisDto> GetAnalysisAsync(Guid userId, DiaryAnalysisQuery query, CancellationToken ct)
+    {
+        var requested = query.Days.Distinct().Order().ToList();
+        var aggregate = await repository.GetDiaryAggregateAsync(userId, requested[0], requested[^1], requested, null, ct).ConfigureAwait(false);
+
+        var nutrients = await repository.GetDiaryNutrientInfosAsync(aggregate.Sums.Select(s => s.NutrientId).Distinct().ToList(), ct).ConfigureAwait(false);
+        var sectionIds = aggregate.Counts.Where(c => c.SectionId is not null).Select(c => c.SectionId!.Value).Distinct().ToList();
+        var sectionInfos = (await repository.GetDiarySectionInfosAsync(sectionIds, ct).ConfigureAwait(false)).ToDictionary(s => s.Id);
+
+        var sums = aggregate.Sums.ToLookup(s => (s.Day, s.SectionId));
+        var countsByDay = aggregate.Counts.ToLookup(c => c.Day);
+
+        IList<DiaryNutrientValueDto> Values(IEnumerable<DiarySumRow> rows)
+        {
+            var byNutrient = rows.GroupBy(r => r.NutrientId).ToDictionary(g => g.Key, g => g.Sum(r => r.Total));
+            return nutrients
+                .Select(n => new DiaryNutrientValueDto(n.NutrientId, Math.Round(byNutrient.GetValueOrDefault(n.NutrientId), FoodDraftCalculator.StoredDecimals)))
+                .ToList();
+        }
+
+        var days = requested.Select(day =>
+        {
+            var counts = countsByDay[day].ToList();
+            var sections = counts
+                .Select(c =>
+                {
+                    var info = c.SectionId is { } id ? sectionInfos.GetValueOrDefault(id) : null;
+                    return new DiaryAnalysisSectionDto(
+                        c.SectionId,
+                        info?.Name ?? NoSectionName,
+                        info?.DisplayOrder ?? NoSectionOrder,
+                        Values(sums[(day, c.SectionId)]));
+                })
+                .OrderBy(s => s.Order).ThenBy(s => s.SectionName)
+                .ToList();
+
+            var totals = counts.Count == 0
+                ? []
+                : Values(counts.SelectMany(c => sums[(day, c.SectionId)]));
+            return new DiaryAnalysisDayDto(day, counts.Sum(c => c.EntryCount), counts.Sum(c => c.UnresolvedCount), sections, totals);
+        }).ToList();
+
+        logger.LogDebug("Diary analysis: {DayCount} days requested, {NutrientCount} nutrients", requested.Count, nutrients.Count);
+        return new DiaryAnalysisDto(nutrients, await GetTargetAsync(userId, ct).ConfigureAwait(false), days);
+    }
+
+    private static decimal Total(Dictionary<string, decimal> totals, string nutrientName) =>
+        Math.Round(totals.GetValueOrDefault(nutrientName), FoodDraftCalculator.StoredDecimals);
 
     /// <summary>Elenchi di scelta per il telefono: alimenti visibili al proprietario.</summary>
     public async Task<IList<FoodLookupDto>> GetFoodLookupsAsync(Guid ownerId, CancellationToken ct) =>

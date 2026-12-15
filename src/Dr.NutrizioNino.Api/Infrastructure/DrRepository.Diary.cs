@@ -111,6 +111,81 @@ public partial class DrRepository
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    /// <summary>
+    /// Aggregati del diario dell'utente per giorno e sezione, per la dashboard e l'analisi (voci non cancellate, giorno locale di
+    /// <c>EatenAt</c> come <c>vw_DiaryDailyTotals</c>): conteggi delle voci e somma degli snapshot per nutriente. Due query
+    /// raggruppate nel DB, nessun N+1. <paramref name="onlyDays"/> restringe ai giorni indicati (altrimenti tutto l'intervallo
+    /// <paramref name="from"/>-<paramref name="to"/>, estremi inclusi); <paramref name="nutrientNames"/> restringe ai nutrienti per nome.
+    /// </summary>
+    public async Task<DiaryAggregate> GetDiaryAggregateAsync(
+        Guid userId, DateOnly from, DateOnly to, IReadOnlyCollection<DateOnly>? onlyDays, IReadOnlyCollection<string>? nutrientNames, CancellationToken ct = default)
+    {
+        var start = from.ToDateTime(TimeOnly.MinValue);
+        var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var days = onlyDays?.Select(d => d.ToDateTime(TimeOnly.MinValue)).ToList();
+
+        // Query base (non eseguita): voci dell'utente nell'intervallo, ristrette ai giorni scelti se indicati
+        var entries = drContext.FoodDiaryEntries!.AsNoTracking()
+            .Where(e => e.UserId == userId && e.EatenAt.DateTime >= start && e.EatenAt.DateTime < end);
+        if (days is not null)
+        {
+            entries = entries.Where(e => days.Contains(e.EatenAt.DateTime.Date));
+        }
+
+        // Query 1: voci e voci provvisorie per (giorno, sezione), anche quelle senza snapshot
+        var counts = await entries
+            .GroupBy(e => new { Day = e.EatenAt.DateTime.Date, e.SectionId })
+            .Select(g => new
+            {
+                g.Key.Day,
+                g.Key.SectionId,
+                EntryCount = g.Count(),
+                UnresolvedCount = g.Count(e => e.FoodId == null && e.RecipeId == null),
+            })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        // Query base degli snapshot (non eseguita): una riga per voce e nutriente, ristretta ai nutrienti richiesti se indicati
+        var snapshots = entries
+            .SelectMany(e => e.Nutrients, (e, n) => new { e.EatenAt, e.SectionId, n.NutrientId, n.Quantity, NutrientName = n.Nutrient.Name });
+        if (nutrientNames is not null)
+        {
+            snapshots = snapshots.Where(x => nutrientNames.Contains(x.NutrientName));
+        }
+
+        // Query 2: somma degli snapshot per (giorno, sezione, nutriente)
+        var sums = await snapshots
+            .GroupBy(x => new { Day = x.EatenAt.DateTime.Date, x.SectionId, x.NutrientId, x.NutrientName })
+            .Select(g => new { g.Key.Day, g.Key.SectionId, g.Key.NutrientId, g.Key.NutrientName, Total = g.Sum(x => x.Quantity) })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return new DiaryAggregate(
+            counts.Select(c => new DiaryCountRow(DateOnly.FromDateTime(c.Day), c.SectionId, c.EntryCount, c.UnresolvedCount)).ToList(),
+            sums.Select(x => new DiarySumRow(DateOnly.FromDateTime(x.Day), x.SectionId, x.NutrientId, x.NutrientName, x.Total)).ToList());
+    }
+
+    /// <summary>Nome, unità di default (abbreviazione) e ordine di scheda (<c>PositionOrder</c>) dei nutrienti indicati.</summary>
+    public async Task<IList<DiaryAnalysisNutrientDto>> GetDiaryNutrientInfosAsync(IReadOnlyCollection<Guid> nutrientIds, CancellationToken ct = default) =>
+        await drContext.Nutrients!.AsNoTracking()
+            .Where(n => nutrientIds.Contains(n.Id))
+            .OrderBy(n => n.PositionOrder).ThenBy(n => n.Name)
+            .Select(n => new DiaryAnalysisNutrientDto(
+                n.Id,
+                n.Name,
+                n.DefaultUnitOfMeasure != null ? n.DefaultUnitOfMeasure.Abbreviation : string.Empty,
+                n.PositionOrder))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    /// <summary>Nome e ordine di visualizzazione (<c>DisplayOrder</c>, lo stesso del diario) delle sezioni indicate, anche non attive.</summary>
+    public async Task<IList<DiarySectionInfo>> GetDiarySectionInfosAsync(IReadOnlyCollection<Guid> sectionIds, CancellationToken ct = default) =>
+        await drContext.DailySimulationSections!.AsNoTracking()
+            .Where(s => sectionIds.Contains(s.Id))
+            .Select(s => new DiarySectionInfo(s.Id, s.Name, s.DisplayOrder))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     /// <summary>Alimenti visibili al proprietario (senza proprietario, oppure suoi), con la marca come dettaglio.</summary>
     public async Task<IList<FoodLookupDto>> GetFoodLookupsAsync(Guid ownerId, CancellationToken ct = default) =>
         await drContext.Foods!
@@ -287,3 +362,15 @@ public partial class DrRepository
 
 /// <summary>Valori nutrizionali di una sorgente e la quantità a cui si riferiscono; <c>IsStale</c> solo per le ricette.</summary>
 public sealed record ItemNutrientSource(decimal ReferenceQuantity, bool IsStale, IList<NutrientAmount> Values);
+
+/// <summary>Voci di un giorno e di una sezione (null = senza sezione); <c>UnresolvedCount</c> sono le provvisorie (senza alimento né ricetta).</summary>
+public sealed record DiaryCountRow(DateOnly Day, Guid? SectionId, int EntryCount, int UnresolvedCount);
+
+/// <summary>Somma degli snapshot di un nutriente in un giorno e in una sezione (null = senza sezione).</summary>
+public sealed record DiarySumRow(DateOnly Day, Guid? SectionId, Guid NutrientId, string NutrientName, decimal Total);
+
+/// <summary>Aggregati del diario per giorno e sezione: conteggi delle voci e somme dei nutrienti.</summary>
+public sealed record DiaryAggregate(IList<DiaryCountRow> Counts, IList<DiarySumRow> Sums);
+
+/// <summary>Sezione del diario: nome e ordine di visualizzazione.</summary>
+public sealed record DiarySectionInfo(Guid Id, string Name, int DisplayOrder);

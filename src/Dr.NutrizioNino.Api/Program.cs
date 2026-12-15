@@ -195,6 +195,8 @@ try
     builder.Services.AddScoped<IValidator<DiaryEntryRequest>, DiaryEntryRequestValidator>();
     builder.Services.AddScoped<ServiceDiaryEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<DiaryEntryUpdateRequest>, DiaryEntryUpdateRequestValidator>();
+    builder.Services.AddScoped<IValidator<DiaryDaysQuery>, DiaryDaysQueryValidator>();
+    builder.Services.AddScoped<IValidator<DiaryAnalysisQuery>, DiaryAnalysisQueryValidator>();
     builder.Services.AddScoped<IValidator<PortionMeasureRequest>, PortionMeasureRequestValidator>();
     builder.Services.AddScoped<IValidator<CreateRecipeDto>, CreateRecipeDtoValidator>();
     builder.Services.AddScoped<IValidator<UpdateRecipeRequest>, UpdateRecipeRequestValidator>();

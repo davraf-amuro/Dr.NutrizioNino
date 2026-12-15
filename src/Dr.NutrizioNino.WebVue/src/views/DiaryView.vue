@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NCard, NEmpty, NSpace, useDialog, useMessage } from 'naive-ui'
+import { RouterLink } from 'vue-router'
+import { NAlert, NButton, NCard, NEmpty, NSpace, useDialog, useMessage } from 'naive-ui'
 import DiaryDaySelector from '@/components/Diary/DiaryDaySelector.vue'
 import DiaryEntryForm from '@/components/Diary/DiaryEntryForm.vue'
 import DiaryEntryRow from '@/components/Diary/DiaryEntryRow.vue'
@@ -70,6 +71,11 @@ onMounted(async () => {
 <template>
   <n-space vertical size="large" class="diary-page">
     <n-card title="Diario" size="large">
+      <template #header-extra>
+        <router-link :to="{ name: 'diary-analysis' }" custom v-slot="{ navigate }">
+          <n-button secondary @click="navigate">Analisi</n-button>
+        </router-link>
+      </template>
       <n-space vertical size="large">
         <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
           {{ errorMessage }}

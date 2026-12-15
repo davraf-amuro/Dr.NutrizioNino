@@ -35,6 +35,7 @@ watch(
 const menuOptions = computed<MenuOption[]>(() => {
   const items: MenuOption[] = [
     { label: 'Diario', key: '/diary' },
+    { label: 'Analisi diario', key: '/diary/analysis' },
     { label: 'Alimenti', key: '/foods' },
     { label: 'Ricette', key: '/recipes' },
     { label: 'Confronto ricette', key: '/recipes/compare' },
@@ -71,6 +72,7 @@ const activeKey = computed(() => {
   if (route.path.startsWith('/supermarkets')) return '/supermarkets'
   if (route.path.startsWith('/categories')) return '/categories'
   if (route.path.startsWith('/daily-simulations')) return '/daily-simulations'
+  if (route.path.startsWith('/diary/analysis')) return '/diary/analysis'
   if (route.path.startsWith('/diary')) return '/diary'
   if (route.path.startsWith('/food-issues')) return '/food-issues'
   if (route.path.startsWith('/admin')) return '/admin/users'
