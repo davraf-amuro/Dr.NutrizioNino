@@ -28,9 +28,21 @@ public static class RecipeEndpoints
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(ApiVersionFactory.Version1);
 
-        group.MapGet("dashboard", async (RecipeService service, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapGet("dashboard", async (
+            RecipeService service,
+            IValidator<RecipeDashboardFilter> validator,
+            [FromQuery] string? name,
+            ClaimsPrincipal user,
+            CancellationToken ct) =>
         {
-            var items = await service.GetRecipesDashboardAsync(ct);
+            var filter = RecipeDashboardFilter.From(name);
+            var validation = validator.Validate(filter);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var items = await service.GetRecipesDashboardAsync(filter, ct);
             var userId = user.GetUserId();
             var result = items.Select(r => new RecipeDashboardResponse(
                 r.Id, r.Name, r.Quantity, r.Calorie,
@@ -41,8 +53,9 @@ public static class RecipeEndpoints
         })
             .WithName("GetRecipesDashboard")
             .WithSummary("Get recipes dashboard")
-            .WithDescription("Returns the list of all recipes.")
-            .Produces<IList<RecipeDashboardInfo>>(StatusCodes.Status200OK);
+            .WithDescription("Returns the recipes ordered by name. Optional query param: name (partial match, case-insensitive); no filter returns every recipe.")
+            .Produces<IList<RecipeDashboardInfo>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         group.MapGet("{id}", async (RecipeService service, Guid id, CancellationToken ct) =>
         {

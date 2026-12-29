@@ -190,6 +190,8 @@ try
     builder.Services.AddScoped<IValidator<CompareRecipesRequest>, CompareRecipesRequestValidator>();
     builder.Services.AddScoped<IValidator<AddProfileEntryRequest>, AddProfileEntryRequestValidator>();
     builder.Services.AddScoped<IValidator<SetNutritionalTargetDto>, SetNutritionalTargetDtoValidator>();
+    builder.Services.AddScoped<IValidator<FoodDashboardFilter>, FoodDashboardFilterValidator>();
+    builder.Services.AddScoped<IValidator<RecipeDashboardFilter>, RecipeDashboardFilterValidator>();
     builder.Services.AddScoped<IValidator<FoodDraft>, FoodDraftValidator>();
     builder.Services.AddScoped<IValidator<ReportFoodIssueRequest>, ReportFoodIssueRequestValidator>();
     builder.Services.AddScoped<IValidator<ExtractNutrientsRequest>, ExtractNutrientsRequestValidator>();

@@ -6,8 +6,6 @@ import { cloneRecipe, createRecipe, deleteRecipe, getRecipe, getRecipesDashboard
 import { getFoodsDashboard } from '@/modules/foods/api/foods.api'
 
 const cacheTtlMs = 60_000
-let recipesCache: FoodDashboardDto[] | null = null
-let recipesCacheAt = 0
 let foodsCache: FoodDashboardDto[] | null = null
 let foodsCacheAt = 0
 
@@ -18,19 +16,30 @@ export const useRecipes = () => {
   const isCreating = ref(false)
   const recipeDetail = ref<RecipeDetailDto | null>(null)
   const editingRecipe = ref<RecipeDetailDto | null>(null)
+  // Testo cercato: resta qui perché la lista si smonta durante creazione, modifica e dettaglio
+  const searchQuery = ref('')
+  // Ultimo nome inviato al backend (null = nessuna ricerca attiva) e numero della richiesta più recente
+  let lastSearchedName: string | null = null
+  let searchSequence = 0
 
-  const loadRecipes = async (force = false) => {
-    const hasValidCache = !force && recipesCache && Date.now() - recipesCacheAt < cacheTtlMs
-    if (hasValidCache && recipesCache) {
-      recipes.value = [...recipesCache]
-      return
-    }
-    const data = await run(() => getRecipesDashboard())
-    if (data) {
-      recipes.value = data
-      recipesCache = [...data]
-      recipesCacheAt = Date.now()
-    }
+  /** Cerca le ricette per nome nel backend; una risposta arrivata dopo una ricerca più recente viene scartata. */
+  const searchRecipes = async (name: string) => {
+    lastSearchedName = name
+    const sequence = ++searchSequence
+    const data = await run(() => getRecipesDashboard(name))
+    if (data && sequence === searchSequence) recipes.value = data
+  }
+
+  /** Svuota la griglia: il testo cercato è troppo corto per una ricerca. */
+  const clearRecipes = () => {
+    lastSearchedName = null
+    searchSequence++
+    recipes.value = []
+  }
+
+  /** Ripete l'ultima ricerca dopo una creazione, modifica o clonazione. */
+  const refreshRecipes = async () => {
+    if (lastSearchedName !== null) await searchRecipes(lastSearchedName)
   }
 
   const loadAvailableFoods = async (force = false) => {
@@ -68,7 +77,7 @@ export const useRecipes = () => {
     const result = await run(() => createRecipe(dto))
     if (result) {
       isCreating.value = false
-      await loadRecipes(true)
+      await refreshRecipes()
     }
   }
 
@@ -88,7 +97,7 @@ export const useRecipes = () => {
     const result = await run(() => updateRecipe(current.id, dto))
     if (!result) return false
     editingRecipe.value = null
-    await loadRecipes(true)
+    await refreshRecipes()
     return true
   }
 
@@ -96,7 +105,7 @@ export const useRecipes = () => {
   const duplicateRecipe = async (recipe: FoodDashboardDto): Promise<RecipeDetailDto | null> => {
     const copy = await run(() => cloneRecipe(recipe.id))
     if (!copy) return null
-    await loadRecipes(true)
+    await refreshRecipes()
     editingRecipe.value = copy
     return copy
   }
@@ -108,7 +117,6 @@ export const useRecipes = () => {
     })
     if (removed) {
       recipes.value = recipes.value.filter((r) => r.id !== removed)
-      recipesCache = [...recipes.value]
     }
   }
 
@@ -120,7 +128,9 @@ export const useRecipes = () => {
     editingRecipe,
     isLoading,
     errorMessage,
-    loadRecipes,
+    searchQuery,
+    searchRecipes,
+    clearRecipes,
     loadAvailableFoods,
     startCreate,
     cancelCreate,

@@ -11,8 +11,11 @@ export interface CreateRecipeRequest {
   cookedWeightGrams?: number | null
 }
 
-export const getRecipesDashboard = async (): Promise<FoodDashboardDto[]> => {
-  const response = await apiClient.get<FoodDashboardDto[]>('/recipes/dashboard')
+/** Ricette filtrate per nome dal backend; senza nome restituisce tutte le ricette. */
+export const getRecipesDashboard = async (name?: string): Promise<FoodDashboardDto[]> => {
+  const response = await apiClient.get<FoodDashboardDto[]>('/recipes/dashboard', {
+    params: name ? { name } : undefined
+  })
   return response.data
 }
 

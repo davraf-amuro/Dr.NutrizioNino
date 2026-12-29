@@ -34,7 +34,7 @@ Gli alimenti hanno un proprietario opzionale (`OwnerId`). Modifica ed eliminazio
 | Metodo | URL | Auth | Descrizione | Parametri | Risposta |
 |--------|-----|------|-------------|-----------|----------|
 | GET | `/api/v1/foods/{id}` | anonima | Dettaglio completo (nutrienti, supermercati, categorie) | `id` (route, Guid) | `200` `FoodInfo` · `404` |
-| GET | `/api/v1/foods/dashboard` | anonima | Elenco dashboard; con token valorizza `isOwner` | `name` (query, opzionale, match parziale senza distinzione di maiuscole) | `200` lista dashboard · `404` se la lista è vuota |
+| GET | `/api/v1/foods/dashboard` | anonima | Elenco dashboard; con token valorizza `isOwner` | Query, tutti opzionali: `name` (match parziale senza distinzione di maiuscole), `brandIds`, `categoryIds`, `supermarketIds` (Guid ripetibili: `brandIds=a&brandIds=b`). Valori della stessa lista in OR, filtri diversi in AND; senza filtri restituisce tutti gli alimenti. Massimo 50 caratteri per il nome e 50 id per lista | `200` lista dashboard (anche vuota) · `400` filtri non validi |
 | GET | `/api/v1/foods/dashboard/{id}` | anonima | Singola riga dashboard | `id` (route, Guid) | `200` riga dashboard · `404` |
 | GET | `/api/v1/foods/similar` | anonima | Fino a 8 alimenti con nome simile. Con meno di 2 caratteri (dopo il trim) o query vuota restituisce lista vuota | `query` (query, opzionale) | `200` `IList<FoodSuggestionDto>` · `429` |
 | GET | `/api/v1/foods/newgui` | anonima | Genera un nuovo Guid come stringa per la GUI | — | `200` `string` |
@@ -129,4 +129,4 @@ flowchart LR
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http` e `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.5 — 2026-12-10 21:48 — claude-sonnet-5-5 — rimando alle misure casalinghe (`endpoint-measures.md`), voci di diario dopo la cancellazione con snapshot*
+*Revisione v1.6 — 2026-12-29 — claude-opus-5-5 — filtri di `dashboard` (marche, categorie, supermercati) e lista vuota con 200*

@@ -5,6 +5,7 @@ using Dr.NutrizioNino.Api.Helpers;
 using Dr.NutrizioNino.Api.Infrastructure.Models;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Services;
+using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto;
 using Microsoft.AspNetCore.Mvc;
 using TinyHelpers.AspNetCore.Extensions;
@@ -46,9 +47,24 @@ public static class FoodEndpoints
             .Produces<FoodInfo>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status404NotFound);
 
-        group.MapGet("dashboard", async (FoodService service, string? name, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapGet("dashboard", async (
+            FoodService service,
+            IValidator<FoodDashboardFilter> validator,
+            [FromQuery] string? name,
+            [FromQuery] Guid[]? brandIds,
+            [FromQuery] Guid[]? categoryIds,
+            [FromQuery] Guid[]? supermarketIds,
+            ClaimsPrincipal user,
+            CancellationToken ct) =>
         {
-            var items = await service.GetFoodsDashboardAsync(name, ct);
+            var filter = FoodDashboardFilter.From(name, brandIds, categoryIds, supermarketIds);
+            var validation = validator.Validate(filter);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var items = await service.GetFoodsDashboardAsync(filter, ct);
             var userId = user.GetUserId();
             var result = items.Select(f => new FoodDashboardResponse(
                 f.Id, f.Name, f.Barcode, f.Quantity, f.BrandDescription, f.Calorie,
@@ -56,20 +72,17 @@ public static class FoodEndpoints
                 f.IsNutritionStale, f.NutrientsCalculatedAt,
                 IsOwner: userId.HasValue && f.OwnerId.HasValue && f.OwnerId == userId,
                 f.CategoriesText)).ToList();
-            return result.Count > 0
-                ? Results.Ok(result)
-                : TypedResults.Problem(new ProblemDetails
-                {
-                    Title = "Data Not Found",
-                    Status = StatusCodes.Status404NotFound,
-                    Detail = "No dashboard data found."
-                });
+
+            // Con i filtri nessun risultato è un esito normale: lista vuota, non 404
+            return Results.Ok(result);
         })
             .WithName("GetFoodsDashboard")
             .WithSummary("Get foods dashboard")
-            .WithDescription("Returns the dashboard list for foods. Optional query param: name (partial match, case-insensitive).")
+            .WithDescription("Returns the dashboard list for foods, filtered in SQL. Optional query params: name (partial match, case-insensitive), "
+                + "brandIds, categoryIds, supermarketIds (repeatable, e.g. brandIds=a&brandIds=b). Values of one list are OR-ed, different filters are AND-ed. "
+                + "No filter returns every food; no match returns an empty list.")
             .Produces<IList<FoodDashboardInfo>>(StatusCodes.Status200OK)
-            .ProducesDefaultProblem(StatusCodes.Status404NotFound);
+            .ProducesValidationProblem();
 
         group.MapGet("dashboard/{id}", async (FoodService service, Guid id, ClaimsPrincipal user, CancellationToken ct) =>
         {

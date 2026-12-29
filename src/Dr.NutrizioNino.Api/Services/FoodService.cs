@@ -71,8 +71,8 @@ public class FoodService(DrRepository drRepository)
     public async Task<bool> DeleteFoodAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.DeleteFoodAsync(id, ct).ConfigureAwait(false);
 
-    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(string? nameFilter = null, CancellationToken ct = default) =>
-        await drRepository.GetFoodsDashboardAsync(nameFilter, ct).ConfigureAwait(false);
+    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(FoodDashboardFilter filter, CancellationToken ct = default) =>
+        await drRepository.GetFoodsDashboardAsync(filter, ct).ConfigureAwait(false);
 
     public async Task<FoodDashboardInfo?> GetFoodDashboardAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.GetFoodDashboardAsync(id, ct).ConfigureAwait(false);

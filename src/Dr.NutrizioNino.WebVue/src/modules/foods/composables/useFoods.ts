@@ -4,6 +4,7 @@ import type { Supermarket } from '@/Interfaces/Supermarket'
 import type { Category } from '@/Interfaces/Category'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
+import { emptyFoodDashboardFilter, type FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
 import type { Nutrient } from '@/Interfaces/Nutrients/Nutrient'
 import { useAsyncState } from '@/core/composables/useAsyncState'
@@ -24,8 +25,6 @@ import { getUnitsOfMeasures } from '@/modules/units/api/units.api'
 import { getNutrients } from '@/modules/nutrients/api/nutrients.api'
 
 const cacheTtlMs = 60_000
-let dashboardCache: FoodDashboardDto[] | null = null
-let dashboardCacheAt = 0
 let brandsCache: Brand[] | null = null
 let unitsCache: UnitOfMeasureDto[] | null = null
 let supermarketsCache: Supermarket[] | null = null
@@ -45,11 +44,9 @@ export const useFoods = () => {
   const nutrients = ref<Nutrient[]>([])
   const isCreating = ref(false)
   const formMode = ref<FoodFormMode>('create')
-
-  const updateDashboardCache = (items: FoodDashboardDto[]) => {
-    dashboardCache = [...items]
-    dashboardCacheAt = Date.now()
-  }
+  // Filtri della griglia: restano qui perché la lista si smonta durante creazione e modifica
+  const filter = ref<FoodDashboardFilter>(emptyFoodDashboardFilter())
+  const hasSearched = ref(false)
 
   const updateLookupsCache = (newBrands: Brand[], newUnits: UnitOfMeasureDto[], newSupermarkets: Supermarket[], newCategories: Category[], newNutrients: Nutrient[]) => {
     brandsCache = [...newBrands]
@@ -60,17 +57,13 @@ export const useFoods = () => {
     lookupsCacheAt = Date.now()
   }
 
-  const loadDashboard = async (force = false) => {
-    const hasValidCache = !force && dashboardCache && Date.now() - dashboardCacheAt < cacheTtlMs
-    if (hasValidCache && dashboardCache) {
-      dashboard.value = [...dashboardCache]
-      return
-    }
-
-    const data = await run(() => getFoodsDashboard())
+  /** Carica la griglia dal backend con i filtri correnti (niente cache: il risultato dipende dal filtro). */
+  const searchFoods = async () => {
+    const criteria: FoodDashboardFilter = { ...filter.value }
+    const data = await run(() => getFoodsDashboard(criteria))
     if (data) {
       dashboard.value = data
-      updateDashboardCache(data)
+      hasSearched.value = true
     }
   }
 
@@ -151,7 +144,6 @@ export const useFoods = () => {
           dashboard.value[index] = result
         }
 
-        updateDashboardCache(dashboard.value)
         isCreating.value = false
         selectedFood.value = null
       }
@@ -166,7 +158,6 @@ export const useFoods = () => {
 
     if (result) {
       dashboard.value.push(result)
-      updateDashboardCache(dashboard.value)
       isCreating.value = false
       selectedFood.value = null
     }
@@ -211,7 +202,6 @@ export const useFoods = () => {
 
     if (result) {
       dashboard.value.push(result)
-      updateDashboardCache(dashboard.value)
     }
 
     return result ? clonedId : null
@@ -225,7 +215,6 @@ export const useFoods = () => {
 
     if (removed) {
       dashboard.value = dashboard.value.filter((item) => item.id !== removed)
-      updateDashboardCache(dashboard.value)
     }
   }
 
@@ -241,7 +230,9 @@ export const useFoods = () => {
     formMode,
     isLoading,
     errorMessage,
-    loadDashboard,
+    filter,
+    hasSearched,
+    searchFoods,
     loadLookups,
     startCreateFood,
     cloneFood,

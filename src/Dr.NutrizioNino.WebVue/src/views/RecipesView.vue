@@ -14,7 +14,11 @@
 
         <RecipesList
           v-if="!isCreating && !recipeDetail && !editingRecipe"
+          v-model:query="searchQuery"
           :recipes="recipes"
+          :is-loading="isLoading"
+          @search="searchRecipes"
+          @clear="clearRecipes"
           @detail="handleViewRecipe"
           @edit="startEdit"
           @clone="handleCloneRecipe"
@@ -69,7 +73,9 @@ const {
   editingRecipe,
   isLoading,
   errorMessage,
-  loadRecipes,
+  searchQuery,
+  searchRecipes,
+  clearRecipes,
   loadAvailableFoods,
   startCreate,
   cancelCreate,
@@ -110,7 +116,8 @@ const handleDeleteRecipe = (recipe: FoodDashboardDto) => {
 }
 
 onMounted(async () => {
-  await Promise.all([loadRecipes(), loadAvailableFoods()])
+  // Le ricette si cercano per nome (almeno 3 caratteri): qui solo gli alimenti per il builder
+  await loadAvailableFoods()
 })
 </script>
 

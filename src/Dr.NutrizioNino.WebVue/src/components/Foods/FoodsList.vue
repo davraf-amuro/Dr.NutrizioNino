@@ -1,13 +1,57 @@
 <template>
   <n-space vertical>
-    <n-space justify="space-between" align="center">
-      <n-input
-        v-model:value="searchQuery"
-        placeholder="Cerca per nome..."
-        clearable
-        aria-label="Cerca per nome"
-        style="width: 300px"
-      />
+    <n-space justify="space-between" align="end" :wrap="true">
+      <n-space align="end" :wrap="true" class="food-filters">
+        <n-input
+          v-model:value="filter.name"
+          placeholder="Nome..."
+          clearable
+          aria-label="Filtra per nome"
+          class="food-filter"
+          @keyup.enter="onSearch"
+        />
+        <n-select
+          v-model:value="filter.brandIds"
+          :options="brandOptions"
+          multiple
+          filterable
+          clearable
+          max-tag-count="responsive"
+          placeholder="Marche"
+          aria-label="Filtra per marca"
+          class="food-filter"
+        />
+        <n-select
+          v-model:value="filter.categoryIds"
+          :options="categoryOptions"
+          multiple
+          filterable
+          clearable
+          max-tag-count="responsive"
+          placeholder="Categorie"
+          aria-label="Filtra per categoria"
+          class="food-filter"
+        />
+        <n-select
+          v-model:value="filter.supermarketIds"
+          :options="supermarketOptions"
+          multiple
+          filterable
+          clearable
+          max-tag-count="responsive"
+          placeholder="Supermercati"
+          aria-label="Filtra per supermercato"
+          class="food-filter"
+        />
+        <n-button
+          type="primary"
+          :disabled="!canSearch"
+          :loading="isLoading"
+          @click="onSearch"
+        >
+          Filtra
+        </n-button>
+      </n-space>
       <n-button
         type="info"
         :disabled="checkedRowKeys.length < 2"
@@ -18,7 +62,7 @@
     </n-space>
     <n-data-table
       :columns="columns"
-      :data="filteredData"
+      :data="foods"
       :row-key="(row: FoodDashboardDto) => row.id"
       :row-props="rowProps"
       :checked-row-keys="checkedRowKeys"
@@ -27,19 +71,31 @@
       :pagination="false"
       aria-label="Lista alimenti"
       @update:checked-row-keys="checkedRowKeys = $event as string[]"
-    />
+    >
+      <template #empty>
+        <n-empty :description="emptyText" />
+      </template>
+    </n-data-table>
   </n-space>
 </template>
 
 <script setup lang="ts">
-import { h, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
+import { hasFoodDashboardCriteria, type FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
+import type { Brand } from '@/Interfaces/Brand'
+import type { Category } from '@/Interfaces/Category'
+import type { Supermarket } from '@/Interfaces/Supermarket'
 import { RouterLink } from 'vue-router'
-import { NButton, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
-import { useTableSearch } from '@/core/composables/useTableSearch'
+import { NButton, NDataTable, NEmpty, NInput, NSelect, NSpace, NTag, type DataTableColumns, type SelectOption } from 'naive-ui'
 
 const props = defineProps<{
   foods: FoodDashboardDto[]
+  brands: Brand[]
+  categories: Category[]
+  supermarkets: Supermarket[]
+  hasSearched: boolean
+  isLoading?: boolean
   highlightId?: string | null
   issueCounts?: Record<string, number>
 }>()
@@ -49,9 +105,30 @@ const emit = defineEmits<{
   delete: [food: FoodDashboardDto]
   compare: [foods: FoodDashboardDto[]]
   clone: [id: string]
+  search: []
 }>()
 
-const { searchQuery, filteredData } = useTableSearch(() => props.foods, 'name')
+// Il filtro vive nel composable: la lista si smonta durante creazione e modifica
+const filter = defineModel<FoodDashboardFilter>('filter', { required: true })
+
+const toOptions = (items: { id: string; name: string }[]): SelectOption[] =>
+  items.map((item) => ({ label: item.name, value: item.id }))
+
+const brandOptions = computed(() => toOptions(props.brands))
+const categoryOptions = computed(() => toOptions(props.categories))
+const supermarketOptions = computed(() => toOptions(props.supermarkets))
+
+const canSearch = computed(() => hasFoodDashboardCriteria(filter.value))
+
+const emptyText = computed(() =>
+  props.hasSearched ? 'Nessun alimento corrisponde ai filtri.' : 'Imposta almeno un filtro e premi Filtra.'
+)
+
+function onSearch() {
+  if (!canSearch.value) return
+  checkedRowKeys.value = []
+  emit('search')
+}
 
 const checkedRowKeys = ref<string[]>([])
 
@@ -135,6 +212,12 @@ const columns: DataTableColumns<FoodDashboardDto> = [
   }
 ]
 </script>
+
+<style scoped>
+.food-filter {
+  width: 200px;
+}
+</style>
 
 <style>
 .issue-badge-link {

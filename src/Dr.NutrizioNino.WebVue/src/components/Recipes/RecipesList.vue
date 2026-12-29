@@ -1,38 +1,74 @@
 <template>
   <n-space vertical>
     <n-input
-      v-model:value="searchQuery"
-      placeholder="Cerca per nome..."
+      v-model:value="query"
+      :placeholder="`Cerca per nome (almeno ${MIN_SEARCH_LENGTH} caratteri)...`"
       clearable
       aria-label="Cerca per nome"
+      :loading="isLoading"
     />
     <n-data-table
       :columns="columns"
-      :data="filteredData"
+      :data="recipes"
       :row-key="(row: FoodDashboardDto) => row.id"
       :single-line="false"
       :bordered="true"
       :pagination="false"
       aria-label="Lista ricette"
-    />
+    >
+      <template #empty>
+        <n-empty :description="emptyText" />
+      </template>
+    </n-data-table>
   </n-space>
 </template>
 
 <script setup lang="ts">
-import { h } from 'vue'
+import { computed, h, onBeforeUnmount, watch } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
-import { NButton, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
-import { useTableSearch } from '@/core/composables/useTableSearch'
+import { NButton, NDataTable, NEmpty, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
 
-const props = defineProps<{ recipes: FoodDashboardDto[] }>()
+/** Caratteri minimi del nome prima di interrogare il backend. */
+const MIN_SEARCH_LENGTH = 3
+/** Attesa dopo l'ultima battuta prima di cercare, in millisecondi. */
+const SEARCH_DEBOUNCE_MS = 500
+
+defineProps<{ recipes: FoodDashboardDto[]; isLoading?: boolean }>()
 const emit = defineEmits<{
   delete: [recipe: FoodDashboardDto]
   detail: [recipe: FoodDashboardDto]
   edit: [recipe: FoodDashboardDto]
   clone: [recipe: FoodDashboardDto]
+  search: [name: string]
+  clear: []
 }>()
 
-const { searchQuery, filteredData } = useTableSearch(() => props.recipes, 'name')
+// Il testo vive nel composable: la lista si smonta durante creazione, modifica e dettaglio
+const query = defineModel<string>('query', { required: true })
+
+const trimmedQuery = computed(() => (query.value ?? '').trim())
+const isQueryTooShort = computed(() => trimmedQuery.value.length < MIN_SEARCH_LENGTH)
+
+const emptyText = computed(() =>
+  isQueryTooShort.value
+    ? `Scrivi almeno ${MIN_SEARCH_LENGTH} caratteri del nome per cercare.`
+    : 'Nessuna ricetta corrisponde alla ricerca.'
+)
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(trimmedQuery, (name) => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  if (name.length < MIN_SEARCH_LENGTH) {
+    emit('clear')
+    return
+  }
+  debounceTimer = setTimeout(() => emit('search', name), SEARCH_DEBOUNCE_MS)
+})
+
+onBeforeUnmount(() => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+})
 
 const columns: DataTableColumns<FoodDashboardDto> = [
   {

@@ -22,7 +22,9 @@ const {
   formMode,
   isLoading,
   errorMessage,
-  loadDashboard,
+  filter,
+  hasSearched,
+  searchFoods,
   loadLookups,
   startCreateFood,
   cloneFood,
@@ -96,7 +98,8 @@ const handleCloneFood = async (id: string) => {
 }
 
 onMounted(async () => {
-  await Promise.all([loadDashboard(), loadLookups(), isAdmin.value ? loadOpenCounts() : null])
+  // La griglia si carica solo con un filtro (pulsante Filtra): qui servono solo le lookup dei filtri
+  await Promise.all([loadLookups(), isAdmin.value ? loadOpenCounts() : null])
 
   // Link da altre pagine (es. Problemi): /foods?edit=<id> apre il dettaglio dell'alimento
   const editId = route.query.edit
@@ -128,13 +131,20 @@ onMounted(async () => {
 
         <foodList
           v-if="!isCreating"
+          v-model:filter="filter"
           :foods="dashboard"
+          :brands="brands"
+          :categories="categories"
+          :supermarkets="supermarkets"
+          :has-searched="hasSearched"
+          :is-loading="isLoading"
           :highlight-id="highlightedFoodId"
           :issue-counts="countsByFood"
           @edit="(food) => startEditFood(food.id)"
           @delete="handleDeleteFood"
           @compare="handleCompare"
           @clone="handleCloneFood"
+          @search="searchFoods"
         />
 
         <foodDetail

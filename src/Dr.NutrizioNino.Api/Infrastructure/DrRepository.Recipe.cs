@@ -203,11 +203,21 @@ public partial class DrRepository
         await drContext.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(CancellationToken ct = default) =>
-        await drContext.RecipesDashboard
-            .AsNoTracking()
+    /// <summary>Righe del dashboard ricette, filtrate per nome parziale in SQL e ordinate per nome.</summary>
+    public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(RecipeDashboardFilter filter, CancellationToken ct = default)
+    {
+        IQueryable<RecipeDashboardInfo> query = drContext.RecipesDashboard!.AsNoTracking();
+
+        if (filter.Name is { } name)
+        {
+            query = query.Where(r => EF.Functions.Like(r.Name!, $"%{name}%"));
+        }
+
+        return await query
+            .OrderBy(r => r.Name)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+    }
 
     /// <summary>Aggiorna peso e nutrienti della ricetta in un'unica transazione; azzera il flag stale.</summary>
     public async Task<bool> UpdateRecipeNutrientsAsync(Guid recipeId, decimal newWeightGrams, IList<RecipeNutrient> newNutrients, CancellationToken ct = default)

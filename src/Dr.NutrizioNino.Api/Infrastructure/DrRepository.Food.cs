@@ -103,13 +103,46 @@ public partial class DrRepository
         return true;
     }
 
-    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(string? nameFilter = null, CancellationToken ct = default) =>
-        await drContext.FoodsDashboard
-            .AsNoTracking()
-            .Where(f => nameFilter == null || EF.Functions.Like(f.Name!, $"%{nameFilter}%"))
+    /// <summary>
+    /// Righe del dashboard alimenti filtrate in SQL: nome parziale, marche, categorie e supermercati.
+    /// Valori della stessa lista in OR, filtri diversi in AND; un filtro vuoto non restringe nulla.
+    /// </summary>
+    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(FoodDashboardFilter filter, CancellationToken ct = default)
+    {
+        IQueryable<FoodDashboardInfo> query = drContext.FoodsDashboard!.AsNoTracking();
+
+        if (filter.Name is { } name)
+        {
+            query = query.Where(f => EF.Functions.Like(f.Name!, $"%{name}%"));
+        }
+
+        // Marche, categorie e supermercati non sono id nella vista: sottoquery sulle tabelle di origine
+        if (filter.BrandIds.Count > 0)
+        {
+            var brandIds = filter.BrandIds;
+            query = query.Where(f => drContext.Foods!.Any(food =>
+                food.Id == f.Id && food.BrandId.HasValue && brandIds.Contains(food.BrandId.Value)));
+        }
+
+        if (filter.CategoryIds.Count > 0)
+        {
+            var categoryIds = filter.CategoryIds;
+            query = query.Where(f => drContext.FoodCategories!.Any(fc =>
+                fc.FoodId == f.Id && categoryIds.Contains(fc.CategoryId)));
+        }
+
+        if (filter.SupermarketIds.Count > 0)
+        {
+            var supermarketIds = filter.SupermarketIds;
+            query = query.Where(f => drContext.FoodSupermarkets!.Any(fs =>
+                fs.FoodId == f.Id && supermarketIds.Contains(fs.SupermarketId)));
+        }
+
+        return await query
             .OrderBy(f => f.Name)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+    }
 
     /// <summary>Returns up to <paramref name="take"/> foods whose name contains <paramref name="query"/>, prefix matches first.</summary>
     public async Task<IList<FoodSuggestionDto>> GetSimilarFoodNamesAsync(string query, int take, CancellationToken ct = default) =>

@@ -1,6 +1,7 @@
 import { apiClient } from '@/core/http/apiClient'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
+import type { FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
 import type { ExtractionResultDto } from '@/Interfaces/foods/ExtractedNutrientDto'
 import type { FoodSuggestionDto } from '@/Interfaces/foods/FoodSuggestionDto'
 
@@ -9,8 +10,21 @@ export interface VisionProviderDto {
   label: string
 }
 
-export const getFoodsDashboard = async (): Promise<FoodDashboardDto[]> => {
-  const response = await apiClient.get<FoodDashboardDto[]>('/foods/dashboard')
+/** Griglia alimenti filtrata dal backend; senza filtro restituisce tutti gli alimenti. */
+export const getFoodsDashboard = async (filter?: FoodDashboardFilter): Promise<FoodDashboardDto[]> => {
+  const name = filter?.name.trim()
+  const response = await apiClient.get<FoodDashboardDto[]>('/foods/dashboard', {
+    params: filter
+      ? {
+          name: name || undefined,
+          brandIds: filter.brandIds,
+          categoryIds: filter.categoryIds,
+          supermarketIds: filter.supermarketIds
+        }
+      : undefined,
+    // Liste ripetute nella query (brandIds=a&brandIds=b), non brandIds[]=a
+    paramsSerializer: { indexes: null }
+  })
   return response.data
 }
 

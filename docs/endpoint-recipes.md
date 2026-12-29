@@ -43,7 +43,7 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 
 | Metodo | URL | Auth | Descrizione | Parametri | Risposta |
 |--------|-----|------|-------------|-----------|----------|
-| GET | `/api/v1/recipes/dashboard` | anonima | Elenco dashboard; con token valorizza `isOwner` | — | `200` lista dashboard (anche vuota) |
+| GET | `/api/v1/recipes/dashboard` | anonima | Elenco dashboard ordinato per nome; con token valorizza `isOwner` | `name` (query, opzionale, match parziale senza distinzione di maiuscole, massimo 50 caratteri); senza nome restituisce tutte le ricette | `200` lista dashboard (anche vuota) · `400` nome troppo lungo |
 | GET | `/api/v1/recipes/{id}` | anonima | Dettaglio con ingredienti, nutrienti e `usageCount` | `id` (route, Guid) | `200` `RecipeDetailDto` · `404` |
 | POST | `/api/v1/recipes/compare` | JWT | Confronta da 2 a 3 ricette riportando i nutrienti alla quantità indicata (sola lettura) | body `{ items: [{ recipeId, quantityGrams }] }` | `200` `RecipeComparisonDto` · `400` · `401` · `404` |
 | POST | `/api/v1/recipes` | JWT | Crea una ricetta; il proprietario è il chiamante | body `CreateRecipeDto` | `200` `RecipeDetailDto` · `400` · `401` · `409` |
@@ -187,4 +187,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.5 — 2026-12-10 21:48 — claude-sonnet-5-5 — rimando alle misure casalinghe e alla registrazione della ricetta nel diario*
+*Revisione v1.6 — 2026-12-29 — claude-opus-5-5 — filtro `name` di `dashboard`, ordinamento per nome*

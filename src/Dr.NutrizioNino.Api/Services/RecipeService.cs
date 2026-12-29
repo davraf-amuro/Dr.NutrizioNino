@@ -168,8 +168,8 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
             .ToList();
     }
 
-    public async Task<IList<RecipeDashboardInfo>> GetRecipesDashboardAsync(CancellationToken ct = default) =>
-        (await drRepository.GetRecipesDashboardAsync(ct).ConfigureAwait(false)).ToList();
+    public async Task<IList<RecipeDashboardInfo>> GetRecipesDashboardAsync(RecipeDashboardFilter filter, CancellationToken ct = default) =>
+        (await drRepository.GetRecipesDashboardAsync(filter, ct).ConfigureAwait(false)).ToList();
 
     public async Task DeleteRecipeAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.DeleteRecipeAsync(id, ct).ConfigureAwait(false);
