@@ -1,5 +1,5 @@
 <template>
-  <n-modal v-model:show="show" preset="card" title="Ordina nutrienti" style="width: 480px">
+  <n-modal v-model:show="show" preset="card" title="Ordina nutrienti" style="width: min(480px, calc(100vw - 32px))">
     <n-space vertical>
       <n-text depth="3">Trascina le righe per riordinare. Usa ↑ ↓ per accessibilità da tastiera.</n-text>
       <VueDraggable v-model="localItems" handle=".drag-handle" :animation="150">
@@ -12,13 +12,13 @@
           <span class="item-name">{{ item.name }}</span>
           <n-space size="small" class="arrows">
             <n-button
-              size="tiny"
+              size="small"
               :disabled="index === 0"
               @click="moveUp(index)"
               :aria-label="`Sposta ${item.name} su`"
             >↑</n-button>
             <n-button
-              size="tiny"
+              size="small"
               :disabled="index === localItems.length - 1"
               @click="moveDown(index)"
               :aria-label="`Sposta ${item.name} giù`"
@@ -99,13 +99,13 @@ const handleConfirm = async () => {
   align-items: center;
   gap: 12px;
   padding: 8px 4px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--c-panel-line);
   cursor: default;
 }
 .drag-handle {
   cursor: grab;
   font-size: 18px;
-  color: #aaa;
+  color: var(--c-ink-muted);
   user-select: none;
 }
 .drag-handle:active {

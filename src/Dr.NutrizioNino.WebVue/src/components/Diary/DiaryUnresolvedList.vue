@@ -69,7 +69,7 @@ const confirm = (entry: DiaryEntryDto) => {
   gap: 8px 16px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--c-panel-line);
 }
 
 .unresolved__info {
@@ -92,7 +92,7 @@ const confirm = (entry: DiaryEntryDto) => {
 }
 
 .touch-target {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--hit-target-min);
+  min-width: var(--hit-target-min);
 }
 </style>

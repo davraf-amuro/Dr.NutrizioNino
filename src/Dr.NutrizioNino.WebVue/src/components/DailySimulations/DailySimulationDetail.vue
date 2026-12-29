@@ -5,11 +5,12 @@
       <n-input
         v-model:value="editableName"
         :loading="isSavingName"
-        style="font-size: 1.1em; font-weight: 600"
+        :input-props="{ 'aria-label': 'Nome della simulazione' }"
+        class="sim-header__name"
         @blur="handleSaveName"
         @keyup.enter="handleSaveName"
       />
-      <n-space size="small" style="flex-shrink: 0">
+      <n-space size="small">
         <n-button size="small" @click="emit('compare')">Confronta</n-button>
         <n-button size="small" @click="showChart = true">Grafico</n-button>
         <n-button size="small" @click="emit('close')">Chiudi</n-button>
@@ -18,8 +19,8 @@
 
     <!-- Aggiungi voce (IN ALTO) -->
     <n-card size="small" title="Aggiungi voce">
-      <n-grid :cols="2" :x-gap="12" :y-gap="8">
-        <n-gi :span="2">
+      <n-grid responsive="screen" cols="1 s:2" :x-gap="12">
+        <n-gi span="1 s:2">
           <n-form-item label="Sezione">
             <n-select v-model:value="newEntry.sectionId" :options="sectionOptions" />
           </n-form-item>
@@ -46,7 +47,7 @@
             />
           </n-form-item>
         </n-gi>
-        <n-gi :span="2" style="display: flex; align-items: flex-end; padding-bottom: 8px">
+        <n-gi span="1 s:2">
           <n-button
             type="primary"
             :loading="isAdding"
@@ -57,6 +58,21 @@
           </n-button>
         </n-gi>
       </n-grid>
+    </n-card>
+
+    <!-- Risultati: totali ricalcolati a ogni modifica delle quantità -->
+    <n-card v-if="nutrientColumns.length" size="small" title="Totale simulato">
+      <div class="sim-summary">
+        <MacroProgress
+          v-for="m in macroTotals"
+          :key="m.macro"
+          :label="m.label"
+          :value="m.value"
+          :target="m.target"
+          :unit="m.unit"
+          :macro="m.macro"
+        />
+      </div>
     </n-card>
 
     <!-- Griglia padre-figlio -->
@@ -75,7 +91,14 @@
         <tbody>
           <template v-for="section in simulation.sections" :key="section.sectionId">
             <!-- Riga sezione (padre) -->
-            <tr class="section-row" @click="toggleSection(section.sectionId)">
+            <tr
+              class="section-row"
+              tabindex="0"
+              :aria-expanded="!collapsed[section.sectionId]"
+              @click="toggleSection(section.sectionId)"
+              @keydown.enter.self.prevent="toggleSection(section.sectionId)"
+              @keydown.space.self.prevent="toggleSection(section.sectionId)"
+            >
               <td :colspan="2 + nutrientColumns.length">
                 <span class="section-toggle">{{ collapsed[section.sectionId] ? '▶' : '▼' }}</span>
                 <strong>{{ section.sectionName }}</strong>
@@ -103,7 +126,8 @@
                     :precision="1"
                     size="small"
                     :show-button="false"
-                    style="width: 70px"
+                    :input-props="{ 'aria-label': `Quantità in grammi di ${entry.sourceName}` }"
+                    class="entry-quantity"
                     @update:value="(v) => v && handleUpdateQuantity(entry.id, v)"
                   />
                 </td>
@@ -111,7 +135,12 @@
                   {{ formatNutrient(getNutrientValue(entry, col.name)) }}
                 </td>
                 <td class="col-actions">
-                  <n-button size="tiny" type="error" tertiary @click="handleDeleteEntry(entry.id)">✕</n-button>
+                  <n-button
+                    size="tiny"
+                    type="error"
+                    tertiary
+                    :aria-label="`Elimina ${entry.sourceName}`"
+                    @click="handleDeleteEntry(entry.id)">✕</n-button>
                 </td>
               </tr>
 
@@ -175,7 +204,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   NButton, NCard, NFormItem, NGi, NGrid, NInput, NInputNumber,
-  NSelect, NSpace, NTag, NText, useThemeVars, type SelectOption
+  NSelect, NSpace, NTag, NText, type SelectOption
 } from 'naive-ui'
 import { formatNutrient } from '@/core/utils/formatNutrient'
 import type { DailySimulationDetailDto, DailySimulationEntryDto, DailySimulationSectionDto } from '@/Interfaces/dailySimulations/DailySimulationDto'
@@ -189,9 +218,10 @@ import { getMyNutritionalTarget } from '@/modules/nutritionalTarget/api/nutritio
 import { getTargetValue } from '@/modules/nutritionalTarget/targetMapping'
 import { sortNutrients } from '@/core/utils/sortNutrients'
 import { useSectionConfigs } from '@/modules/sectionConfigs/composables/useSectionConfigs'
+import MacroProgress from '@/components/Diary/MacroProgress.vue'
+import type { MacroKey } from '@/core/theme/macros'
+import { GRAM_UNIT, KCAL_UNIT, NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
 import DailySimulationChart from './DailySimulationChart.vue'
-
-const themeVars = useThemeVars()
 
 const props = defineProps<{ simulation: DailySimulationDetailDto }>()
 const emit = defineEmits<{
@@ -351,6 +381,21 @@ const targetPercent = (nutrientName: string): number | null => {
   return Math.round((dailyNutrientTotal(nutrientName) / value) * 100)
 }
 
+// Energia e macro in evidenza: stessi totali e stesso fabbisogno della tabella
+const MACROS: { macro: MacroKey; name: string; label: string; unit: string }[] = [
+  { macro: 'energy', name: NUTRIENT_NAMES.energy, label: 'Kcal', unit: KCAL_UNIT },
+  { macro: 'carbs', name: NUTRIENT_NAMES.carbs, label: 'Carboidrati', unit: GRAM_UNIT },
+  { macro: 'protein', name: NUTRIENT_NAMES.protein, label: 'Proteine', unit: GRAM_UNIT },
+  { macro: 'fat', name: NUTRIENT_NAMES.fat, label: 'Grassi', unit: GRAM_UNIT }
+]
+const macroTotals = computed(() =>
+  MACROS.map((m) => ({
+    ...m,
+    value: dailyNutrientTotal(m.name),
+    target: getTargetValue(target.value, m.name)
+  }))
+)
+
 // Freccia neutra (non colorata) per enfatizzare scostamenti marcati, senza semantica di allarme
 const targetArrow = (nutrientName: string): string => {
   const pct = targetPercent(nutrientName)
@@ -375,28 +420,28 @@ const handleDeleteEntry = async (entryId: string) => {
 <style scoped>
 .sim-table-wrapper {
   overflow-x: auto;
-  border-radius: 6px;
-  border: 1px solid v-bind('themeVars.dividerColor');
+  border-radius: var(--nutri-radius-card);
+  border: 1px solid var(--c-panel-line);
 }
 
 .sim-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  background: v-bind('themeVars.tableColor');
-  color: v-bind('themeVars.textColor1');
+  background: var(--c-surface);
+  color: var(--c-ink);
 }
 
 .sim-table th,
 .sim-table td {
   padding: 6px 10px;
-  border-bottom: 1px solid v-bind('themeVars.dividerColor');
+  border-bottom: 1px solid var(--c-panel-line);
   white-space: nowrap;
 }
 
 .sim-table thead th {
-  background: v-bind('themeVars.tableHeaderColor');
-  color: v-bind('themeVars.textColor1');
+  background: var(--c-nutri-panel);
+  color: var(--c-ink);
   font-weight: 600;
   text-align: left;
   position: sticky;
@@ -410,37 +455,52 @@ const handleDeleteEntry = async (entryId: string) => {
 .col-name { min-width: 160px; }
 
 .section-row {
-  background: v-bind('themeVars.actionColor');
+  background: var(--c-nutri-panel);
   cursor: pointer;
   user-select: none;
 }
-.section-row:hover { filter: brightness(0.97); }
+.section-row:hover { background: var(--c-nutri-hover); }
+.section-row:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 .section-toggle { margin-right: 8px; font-size: 11px; }
-.section-count { margin-left: 6px; color: v-bind('themeVars.textColor3'); font-size: 12px; }
+.section-count { margin-left: 6px; color: var(--c-ink-muted); font-size: 12px; }
 
-.entry-row:hover td { background: v-bind('themeVars.hoverColor'); }
+.entry-row:hover td { background: var(--c-nutri-hover); }
 
 .section-footer-row td {
-  background: v-bind('themeVars.tableHeaderColor');
-  color: v-bind('themeVars.textColor2');
+  background: var(--c-nutri-panel);
+  color: var(--c-ink);
   font-style: italic;
-  border-top: 1px solid v-bind('themeVars.dividerColor');
+  border-top: 1px solid var(--c-panel-line);
 }
 
 .daily-total-row td {
-  background: v-bind('themeVars.actionColor');
-  color: v-bind('themeVars.textColor1');
-  border-top: 2px solid v-bind('themeVars.dividerColor');
+  background: var(--c-nutri-panel);
+  color: var(--c-ink);
+  border-top: 2px solid var(--c-panel-line);
 }
 
 .sim-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.sim-header .n-input {
-  flex: 1;
+.sim-header__name {
+  flex: 1 1 240px;
   min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sim-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--nutri-space-4);
+}
+
+/* Unici valori modificabili della tabella */
+.entry-quantity {
+  width: 80px;
 }
 </style>

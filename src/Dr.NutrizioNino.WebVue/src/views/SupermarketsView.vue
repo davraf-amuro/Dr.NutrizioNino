@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import SupermarketsList from '@/components/Supermarkets/SupermarketsList.vue'
 import SupermarketDetail from '@/components/Supermarkets/SupermarketDetail.vue'
 import { useSupermarkets } from '@/modules/supermarkets/composables/useSupermarkets'
@@ -47,9 +49,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="supermarkets-page">
-    <n-card title="Supermercati" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Supermercati" subtitle="I negozi in cui si trovano gli alimenti.">
+      <template #actions>
         <n-button
           v-if="!isCreating"
           type="primary"
@@ -59,34 +61,24 @@ onMounted(async () => {
           Nuovo supermercato
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <SupermarketsList
-          v-if="!isCreating"
-          :supermarkets="supermarkets"
-          @edit="startEditSupermarket"
-          @delete="handleDeleteSupermarket"
-        />
+    <SupermarketsList
+      v-if="!isCreating"
+      :supermarkets="supermarkets"
+      @edit="startEditSupermarket"
+      @delete="handleDeleteSupermarket"
+    />
 
-        <SupermarketDetail
-          v-else
-          :mode="formMode"
-          :supermarket="selectedSupermarket"
-          :is-submitting="isLoading"
-          @save="submitSupermarket"
-          @cancel="cancelCreateSupermarket"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <SupermarketDetail
+      v-else
+      :mode="formMode"
+      :supermarket="selectedSupermarket"
+      :is-submitting="isLoading"
+      @save="submitSupermarket"
+      @cancel="cancelCreateSupermarket"
+    />
+  </div>
 </template>
-
-<style scoped>
-.supermarkets-page {
-  width: 100%;
-}
-</style>

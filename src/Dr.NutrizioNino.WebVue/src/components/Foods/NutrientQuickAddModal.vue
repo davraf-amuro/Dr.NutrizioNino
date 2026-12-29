@@ -3,7 +3,7 @@
     v-model:show="showModal"
     preset="card"
     title="Aggiungi nuovo nutriente"
-    style="width: 400px"
+    style="width: 400px; max-width: calc(100vw - 32px)"
     :closable="!isSubmitting"
     :mask-closable="!isSubmitting"
   >

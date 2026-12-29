@@ -1,22 +1,21 @@
 <template>
-  <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica nutriente' : 'Aggiungi nuovo nutriente' }}</n-h3>
-
+  <n-card :title="isEditMode ? 'Modifica nutriente' : 'Aggiungi nuovo nutriente'" class="detail">
     <n-form>
-      <n-form-item label="Nome" path="name">
-        <n-input v-model:value="localName" :maxlength="50" :disabled="isSubmitting" />
+      <n-form-item label="Nome" path="name" :label-props="{ for: 'nutrient-name' }">
+        <n-input :input-props="{ id: 'nutrient-name' }" v-model:value="localName" :maxlength="50" :disabled="isSubmitting" />
       </n-form-item>
 
-      <n-form-item label="Ordine" path="positionOrder">
-        <n-input-number v-model:value="localPositionOrder" :min="0" :disabled="isSubmitting" style="width: 100%" />
+      <n-form-item label="Ordine" path="positionOrder" :label-props="{ for: 'nutrient-positionOrder' }">
+        <n-input-number :input-props="{ id: 'nutrient-positionOrder' }" v-model:value="localPositionOrder" :min="0" :disabled="isSubmitting" style="width: 100%" />
       </n-form-item>
 
-      <n-form-item label="Quantità default" path="defaultQuantity">
-        <n-input-number v-model:value="localDefaultQuantity" :min="0" :precision="2" :disabled="isSubmitting" style="width: 100%" />
+      <n-form-item label="Quantità default" path="defaultQuantity" :label-props="{ for: 'nutrient-defaultQuantity' }">
+        <n-input-number :input-props="{ id: 'nutrient-defaultQuantity' }" v-model:value="localDefaultQuantity" :min="0" :precision="2" :disabled="isSubmitting" style="width: 100%" />
       </n-form-item>
 
       <n-form-item label="Unità di misura default" path="defaultUnitOfMeasureId">
         <n-select
+          aria-label="Unità di misura default"
           v-model:value="localDefaultUnitOfMeasureId"
           :options="unitOptions"
           :disabled="isSubmitting"
@@ -30,12 +29,12 @@
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
     </n-space>
-  </n-space>
+  </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NH3, NInput, NInputNumber, NSelect, NSpace } from 'naive-ui'
+import { NButton, NCard, NForm, NFormItem, NInput, NInputNumber, NSelect, NSpace } from 'naive-ui'
 import type { Nutrient } from '@/Interfaces/Nutrients/Nutrient'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
 
@@ -106,3 +105,9 @@ function cancel() {
   emit('cancel')
 }
 </script>
+
+<style scoped>
+.detail {
+  max-width: 640px;
+}
+</style>

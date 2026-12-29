@@ -1,10 +1,8 @@
 <template>
-  <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica categoria' : 'Aggiungi nuova categoria' }}</n-h3>
-
+  <n-card :title="isEditMode ? 'Modifica categoria' : 'Aggiungi nuova categoria'" class="detail">
     <n-form ref="formRef" :model="formModel" :rules="rules">
-      <n-form-item label="Nome" path="name">
-        <n-input
+      <n-form-item label="Nome" path="name" :label-props="{ for: 'category-name' }">
+        <n-input :input-props="{ id: 'category-name' }"
           v-model:value="formModel.name"
           placeholder="Inserisci il nome della categoria"
           clearable
@@ -19,12 +17,12 @@
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
     </n-space>
-  </n-space>
+  </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NH3, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NCard, NForm, NFormItem, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
 import type { Category } from '@/Interfaces/Category'
 
 const props = defineProps<{
@@ -68,3 +66,9 @@ function cancel() {
   formModel.name = ''
 }
 </script>
+
+<style scoped>
+.detail {
+  max-width: 640px;
+}
+</style>

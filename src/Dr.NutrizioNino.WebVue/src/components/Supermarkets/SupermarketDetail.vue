@@ -1,10 +1,8 @@
 <template>
-  <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica supermercato' : 'Aggiungi nuovo supermercato' }}</n-h3>
-
+  <n-card :title="isEditMode ? 'Modifica supermercato' : 'Aggiungi nuovo supermercato'" class="detail">
     <n-form ref="formRef" :model="formModel" :rules="rules">
-      <n-form-item label="Nome" path="name">
-        <n-input
+      <n-form-item label="Nome" path="name" :label-props="{ for: 'supermarket-name' }">
+        <n-input :input-props="{ id: 'supermarket-name' }"
           v-model:value="formModel.name"
           placeholder="Inserisci il nome del supermercato"
           clearable
@@ -19,12 +17,12 @@
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
     </n-space>
-  </n-space>
+  </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NH3, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NCard, NForm, NFormItem, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
 import type { Supermarket } from '@/Interfaces/Supermarket'
 
 const props = defineProps<{
@@ -68,3 +66,9 @@ function cancel() {
   formModel.name = ''
 }
 </script>
+
+<style scoped>
+.detail {
+  max-width: 640px;
+}
+</style>

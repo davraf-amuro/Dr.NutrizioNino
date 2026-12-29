@@ -1,27 +1,28 @@
 <template>
-  <n-space vertical>
+  <div class="list">
     <n-input
       v-model:value="searchQuery"
       placeholder="Cerca per nome..."
       clearable
-      aria-label="Cerca per nome"
+      class="list__search"
+      :input-props="{ 'aria-label': 'Cerca per nome' }"
     />
-    <n-data-table
+    <ResponsiveTable
       :columns="columns"
       :data="filteredData"
       :row-key="(row: Brand) => row.id"
-      :single-line="false"
-      :bordered="true"
-      :pagination="false"
-      aria-label="Lista marche"
+      :scroll-x="420"
+      label="Lista marche"
     />
-  </n-space>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { h } from 'vue'
 import type { Brand } from '@/Interfaces/Brand'
-import { NButton, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import { NButton, NInput, NSpace, type DataTableColumns } from 'naive-ui'
+import OwnerMark from '@/components/shared/OwnerMark.vue'
+import ResponsiveTable from '@/components/shared/ResponsiveTable.vue'
 import { useTableSearch } from '@/core/composables/useTableSearch'
 
 const props = defineProps<{
@@ -39,10 +40,8 @@ const columns: DataTableColumns<Brand> = [
   {
     title: 'Prop.',
     key: 'isOwner',
-    width: 60,
-    render: (row) => row.isOwner
-      ? h(NTag, { size: 'small', type: 'success', round: true }, { default: () => '★' })
-      : h('span', { style: 'color:#ccc' }, '—')
+    width: 72,
+    render: (row) => h(OwnerMark, { isOwner: row.isOwner })
   },
   { title: 'Nome', key: 'name', sorter: 'default' },
   {
@@ -51,9 +50,21 @@ const columns: DataTableColumns<Brand> = [
     width: 180,
     render: (row) =>
       h(NSpace, { size: 'small' }, () => [
-        h(NButton, { size: 'small', type: 'primary', onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
+        h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
         h(NButton, { size: 'small', type: 'error', tertiary: true, onClick: () => emit('delete', row) }, { default: () => 'Elimina' })
       ])
   }
 ]
 </script>
+
+<style scoped>
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nutri-space-4);
+}
+
+.list__search {
+  max-width: 420px;
+}
+</style>

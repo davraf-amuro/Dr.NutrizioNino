@@ -1,25 +1,26 @@
 <template>
-  <n-data-table
+  <ResponsiveTable
     :columns="columns"
     :data="issues"
     :row-key="(row: FoodIssueDto) => row.id"
-    :single-line="false"
-    :bordered="true"
     :pagination="{ pageSize: 25 }"
     :scroll-x="1100"
     :loading="loading"
-    aria-label="Elenco problemi sugli alimenti"
+    title-key="foodName"
+    label="Elenco problemi sugli alimenti"
   >
     <template #empty>
-      <n-empty :description="emptyText" />
+      <EmptyState :title="emptyText" icon="issues" />
     </template>
-  </n-data-table>
+  </ResponsiveTable>
 </template>
 
 <script setup lang="ts">
 import { h } from 'vue'
 import { RouterLink } from 'vue-router'
-import { NButton, NDataTable, NEmpty, NTag, type DataTableColumns } from 'naive-ui'
+import { NButton, NTag, type DataTableColumns } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import ResponsiveTable from '@/components/shared/ResponsiveTable.vue'
 import type { FoodIssueDto } from '@/Interfaces/foodIssues/FoodIssueDto'
 
 defineProps<{
@@ -113,6 +114,7 @@ const columns: DataTableColumns<FoodIssueDto> = [
   {
     title: 'Azioni',
     key: 'actions',
+    fixed: 'right',
     width: 120,
     render: (row) =>
       row.resolvedAt

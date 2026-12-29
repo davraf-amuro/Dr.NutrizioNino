@@ -1,5 +1,5 @@
 <template>
-  <n-modal v-model:show="show" preset="card" title="Grafico nutrienti" style="width: min(95vw, 900px)">
+  <n-modal v-model:show="show" preset="card" title="Nutrienti per pasto" style="width: min(95vw, 900px)">
     <!-- Selezione nutrienti da visualizzare -->
     <n-space vertical size="small">
       <n-space wrap size="small">
@@ -38,6 +38,8 @@ import {
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { Bar } from 'vue-chartjs'
+import { chartAxisColors, seriesColor } from '@/core/theme/chartTheme'
+import { themeTokens } from '@/core/theme/themeTokens'
 import type { DailySimulationDetailDto } from '@/Interfaces/dailySimulations/DailySimulationDto'
 import type { NutritionalTargetDto } from '@/Interfaces/nutritionalTarget/NutritionalTargetDto'
 import { getTargetValue } from '@/modules/nutritionalTarget/targetMapping'
@@ -119,18 +121,13 @@ const visibleCols = computed(() => allNutrientColumns.value.filter((c) => visibl
 // Etichette asse X = nutrienti selezionati; ogni barra impila i pasti (somma giornaliera)
 const labels = computed(() => visibleCols.value.map((c) => `${c.name} (${c.unit})`))
 
-// Palette colori ciclica — un colore fisso per pasto, coerente su tutti i nutrienti
-const COLORS = [
-  '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
-  '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'
-]
-
 const chartData = computed(() => ({
   labels: labels.value,
   datasets: props.simulation.sections.map((section, i) => ({
     label: section.sectionName,
-    backgroundColor: COLORS[i % COLORS.length] + 'cc',
-    borderColor: COLORS[i % COLORS.length],
+    // Un colore fisso per pasto, coerente su tutti i nutrienti
+    backgroundColor: seriesColor(i),
+    borderColor: themeTokens.value.surface,
     borderWidth: 1,
     data: visibleCols.value.map((col) => {
       return section.entries.reduce((sum, entry) => {
@@ -154,7 +151,7 @@ const targetAnnotations = computed(() => {
       xMax: index + 0.4,
       yMin: value,
       yMax: value,
-      borderColor: '#666',
+      borderColor: chartAxisColors.value.target,
       borderWidth: 2,
       borderDash: [4, 3]
     }
@@ -166,13 +163,19 @@ const chartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
-    legend: { position: 'bottom' as const },
+    legend: { position: 'bottom' as const, labels: { color: chartAxisColors.value.text } },
     title: { display: false },
     annotation: { annotations: targetAnnotations.value }
   },
   scales: {
-    x: { stacked: true },
-    y: { stacked: true, beginAtZero: true }
+    x: { stacked: true, ticks: { color: chartAxisColors.value.text }, grid: { display: false } },
+    y: {
+      stacked: true,
+      beginAtZero: true,
+      title: { display: true, text: 'Quantità (unità del nutriente)', color: chartAxisColors.value.text },
+      ticks: { color: chartAxisColors.value.text },
+      grid: { color: chartAxisColors.value.grid }
+    }
   }
 }))
 

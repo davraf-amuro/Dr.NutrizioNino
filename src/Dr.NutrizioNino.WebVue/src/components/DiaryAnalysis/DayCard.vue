@@ -19,10 +19,10 @@
 
     <n-space vertical size="small">
       <div class="day-card__progress">
-        <MacroProgress label="Kcal" :value="summary.kcal" :target="target?.kcal" :unit="KCAL_UNIT" />
-        <MacroProgress label="Carboidrati" :value="summary.carbs" :target="target?.carbs" :unit="GRAM_UNIT" />
-        <MacroProgress label="Proteine" :value="summary.protein" :target="target?.protein" :unit="GRAM_UNIT" />
-        <MacroProgress label="Grassi" :value="summary.fat" :target="target?.fat" :unit="GRAM_UNIT" />
+        <MacroProgress label="Kcal" :value="summary.kcal" :target="target?.kcal" :unit="KCAL_UNIT" macro="energy" />
+        <MacroProgress label="Carboidrati" :value="summary.carbs" :target="target?.carbs" :unit="GRAM_UNIT" macro="carbs" />
+        <MacroProgress label="Proteine" :value="summary.protein" :target="target?.protein" :unit="GRAM_UNIT" macro="protein" />
+        <MacroProgress label="Grassi" :value="summary.fat" :target="target?.fat" :unit="GRAM_UNIT" macro="fat" />
       </div>
 
       <div class="day-card__macros">
@@ -102,8 +102,8 @@ const macros = computed(() => [
 }
 
 .day-card--selected {
-  box-shadow: 0 0 0 2px var(--n-border-color, currentColor);
-  border-style: dashed;
+  border-color: var(--c-federal);
+  box-shadow: 0 0 0 1px var(--c-federal);
 }
 
 .day-card__date {

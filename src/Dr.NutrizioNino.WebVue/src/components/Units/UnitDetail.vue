@@ -1,14 +1,12 @@
 <template>
-  <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica unità di misura' : 'Aggiungi nuova unità di misura' }}</n-h3>
-
+  <n-card :title="isEditMode ? 'Modifica unità di misura' : 'Aggiungi nuova unità di misura'" class="detail">
     <n-form ref="formRef" :model="formModel" :rules="rules">
-      <n-form-item label="Nome" path="name">
-        <n-input v-model:value="formModel.name" :maxlength="50" :disabled="isSubmitting" />
+      <n-form-item label="Nome" path="name" :label-props="{ for: 'unit-name' }">
+        <n-input :input-props="{ id: 'unit-name' }" v-model:value="formModel.name" :maxlength="50" :disabled="isSubmitting" />
       </n-form-item>
 
-      <n-form-item label="Abbreviazione" path="abbreviation">
-        <n-input v-model:value="formModel.abbreviation" :maxlength="5" :disabled="isSubmitting" style="width: 120px" />
+      <n-form-item label="Abbreviazione" path="abbreviation" :label-props="{ for: 'unit-abbreviation' }">
+        <n-input :input-props="{ id: 'unit-abbreviation' }" v-model:value="formModel.abbreviation" :maxlength="5" :disabled="isSubmitting" style="width: 120px" />
       </n-form-item>
     </n-form>
 
@@ -18,12 +16,12 @@
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
     </n-space>
-  </n-space>
+  </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NH3, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NCard, NForm, NFormItem, NInput, NSpace, type FormInst, type FormRules } from 'naive-ui'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
 
 const props = defineProps<{
@@ -72,3 +70,9 @@ function cancel() {
   emit('cancel')
 }
 </script>
+
+<style scoped>
+.detail {
+  max-width: 640px;
+}
+</style>

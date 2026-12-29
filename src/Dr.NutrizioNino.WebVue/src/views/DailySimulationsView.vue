@@ -1,7 +1,7 @@
 <template>
-  <n-space vertical size="large">
-    <n-card title="Simulazioni Piano Giornaliero" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Simulazioni" subtitle="Prova un piano giornaliero e confrontalo con il tuo fabbisogno">
+      <template #actions>
         <n-button
           v-if="!currentDetail && !showCreate"
           type="primary"
@@ -11,65 +11,61 @@
           Nuova simulazione
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <!-- Form creazione -->
-        <n-space v-if="showCreate" vertical size="small">
-          <n-form-item label="Nome">
-            <n-input
-              v-model:value="newName"
-              placeholder="Es. Lunedì palestra"
-              :maxlength="100"
-              @keyup.enter="handleCreate"
-            />
-          </n-form-item>
-          <n-space size="small">
-            <n-button type="primary" :loading="isLoading" :disabled="!newName.trim()" @click="handleCreate">Crea</n-button>
-            <n-button @click="showCreate = false; newName = ''">Annulla</n-button>
-          </n-space>
-        </n-space>
-
-        <!-- Lista simulazioni -->
-        <DailySimulationsList
-          v-if="!currentDetail && !showCreate"
-          :simulations="simulations"
-          @detail="handleOpenDetail"
-          @clone="handleClone"
-          @delete="handleDelete"
+    <!-- Form creazione -->
+    <n-card v-if="showCreate" title="Nuova simulazione" size="large">
+      <n-form-item label="Nome">
+        <n-input
+          v-model:value="newName"
+          placeholder="Es. Lunedì palestra"
+          :maxlength="100"
+          @keyup.enter="handleCreate"
         />
+      </n-form-item>
+      <n-space size="small">
+        <n-button type="primary" :loading="isLoading" :disabled="!newName.trim()" @click="handleCreate">Crea</n-button>
+        <n-button @click="showCreate = false; newName = ''">Annulla</n-button>
+      </n-space>
+    </n-card>
 
-        <n-spin v-if="!currentDetail && isLoading && !showCreate" :show="true" />
+    <!-- Lista simulazioni -->
+    <DailySimulationsList
+      v-if="!currentDetail && !showCreate"
+      :simulations="simulations"
+      :loading="isLoading"
+      @detail="handleOpenDetail"
+      @clone="handleClone"
+      @delete="handleDelete"
+    />
 
-        <!-- Dettaglio simulazione -->
-        <DailySimulationDetail
-          v-if="currentDetail"
-          :simulation="currentDetail"
-          @close="closeDetail"
-          @refresh="handleRefresh"
-          @compare="showCompareSelect = true"
+
+    <!-- Dettaglio simulazione -->
+    <DailySimulationDetail
+      v-if="currentDetail"
+      :simulation="currentDetail"
+      @close="closeDetail"
+      @refresh="handleRefresh"
+      @compare="showCompareSelect = true"
+    />
+
+    <!-- Selezione seconda simulazione per confronto -->
+    <n-card v-if="currentDetail && showCompareSelect" size="small" title="Confronta con...">
+      <n-space size="small">
+        <n-select
+          v-model:value="compareTargetId"
+          :options="otherSimulations"
+          placeholder="Seleziona simulazione..."
+          class="compare-select"
         />
-
-        <!-- Selezione seconda simulazione per confronto -->
-        <n-card v-if="currentDetail && showCompareSelect" size="small" title="Confronta con...">
-          <n-space size="small">
-            <n-select
-              v-model:value="compareTargetId"
-              :options="otherSimulations"
-              placeholder="Seleziona simulazione..."
-              style="width: 280px"
-            />
-            <n-button
-              type="primary"
-              :disabled="!compareTargetId"
-              @click="handleCompare"
-            >Confronta</n-button>
-            <n-button @click="showCompareSelect = false; compareTargetId = null">Annulla</n-button>
-          </n-space>
-        </n-card>
+        <n-button
+          type="primary"
+          :disabled="!compareTargetId"
+          @click="handleCompare"
+        >Confronta</n-button>
+        <n-button @click="showCompareSelect = false; compareTargetId = null">Annulla</n-button>
       </n-space>
     </n-card>
 
@@ -80,12 +76,14 @@
       :sim2-id="compareTargetId ?? ''"
       @close="showCompareModal = false; compareTargetId = null; showCompareSelect = false"
     />
-  </n-space>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { NAlert, NButton, NCard, NFormItem, NInput, NSelect, NSpace, NSpin, useDialog, type SelectOption } from 'naive-ui'
+import { NButton, NCard, NFormItem, NInput, NSelect, NSpace, useDialog, type SelectOption } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import DailySimulationsList from '@/components/DailySimulations/DailySimulationsList.vue'
 import DailySimulationDetail from '@/components/DailySimulations/DailySimulationDetail.vue'
 import DailySimulationCompareModal from '@/components/DailySimulations/DailySimulationCompareModal.vue'
@@ -162,3 +160,9 @@ const handleCompare = () => {
   showCompareSelect.value = false
 }
 </script>
+
+<style scoped>
+.compare-select {
+  width: min(280px, 70vw);
+}
+</style>

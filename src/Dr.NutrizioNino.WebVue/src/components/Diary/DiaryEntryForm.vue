@@ -16,7 +16,7 @@
           v-model:value="foodName"
           maxlength="100"
           placeholder="Es. pizza al taglio"
-          aria-label="Descrizione della voce"
+          :input-props="{ 'aria-label': 'Descrizione della voce' }"
         />
       </n-form-item>
 
@@ -163,7 +163,7 @@ const submit = () => {
 }
 
 .touch-target {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--hit-target-min);
+  min-width: var(--hit-target-min);
 }
 </style>

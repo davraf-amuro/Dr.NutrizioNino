@@ -4,27 +4,31 @@
       v-model:value="searchQuery"
       placeholder="Cerca per nome..."
       clearable
-      aria-label="Cerca per nome"
+      :input-props="{ 'aria-label': 'Cerca per nome' }"
     />
-    <n-data-table
+    <ResponsiveTable
       :columns="columns"
       :data="filteredData"
+      :loading="loading"
       :row-key="(row: DailySimulationListItemDto) => row.id"
-      :single-line="false"
-      :bordered="true"
-      :pagination="false"
-      aria-label="Lista simulazioni piano giornaliero"
-    />
+      label="Lista simulazioni piano giornaliero"
+    >
+      <template #empty>
+        <EmptyState icon="simulation" title="Nessuna simulazione." />
+      </template>
+    </ResponsiveTable>
   </n-space>
 </template>
 
 <script setup lang="ts">
 import { h } from 'vue'
-import { NButton, NDataTable, NInput, NSpace, type DataTableColumns } from 'naive-ui'
+import { NButton, NInput, NSpace, type DataTableColumns } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import ResponsiveTable from '@/components/shared/ResponsiveTable.vue'
 import type { DailySimulationListItemDto } from '@/Interfaces/dailySimulations/DailySimulationDto'
 import { useTableSearch } from '@/core/composables/useTableSearch'
 
-const props = defineProps<{ simulations: DailySimulationListItemDto[] }>()
+const props = defineProps<{ simulations: DailySimulationListItemDto[]; loading?: boolean }>()
 const emit = defineEmits<{
   detail: [sim: DailySimulationListItemDto]
   clone: [sim: DailySimulationListItemDto]

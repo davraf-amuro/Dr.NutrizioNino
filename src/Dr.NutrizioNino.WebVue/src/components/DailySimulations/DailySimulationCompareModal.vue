@@ -4,7 +4,7 @@
     @update:show="$emit('close')"
     preset="card"
     title="Confronto simulazioni"
-    style="width: 90%; max-width: 900px"
+    style="width: min(95vw, 900px)"
   >
     <n-spin :show="loading">
       <div v-if="!loading && compareData">
@@ -43,20 +43,16 @@
           </table>
         </div>
       </div>
-      <div v-else-if="!loading" style="text-align:center; padding: 24px">
-        Nessun dato da confrontare.
-      </div>
+      <EmptyState v-else-if="!loading" icon="compare" title="Nessun dato da confrontare." />
     </n-spin>
   </n-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { NModal, NSpin, useThemeVars } from 'naive-ui'
+import { NModal, NSpin } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import { formatNutrient } from '@/core/utils/formatNutrient'
-const themeVars = useThemeVars()
-const cellMaxBg = computed(() => themeVars.value.successColor + '33')
-const cellMinBg = computed(() => themeVars.value.errorColor + '33')
 import type { DailySimulationCompareDto, SimulationCompareNutrientDto } from '@/Interfaces/dailySimulations/DailySimulationDto'
 import { compareSimulations } from '@/modules/dailySimulations/api/dailySimulations.api'
 import { sortNutrients } from '@/core/utils/sortNutrients'
@@ -131,14 +127,13 @@ function deltaClass(row: SimulationCompareNutrientDto): string {
 .compare-table th,
 .compare-table td {
   padding: 8px 12px;
-  border: 1px solid v-bind('themeVars.dividerColor');
+  border: 1px solid var(--c-panel-line);
   text-align: right;
-  color: v-bind('themeVars.textColor1');
-  background: v-bind('themeVars.tableColor');
+  background: var(--c-surface);
 }
 
 .compare-table th {
-  background: v-bind('themeVars.tableHeaderColor');
+  background: var(--c-nutri-panel);
   font-weight: 600;
   text-align: center;
 }
@@ -149,8 +144,8 @@ function deltaClass(row: SimulationCompareNutrientDto): string {
   min-width: 160px;
 }
 
-.unit-abbr { color: v-bind('themeVars.textColor3'); font-size: 11px; margin-left: 4px; }
-.cell-max { background: v-bind(cellMaxBg); }
-.cell-min { background: v-bind(cellMinBg); }
-.na { color: v-bind('themeVars.textColor3'); }
+.unit-abbr { color: var(--c-ink-muted); font-size: 11px; margin-left: 4px; }
+.compare-table td.cell-max { background: color-mix(in srgb, var(--c-ok) 22%, var(--c-surface)); }
+.compare-table td.cell-min { background: color-mix(in srgb, var(--c-alert) 22%, var(--c-surface)); }
+.na { color: var(--c-ink-muted); }
 </style>

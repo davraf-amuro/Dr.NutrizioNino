@@ -6,7 +6,7 @@
       sottostimati.
     </n-text>
 
-    <n-empty v-if="!day.sections.length" description="Nessuna voce registrata per questo giorno." />
+    <EmptyState v-if="!day.sections.length" title="Nessuna voce registrata per questo giorno." />
 
     <template v-else>
       <div v-if="energyId" class="detail__split">
@@ -20,13 +20,13 @@
             v-for="(part, index) in kcalSplit"
             :key="part.key"
             class="detail__bar-part"
-            :style="{ width: `${part.percent}%`, backgroundColor: chartColor(index) }"
+            :style="{ width: `${part.percent}%`, backgroundColor: seriesColor(index) }"
             :title="`${part.name}: ${formatNumber(part.kcal)} kcal (${Math.round(part.percent)}%)`"
           />
         </div>
         <ul class="detail__legend">
           <li v-for="(part, index) in kcalSplit" :key="part.key">
-            <span class="detail__swatch" :style="{ backgroundColor: chartColor(index) }" />
+            <span class="detail__swatch" :style="{ backgroundColor: seriesColor(index) }" />
             {{ part.name }}: {{ formatNumber(part.kcal) }} kcal ({{ Math.round(part.percent) }}%)
           </li>
         </ul>
@@ -62,14 +62,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NEmpty, NSpace, NTable, NText } from 'naive-ui'
+import { NSpace, NTable, NText } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import { seriesColor } from '@/core/theme/chartTheme'
 import type {
   DiaryAnalysisDayDto,
   DiaryAnalysisNutrientDto
 } from '@/Interfaces/diary/DiaryAnalysisDto'
 import {
   NUTRIENT_NAMES,
-  chartColor,
   dayTotal,
   formatNumber,
   nutrientIdByName,
@@ -101,7 +102,8 @@ const splitSummary = computed(() =>
 .detail__bar {
   display: flex;
   height: 16px;
-  border-radius: 4px;
+  gap: 2px;
+  border-radius: 999px;
   overflow: hidden;
   margin: 6px 0;
 }

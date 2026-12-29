@@ -1,6 +1,6 @@
 <template>
   <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEdit ? 'Modifica ricetta' : 'Nuova ricetta' }}</n-h3>
+    <SectionHeader :title="isEdit ? 'Modifica ricetta' : 'Nuova ricetta'" />
 
     <div v-if="usageCount > 0" role="status">
       <n-alert type="info" :show-icon="true" :bordered="false">
@@ -9,7 +9,7 @@
     </div>
 
     <n-spin :show="isLoading">
-      <n-form :model="form" label-placement="left" label-width="120" label-align="right">
+      <n-form :model="form" :label-placement="isMobile ? 'top' : 'left'" :label-width="isMobile ? undefined : 120" :label-align="isMobile ? 'left' : 'right'">
         <n-form-item label="Nome ricetta" path="name" :rule="{ required: true, min: 3, message: 'Nome obbligatorio (min 3 caratteri)', trigger: 'blur' }">
           <n-input v-model:value="form.name" :maxlength="50" placeholder="Inserisci il nome della ricetta" />
         </n-form-item>
@@ -28,7 +28,7 @@
 
       <n-divider title-placement="left">Peso</n-divider>
 
-      <n-form label-placement="left" label-width="120" label-align="right">
+      <n-form :label-placement="isMobile ? 'top' : 'left'" :label-width="isMobile ? undefined : 120" :label-align="isMobile ? 'left' : 'right'">
         <n-form-item label="Peso cotto (g)" feedback="Lascia vuoto se il peso non cambia in cottura.">
           <n-space align="center">
             <n-input-number
@@ -39,7 +39,7 @@
               :show-button="false"
               clearable
               placeholder="Facoltativo"
-              aria-label="Peso cotto in grammi"
+              :input-props="{ 'aria-label': 'Peso cotto in grammi' }"
               @update:value="onCookedWeightChange"
             />
             <n-text depth="3">Peso crudo: {{ rawWeightGrams }} g</n-text>
@@ -59,7 +59,7 @@
     </n-spin>
 
     <n-space justify="space-between" style="margin-top: 8px">
-      <n-button type="error" :disabled="isLoading" @click="emit('cancel')">Annulla</n-button>
+      <n-button :disabled="isLoading" @click="emit('cancel')">Annulla</n-button>
       <n-button
         type="primary"
         :loading="isLoading"
@@ -73,8 +73,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  NAlert, NButton, NDivider, NForm, NFormItem, NH3, NInput, NInputNumber, NSpace, NSpin, NText
+  NAlert, NButton, NDivider, NForm, NFormItem, NInput, NInputNumber, NSpace, NSpin, NText
 } from 'naive-ui'
+import SectionHeader from '@/components/shared/SectionHeader.vue'
+import { MOBILE_QUERY, useMediaQuery } from '@/core/composables/useMediaQuery'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import { WEIGHT_DECIMALS, sumIngredientGrams } from '@/modules/recipes/recipeWeight'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
@@ -96,6 +98,9 @@ const emit = defineEmits<{
   cancel: []
   save: [dto: CreateRecipeRequest]
 }>()
+
+// Su smartphone le etichette stanno sopra i campi
+const isMobile = useMediaQuery(MOBILE_QUERY)
 
 const COOKED_WEIGHT_MIN = 0.01
 const COOKED_WEIGHT_MAX = 9999.99

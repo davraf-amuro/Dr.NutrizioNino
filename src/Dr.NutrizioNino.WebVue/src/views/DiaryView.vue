@@ -1,19 +1,35 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import { NAlert, NButton, NCard, NDatePicker, NSpace, NSpin, useMessage } from 'naive-ui'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { NButton, NCard, NDatePicker, useMessage } from 'naive-ui'
+import DaySummaryCard from '@/components/Diary/DaySummaryCard.vue'
 import DiaryDayDetail from '@/components/Diary/DiaryDayDetail.vue'
 import DiaryDaysList from '@/components/Diary/DiaryDaysList.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import LoadingState from '@/components/shared/LoadingState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import { parseDayKey, toDayKey, todayKey } from '@/core/utils/dayKey'
 import { MAX_RANGE_DAYS, useDiaryDays } from '@/modules/diary/composables/useDiaryDays'
 
 const MS_PER_DAY = 86_400_000
+const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
+const route = useRoute()
+const router = useRouter()
 const message = useMessage()
 const { from, to, sortedDays, target, isLoading, errorMessage, loadDays, setRange } = useDiaryDays()
 
-const currentDay = ref<string | null>(null)
+// Link da altre pagine (es. Dashboard): /diary?day=YYYY-MM-DD apre la giornata; date inesistenti ignorate
+const dayFromQuery = (): string | null => {
+  const { day } = route.query
+  if (typeof day !== 'string' || !DAY_KEY_PATTERN.test(day)) return null
+  return toDayKey(parseDayKey(day)) === day ? day : null
+}
+
+const currentDay = ref<string | null>(dayFromQuery())
 const showNew = ref(false)
+const latestDay = computed(() => sortedDays.value[0] ?? null)
 const newDay = ref<number>(parseDayKey(todayKey()).getTime())
 
 const rangeValue = (): [number, number] => [
@@ -45,33 +61,30 @@ const handleClose = async () => {
   await loadDays()
 }
 
-onMounted(loadDays)
+onMounted(async () => {
+  if (route.query.day !== undefined) await router.replace({ path: route.path, query: {} })
+  await loadDays()
+})
 </script>
 
 <template>
-  <n-space vertical size="large" class="diary-page">
-    <n-card title="Diario" size="large">
-      <template #header-extra>
-        <n-space size="small">
-          <n-button
-            v-if="!currentDay && !showNew"
-            type="primary"
-            @click="showNew = true"
-          >
-            Nuova giornata
-          </n-button>
-          <router-link :to="{ name: 'diary-analysis' }" custom v-slot="{ navigate }">
-            <n-button secondary @click="navigate">Analisi</n-button>
-          </router-link>
-        </n-space>
+  <div class="page">
+    <PageHeader title="Diario" subtitle="Calorie e macronutrienti giorno per giorno">
+      <template #actions>
+        <n-button v-if="!currentDay && !showNew" type="primary" @click="showNew = true">
+          Nuova giornata
+        </n-button>
+        <router-link :to="{ name: 'diary-analysis' }" custom v-slot="{ navigate }">
+          <n-button secondary @click="navigate">Analisi</n-button>
+        </router-link>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage && !currentDay" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <DiaryDayDetail v-if="currentDay" :key="currentDay" :initial-day="currentDay" @close="handleClose" />
 
-        <n-space v-if="showNew && !currentDay" size="small" align="center">
+    <template v-else>
+      <n-card v-if="showNew" title="Nuova giornata" size="small">
+        <div class="toolbar">
           <n-date-picker
             v-model:value="newDay"
             type="date"
@@ -80,29 +93,53 @@ onMounted(loadDays)
           />
           <n-button type="primary" :disabled="!newDay" @click="handleOpenNew">Apri</n-button>
           <n-button @click="showNew = false">Annulla</n-button>
-        </n-space>
+        </div>
+      </n-card>
 
-        <template v-if="!currentDay">
-          <n-date-picker
-            :value="rangeValue()"
-            type="daterange"
-            format="dd/MM/yyyy"
-            :update-value-on-close="true"
-            aria-label="Intervallo di giorni da mostrare"
-            @update:value="handleRange"
-          />
-          <DiaryDaysList :days="sortedDays" :target="target" @open="openDay" />
-          <n-spin v-if="isLoading" :show="true" />
-        </template>
+      <div class="toolbar">
+        <span class="range-label">Intervallo</span>
+        <n-date-picker
+          :value="rangeValue()"
+          type="daterange"
+          format="dd/MM/yyyy"
+          :update-value-on-close="true"
+          class="range-picker"
+          aria-label="Intervallo di giorni da mostrare"
+          @update:value="handleRange"
+        />
+      </div>
 
-        <DiaryDayDetail v-else :key="currentDay" :initial-day="currentDay" @close="handleClose" />
-      </n-space>
-    </n-card>
-  </n-space>
+      <ErrorState v-if="errorMessage" :message="errorMessage" retryable @retry="loadDays" />
+      <LoadingState v-if="isLoading" />
+
+      <template v-if="latestDay">
+        <DaySummaryCard title="Ultima giornata registrata" :summary="latestDay" :target="target">
+          <template #actions>
+            <n-button secondary @click="openDay(latestDay.day)">Apri giornata</n-button>
+          </template>
+        </DaySummaryCard>
+        <DiaryDaysList :days="sortedDays" :target="target" @open="openDay" />
+      </template>
+      <EmptyState
+        v-else-if="!isLoading && !errorMessage"
+        title="Nessuna giornata nell'intervallo scelto."
+        description="Cambia le date oppure registra una nuova giornata."
+        icon="diary"
+      >
+        <n-button type="primary" @click="showNew = true">Nuova giornata</n-button>
+      </EmptyState>
+    </template>
+  </div>
 </template>
 
 <style scoped>
-.diary-page {
-  width: 100%;
+.range-label {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+
+.range-picker {
+  width: 280px;
+  max-width: 100%;
 }
 </style>

@@ -4,6 +4,10 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { ApiError } from '@/core/http/ApiError'
 import { NCard, NForm, NFormItem, NInput, NButton, NAlert } from 'naive-ui'
+import AppIcon from '@/components/shared/AppIcon.vue'
+
+// Pagina isolata: la scheda resta più ariosa di quelle dell'app
+const CARD_SPACING = { paddingMedium: '19px 24px 20px' }
 
 const router = useRouter()
 const route = useRoute()
@@ -33,32 +37,35 @@ async function handleSubmit() {
 
 <template>
   <div class="login-page">
-    <NCard title="Dr. NutrizioNino — Accesso" style="max-width: 400px; width: 100%">
-      <NAlert v-if="sessionExpired" type="warning" style="margin-bottom: 16px">
+    <div class="login-page__brand">
+      <span class="login-page__logo"><AppIcon name="food" :size="32" /></span>
+      <h1 class="login-page__title">Dr. NutrizioNino</h1>
+      <p class="login-page__subtitle">Diario alimentare e analisi nutrizionale</p>
+    </div>
+    <NCard title="Accesso" :theme-overrides="CARD_SPACING" class="login-page__card">
+      <NAlert v-if="sessionExpired" type="warning" class="login-page__alert">
         Sessione scaduta. Effettua nuovamente il login.
       </NAlert>
       <NForm @submit.prevent="handleSubmit" autocomplete="on">
         <NFormItem label="Nome utente" :label-props="{ for: 'username' }">
           <NInput
-            id="username"
             v-model:value="userName"
             placeholder="Inserisci il nome utente"
-            autocomplete="username"
+            :input-props="{ id: 'username', autocomplete: 'username' }"
             :disabled="isLoading"
           />
         </NFormItem>
         <NFormItem label="Password" :label-props="{ for: 'password' }">
           <NInput
-            id="password"
             v-model:value="password"
             type="password"
             show-password-on="click"
             placeholder="Inserisci la password"
-            autocomplete="current-password"
+            :input-props="{ id: 'password', autocomplete: 'current-password' }"
             :disabled="isLoading"
           />
         </NFormItem>
-        <NAlert v-if="errorMessage" type="error" style="margin-bottom: 16px" role="alert">
+        <NAlert v-if="errorMessage" type="error" class="login-page__alert" role="alert">
           {{ errorMessage }}
         </NAlert>
         <NButton
@@ -77,9 +84,49 @@ async function handleSubmit() {
 <style scoped>
 .login-page {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: var(--nutri-space-5);
   min-height: 100vh;
-  padding: 24px;
+  padding: var(--nutri-space-5);
+}
+
+.login-page__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.login-page__logo {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: var(--nutri-space-3);
+  border-radius: var(--nutri-radius-card);
+  background: var(--c-federal);
+  color: var(--c-on-federal);
+}
+
+.login-page__title {
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.login-page__subtitle {
+  color: var(--c-ink-muted);
+  font-size: 14px;
+}
+
+.login-page__card {
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-page__alert {
+  margin-bottom: var(--nutri-space-4);
 }
 </style>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NAlert, NCard, NRadioButton, NRadioGroup, NSpace, NTag, useDialog, useMessage } from 'naive-ui'
+import { NRadioButton, NRadioGroup, NTag, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import FoodIssuesTable from '@/components/FoodIssues/FoodIssuesTable.vue'
 import { useFoodIssues } from '@/modules/foodIssues/composables/useFoodIssues'
 import type { FoodIssueDto, FoodIssueFilter, FoodIssueStatus } from '@/Interfaces/foodIssues/FoodIssueDto'
@@ -56,47 +58,42 @@ onMounted(() => loadIssues(filter.value))
 </script>
 
 <template>
-  <n-space vertical size="large" class="issues-page">
-    <n-card title="Problemi sugli alimenti" size="large">
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+  <div class="page">
+    <PageHeader
+      title="Problemi sugli alimenti"
+      subtitle="Valori dubbi o mancanti da controllare e segnare come risolti."
+    />
 
-        <n-space align="center" class="issues-filters">
-          <n-radio-group v-model:value="status" name="issue-status" aria-label="Stato dei problemi">
-            <n-radio-button value="open">Aperti</n-radio-button>
-            <n-radio-button value="resolved">Risolti</n-radio-button>
-            <n-radio-button value="all">Tutti</n-radio-button>
-          </n-radio-group>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-          <n-tag v-if="batchId" closable type="info" @close="removeQueryFilter('lotto')">
-            Lotto {{ batchId.slice(0, 8) }} — rimuovi filtro
-          </n-tag>
-          <n-tag v-if="foodId" closable type="info" @close="removeQueryFilter('foodId')">
-            Un solo alimento — rimuovi filtro
-          </n-tag>
-        </n-space>
+    <div class="toolbar issues-filters">
+      <n-radio-group v-model:value="status" name="issue-status" aria-label="Stato dei problemi">
+        <n-radio-button value="open">Aperti</n-radio-button>
+        <n-radio-button value="resolved">Risolti</n-radio-button>
+        <n-radio-button value="all">Tutti</n-radio-button>
+      </n-radio-group>
 
-        <FoodIssuesTable
-          :issues="issues"
-          :empty-text="emptyText"
-          :loading="isLoading"
-          @resolve="handleResolve"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+      <n-tag v-if="batchId" closable type="info" @close="removeQueryFilter('lotto')">
+        Lotto {{ batchId.slice(0, 8) }} — rimuovi filtro
+      </n-tag>
+      <n-tag v-if="foodId" closable type="info" @close="removeQueryFilter('foodId')">
+        Un solo alimento — rimuovi filtro
+      </n-tag>
+    </div>
+
+    <FoodIssuesTable
+      :issues="issues"
+      :empty-text="emptyText"
+      :loading="isLoading"
+      @resolve="handleResolve"
+    />
+  </div>
 </template>
 
 <style scoped>
-.issues-page {
-  width: 100%;
-}
-
 .issues-filters :deep(.n-radio-button) {
-  min-height: 44px;
   display: inline-flex;
   align-items: center;
+  min-height: var(--hit-target-min);
 }
 </style>

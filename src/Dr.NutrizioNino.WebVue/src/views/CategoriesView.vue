@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import CategoriesList from '@/components/Categories/CategoriesList.vue'
 import CategoryDetail from '@/components/Categories/CategoryDetail.vue'
 import { useCategories } from '@/modules/categories/composables/useCategories'
@@ -47,9 +49,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="categories-page">
-    <n-card title="Categorie" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Categorie" subtitle="Le categorie con cui classificare gli alimenti.">
+      <template #actions>
         <n-button
           v-if="!isCreating"
           type="primary"
@@ -59,34 +61,24 @@ onMounted(async () => {
           Nuova categoria
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <CategoriesList
-          v-if="!isCreating"
-          :categories="categories"
-          @edit="startEditCategory"
-          @delete="handleDeleteCategory"
-        />
+    <CategoriesList
+      v-if="!isCreating"
+      :categories="categories"
+      @edit="startEditCategory"
+      @delete="handleDeleteCategory"
+    />
 
-        <CategoryDetail
-          v-else
-          :mode="formMode"
-          :category="selectedCategory"
-          :is-submitting="isLoading"
-          @save="submitCategory"
-          @cancel="cancelCreateCategory"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <CategoryDetail
+      v-else
+      :mode="formMode"
+      :category="selectedCategory"
+      :is-submitting="isLoading"
+      @save="submitCategory"
+      @cancel="cancelCreateCategory"
+    />
+  </div>
 </template>
-
-<style scoped>
-.categories-page {
-  width: 100%;
-}
-</style>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog } from 'naive-ui'
+import { NButton, useDialog } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import UnitsList from '../components/Units/UnitsList.vue'
 import UnitDetail from '../components/Units/UnitDetail.vue'
 import { useUnits } from '@/modules/units/composables/useUnits'
@@ -39,9 +41,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="units-page">
-    <n-card title="Unità di misura" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Unità di misura" subtitle="Le unità usate per alimenti e nutrienti.">
+      <template #actions>
         <n-button
           v-if="!isEditing"
           type="primary"
@@ -51,34 +53,24 @@ onMounted(async () => {
           Nuova unità di misura
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <UnitsList
-          v-if="!isEditing"
-          :units="units"
-          @edit="startEditUnit"
-          @delete="handleDeleteUnit"
-        />
+    <UnitsList
+      v-if="!isEditing"
+      :units="units"
+      @edit="startEditUnit"
+      @delete="handleDeleteUnit"
+    />
 
-        <UnitDetail
-          v-else
-          :mode="formMode"
-          :unit="selectedUnit"
-          :is-submitting="isLoading"
-          @save="submitUnit"
-          @cancel="cancelEdit"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <UnitDetail
+      v-else
+      :mode="formMode"
+      :unit="selectedUnit"
+      :is-submitting="isLoading"
+      @save="submitUnit"
+      @cancel="cancelEdit"
+    />
+  </div>
 </template>
-
-<style scoped>
-.units-page {
-  width: 100%;
-}
-</style>
