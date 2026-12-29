@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { NButton, NCard, NFormItem, NGi, NGrid, NInputNumber, NRadioGroup, NRadioButton, NSelect, NSpace, NTag, NText, NAlert, useMessage } from 'naive-ui'
+import { NButton, NCard, NFormItem, NGi, NGrid, NInputNumber, NRadioGroup, NRadioButton, NSelect, NSpace, NStep, NSteps, NTabPane, NTabs, NTag, NText, NAlert, useMessage } from 'naive-ui'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useTheme } from '@/modules/auth/composables/useTheme'
 import { applyMyNutritionalTargetFromCard, getMyNutritionalTarget, setMyNutritionalTarget } from '@/modules/nutritionalTarget/api/nutritionalTarget.api'
 import { addProfileEntry, getCurrentProfileEntry, getSciaudoneCard } from '@/modules/userProfile/api/userProfile.api'
 import SciaudoneCardPanel from '@/components/UserProfile/SciaudoneCardPanel.vue'
 import DeviceTokensPanel from '@/components/UserProfile/DeviceTokensPanel.vue'
-import TodayMacrosPanel from '@/components/UserProfile/TodayMacrosPanel.vue'
-import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
 import type { NutritionalTargetDto } from '@/Interfaces/nutritionalTarget/NutritionalTargetDto'
 import type { SciaudoneCardDto } from '@/Interfaces/userProfile/SciaudoneCardDto'
 
@@ -48,19 +46,24 @@ const target = reactive<{ kcalTarget: number | null; carbsTarget: number | null;
 const savingTarget = ref(false)
 const applyingCard = ref(false)
 
-// Obiettivo salvato (non il form in modifica): alimenta la card «Oggi» e il tag della fonte
+// Obiettivo salvato (non il form in modifica): alimenta il tag della fonte e i passi
 const savedTarget = ref<NutritionalTargetDto | null>(null)
 
-const savedTargetForToday = computed<DiaryTargetDto | null>(() =>
-  savedTarget.value
-    ? {
-        kcal: savedTarget.value.kcalTarget,
-        carbs: savedTarget.value.carbsTarget,
-        protein: savedTarget.value.proteinTarget,
-        fat: savedTarget.value.fatTarget
-      }
-    : null
-)
+// ── Tab e passi della pagina ──────────────────────────────────
+type ProfileTab = 'nutrition' | 'account'
+const activeTab = ref<ProfileTab>('nutrition')
+
+const STEP_MEASUREMENT = 1
+const STEP_CARD = 2
+const STEP_TARGET = 3
+
+// Primo passo ancora da completare: senza scheda manca la misurazione, senza obiettivo manca l'ultimo passo
+const currentStep = computed(() => {
+  if (!sciaudoneCard.value) return STEP_MEASUREMENT
+  if (!savedTarget.value) return STEP_CARD
+  return STEP_TARGET
+})
+const stepStatus = computed(() => (sciaudoneCard.value && savedTarget.value ? 'finish' : 'process'))
 
 const sourceLabel = computed(() => (savedTarget.value?.source === 'Card' ? 'da scheda' : 'manuale'))
 
@@ -82,6 +85,9 @@ const measurement = reactive<{ weightKg: number | null; idealWeightKg: number | 
   job: null
 })
 const savingMeasurement = ref(false)
+
+// La scheda Sciaudone si calcola sul peso ideale e richiede anche l'altezza (SciaudoneCardService.StageForEntry)
+const canComputeCard = computed(() => measurement.idealWeightKg != null && measurement.heightCm != null)
 const sciaudoneCard = ref<SciaudoneCardDto | null>(null)
 
 const sexOptions = [
@@ -166,119 +172,136 @@ async function handleSaveMeasurement(): Promise<void> {
 </script>
 
 <template>
-  <!-- Dashboard: 1 colonna su mobile, 2 da tablet, 3 da desktop -->
-  <n-grid class="profile-page" responsive="screen" cols="1 m:2 l:3" :x-gap="16" :y-gap="16">
-    <n-gi>
-      <today-macros-panel :target="savedTargetForToday" />
-    </n-gi>
+  <n-tabs v-model:value="activeTab" type="line" animated class="profile-page">
+    <n-tab-pane name="nutrition" tab="Alimentazione">
+      <n-space vertical size="large">
+        <!-- Catena di dipendenze: la scheda nasce dalla misurazione, l'obiettivo dalla scheda (o a mano) -->
+        <n-steps :current="currentStep" :status="stepStatus" size="small">
+          <n-step title="Misurazione" description="Peso ideale e altezza" />
+          <n-step title="Scheda Sciaudone" description="Calcolata dall'ultima misurazione" />
+          <n-step title="Obiettivo giornaliero" description="Dalla scheda o inserito a mano" />
+        </n-steps>
 
-    <n-gi>
-      <n-card title="Obiettivo giornaliero" size="large" class="dashboard-card">
-        <template #header-extra>
-          <n-tag v-if="savedTarget" size="small" round :bordered="true">{{ sourceLabel }}</n-tag>
-        </template>
-        <n-grid :cols="2" :x-gap="12" :y-gap="8">
+        <n-grid responsive="screen" cols="1 m:2 l:3" :x-gap="16" :y-gap="16">
           <n-gi>
-            <n-form-item label="Kcal">
-              <n-input-number v-model:value="target.kcalTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
-            </n-form-item>
+            <n-card title="Misurazione" size="large" class="dashboard-card">
+              <n-grid :cols="2" :x-gap="12" :y-gap="8">
+                <n-gi>
+                  <n-form-item label="Peso attuale (kg)">
+                    <n-input-number v-model:value="measurement.weightKg" :min="0.1" :precision="2" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Peso ideale (kg)">
+                    <n-input-number v-model:value="measurement.idealWeightKg" :min="0.1" :precision="2" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Altezza (cm)">
+                    <n-input-number v-model:value="measurement.heightCm" :min="0.1" :precision="2" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Sesso">
+                    <n-select v-model:value="measurement.sex" :options="sexOptions" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi :span="2">
+                  <n-form-item label="Livello di attività">
+                    <n-select v-model:value="measurement.job" :options="jobOptions" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi v-if="!canComputeCard" :span="2">
+                  <n-alert type="info" :show-icon="true" :bordered="false">
+                    Per calcolare la scheda servono peso ideale e altezza: senza, la misurazione si salva ma la scheda non si aggiorna.
+                  </n-alert>
+                </n-gi>
+                <n-gi :span="2">
+                  <n-button type="primary" :loading="savingMeasurement" @click="handleSaveMeasurement">Salva misurazione</n-button>
+                </n-gi>
+              </n-grid>
+            </n-card>
           </n-gi>
+
           <n-gi>
-            <n-form-item label="Carboidrati (g)">
-              <n-input-number v-model:value="target.carbsTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
-            </n-form-item>
+            <sciaudone-card-panel :card="sciaudoneCard" :applying="applyingCard" @apply="handleApplyCard" />
           </n-gi>
+
           <n-gi>
-            <n-form-item label="Proteine (g)">
-              <n-input-number v-model:value="target.proteinTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="Grassi (g)">
-              <n-input-number v-model:value="target.fatTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi :span="2">
-            <n-button type="primary" :loading="savingTarget" @click="handleSaveTarget">Salva obiettivo</n-button>
+            <n-card title="Obiettivo giornaliero" size="large" class="dashboard-card">
+              <template #header-extra>
+                <n-tag v-if="savedTarget" size="small" round :bordered="true">{{ sourceLabel }}</n-tag>
+              </template>
+              <n-grid :cols="2" :x-gap="12" :y-gap="8">
+                <n-gi>
+                  <n-form-item label="Kcal">
+                    <n-input-number v-model:value="target.kcalTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Carboidrati (g)">
+                    <n-input-number v-model:value="target.carbsTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Proteine (g)">
+                    <n-input-number v-model:value="target.proteinTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi>
+                  <n-form-item label="Grassi (g)">
+                    <n-input-number v-model:value="target.fatTarget" :min="0.1" :precision="1" clearable style="width: 100%" />
+                  </n-form-item>
+                </n-gi>
+                <n-gi :span="2">
+                  <n-button type="primary" :loading="savingTarget" @click="handleSaveTarget">Salva obiettivo</n-button>
+                </n-gi>
+              </n-grid>
+            </n-card>
           </n-gi>
         </n-grid>
-      </n-card>
-    </n-gi>
+      </n-space>
+    </n-tab-pane>
 
-    <n-gi>
-      <sciaudone-card-panel :card="sciaudoneCard" :applying="applyingCard" @apply="handleApplyCard" />
-    </n-gi>
+    <n-tab-pane name="account" tab="Profilo e dispositivi">
+      <n-grid responsive="screen" cols="1 m:2" :x-gap="16" :y-gap="16">
+        <n-gi>
+          <n-card title="Profilo" size="large" class="dashboard-card">
+            <n-space vertical size="medium">
+              <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
+                {{ errorMessage }}
+              </n-alert>
 
-    <n-gi>
-      <n-card title="Misurazione" size="large" class="dashboard-card">
-        <n-grid :cols="2" :x-gap="12" :y-gap="8">
-          <n-gi>
-            <n-form-item label="Peso attuale (kg)">
-              <n-input-number v-model:value="measurement.weightKg" :min="0.1" :precision="2" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="Peso ideale (kg)">
-              <n-input-number v-model:value="measurement.idealWeightKg" :min="0.1" :precision="2" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="Altezza (cm)">
-              <n-input-number v-model:value="measurement.heightCm" :min="0.1" :precision="2" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="Sesso">
-              <n-select v-model:value="measurement.sex" :options="sexOptions" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi :span="2">
-            <n-form-item label="Livello di attività">
-              <n-select v-model:value="measurement.job" :options="jobOptions" clearable style="width: 100%" />
-            </n-form-item>
-          </n-gi>
-          <n-gi :span="2">
-            <n-button type="primary" :loading="savingMeasurement" @click="handleSaveMeasurement">Salva misurazione</n-button>
-          </n-gi>
-        </n-grid>
-      </n-card>
-    </n-gi>
+              <div v-if="user" class="profile-info">
+                <n-text depth="3" class="profile-label">Utente</n-text>
+                <n-text class="profile-value">{{ user.userName }}</n-text>
+              </div>
 
-    <n-gi>
-      <n-card title="Profilo" size="large" class="dashboard-card">
-        <n-space vertical size="medium">
-          <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-            {{ errorMessage }}
-          </n-alert>
+              <div class="profile-info">
+                <n-text depth="3" class="profile-label">Tema interfaccia</n-text>
+                <n-radio-group
+                  :value="preference"
+                  :disabled="saving"
+                  @update:value="handleThemeChange"
+                >
+                  <n-radio-button
+                    v-for="opt in themeOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                    :label="opt.label"
+                  />
+                </n-radio-group>
+              </div>
+            </n-space>
+          </n-card>
+        </n-gi>
 
-          <div v-if="user" class="profile-info">
-            <n-text depth="3" class="profile-label">Utente</n-text>
-            <n-text class="profile-value">{{ user.userName }}</n-text>
-          </div>
-
-          <div class="profile-info">
-            <n-text depth="3" class="profile-label">Tema interfaccia</n-text>
-            <n-radio-group
-              :value="preference"
-              :disabled="saving"
-              @update:value="handleThemeChange"
-            >
-              <n-radio-button
-                v-for="opt in themeOptions"
-                :key="opt.value"
-                :value="opt.value"
-                :label="opt.label"
-              />
-            </n-radio-group>
-          </div>
-        </n-space>
-      </n-card>
-    </n-gi>
-
-    <n-gi>
-      <device-tokens-panel />
-    </n-gi>
-  </n-grid>
+        <n-gi>
+          <device-tokens-panel />
+        </n-gi>
+      </n-grid>
+    </n-tab-pane>
+  </n-tabs>
 </template>
 
 <style scoped>

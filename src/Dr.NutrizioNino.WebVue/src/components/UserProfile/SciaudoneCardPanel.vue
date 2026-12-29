@@ -21,8 +21,7 @@
       </n-alert>
 
       <n-text depth="3" class="sciaudone-meta">
-        Calcolata il {{ formatDate(card.computedAt) }} su peso {{ formatNumber(card.weightKg) }} kg
-        e peso ideale {{ formatNumber(card.idealWeightKg) }} kg.
+        Calcolata il {{ formatDate(card.computedAt) }} {{ basisText }}
       </n-text>
 
       <n-popconfirm positive-text="Usa la scheda" negative-text="Annulla" @positive-click="emit('apply')">
@@ -39,7 +38,7 @@
     </n-space>
 
     <n-text v-else depth="3">
-      Nessuna scheda disponibile. Registra una misurazione con peso attuale e peso ideale per generarla.
+      Nessuna scheda disponibile. Registra una misurazione con peso ideale e altezza per generarla.
     </n-text>
   </n-card>
 </template>
@@ -56,9 +55,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{ apply: [] }>()
 
-// Riferimenti mostrati negli avvisi: stessi valori di SciaudoneFormula nel backend (FatMinKcalShare, FatMinGramsPerKg)
+// Riferimenti mostrati negli avvisi: stessi valori di SciaudoneFormula nel backend
+// (FatMinKcalShare, FatMinGramsPerKg, KcalMinWarning, IdealWeightFormulaVersion)
 const FAT_MIN_KCAL_SHARE_PERCENT = 20
 const FAT_MIN_GRAMS_PER_KG = 0.5
+const KCAL_MIN_WARNING = 1200
+const IDEAL_WEIGHT_FORMULA_VERSION = 3
 const PERCENT = 100
 
 const hasResidual = computed(() => props.card?.carbsResidualG != null)
@@ -66,8 +68,21 @@ const hasResidual = computed(() => props.card?.carbsResidualG != null)
 /** Carboidrati che finiscono nell'obiettivo: quota residua se disponibile, come fa il backend. */
 const carbsForTarget = computed(() => props.card?.carbsResidualG ?? props.card?.carbsG ?? 0)
 
+/** Peso su cui sono calcolate kcal e grassi: ideale dalla versione 3, attuale prima. */
+const isIdealBasis = computed(() => (props.card?.formulaVersion ?? 0) >= IDEAL_WEIGHT_FORMULA_VERSION)
+
+const basisText = computed(() => {
+  const card = props.card
+  if (!card) return ''
+  const ideal = `${formatNumber(card.idealWeightKg)} kg`
+  const current = card.weightKg == null ? '' : ` (peso attuale ${formatNumber(card.weightKg)} kg)`
+  return isIdealBasis.value
+    ? `sul peso ideale ${ideal}${current}.`
+    : `su peso attuale ${formatNumber(card.weightKg ?? 0)} kg e peso ideale ${ideal}.`
+})
+
 const perKgNote = (value: number | null | undefined): string | undefined =>
-  value == null ? undefined : `${formatNumber(value)} g/kg di peso`
+  value == null ? undefined : `${formatNumber(value)} g/kg di peso ${isIdealBasis.value ? 'ideale' : 'attuale'}`
 
 /** Valori della scheda; i g/kg sono solo informativi. */
 const values = computed(() => {
@@ -89,7 +104,8 @@ const warningTexts = computed(() => {
   if (!card) return []
   const texts: Record<SciaudoneCardWarning, string> = {
     FatBelowKcalShare: `I grassi coprono il ${Math.round((card.fatKcalShare ?? 0) * PERCENT)}% delle calorie: il riferimento comune è almeno il ${FAT_MIN_KCAL_SHARE_PERCENT}%.`,
-    FatBelowGramsPerKg: `I grassi sono ${formatNumber(card.fatGPerKg ?? 0)} g/kg di peso: il riferimento comune è almeno ${formatNumber(FAT_MIN_GRAMS_PER_KG)} g/kg.`
+    FatBelowGramsPerKg: `I grassi sono ${formatNumber(card.fatGPerKg ?? 0)} g/kg di peso: il riferimento comune è almeno ${formatNumber(FAT_MIN_GRAMS_PER_KG)} g/kg.`,
+    KcalBelowMinimum: `Le calorie della scheda sono ${formatNumber(card.kcal)}: sotto le ${KCAL_MIN_WARNING} kcal conviene confrontarsi con un professionista.`
   }
   return card.warnings.map((w) => texts[w])
 })

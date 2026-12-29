@@ -37,26 +37,27 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
     /// <summary>
     /// Calcola la scheda per la misurazione e la accoda al context, senza salvare:
     /// il <c>SaveChanges</c> resta al chiamante, così misurazione e scheda sono atomiche.
-    /// Ritorna null se la misurazione non ha peso attuale o peso ideale.
+    /// Tutte le voci si calcolano sul peso ideale; servono peso ideale e altezza, il peso attuale
+    /// si copia solo se presente. Ritorna null se manca il peso ideale o l'altezza.
     /// </summary>
     public SciaudoneCard? StageForEntry(UserProfileEntry entry)
     {
-        if (entry.WeightKg is not { } weightKg || entry.IdealWeightKg is not { } idealWeightKg)
+        if (entry.IdealWeightKg is not { } idealWeightKg || entry.HeightCm is null)
         {
-            logger.LogInformation("Scheda Sciaudone non generata per la misurazione {ProfileEntryId}: peso o peso ideale mancante", entry.Id);
+            logger.LogInformation("Scheda Sciaudone non generata per la misurazione {ProfileEntryId}: peso ideale o altezza mancante", entry.Id);
             return null;
         }
 
-        var kcal = SciaudoneFormula.Kcal(weightKg);
+        var kcal = SciaudoneFormula.Kcal(idealWeightKg);
         var proteinG = SciaudoneFormula.ProteinGrams(idealWeightKg);
-        var fatG = SciaudoneFormula.FatGrams(weightKg);
+        var fatG = SciaudoneFormula.FatGrams(idealWeightKg);
 
         var card = new SciaudoneCard
         {
             Id = Guid.NewGuid(),
             UserId = entry.UserId,
             ProfileEntryId = entry.Id,
-            WeightKg = weightKg,
+            WeightKg = entry.WeightKg,
             IdealWeightKg = idealWeightKg,
             Kcal = kcal,
             ProteinG = proteinG,
@@ -76,12 +77,16 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
 
     /// <summary>
     /// Converte una scheda già calcolata nel DTO di risposta, con i rapporti informativi
-    /// (carboidrati e grassi in g/kg di peso attuale, quota kcal dei grassi) e gli avvisi non bloccanti.
+    /// (carboidrati e grassi in g/kg del peso di calcolo, quota kcal dei grassi) e gli avvisi non bloccanti.
+    /// Peso di calcolo: ideale dalla versione 3, attuale nelle schede precedenti.
     /// </summary>
     public static SciaudoneCardDto ToDto(SciaudoneCard card)
     {
+        var referenceWeightKg = card.FormulaVersion >= SciaudoneFormula.IdealWeightFormulaVersion
+            ? card.IdealWeightKg
+            : card.WeightKg;
         var carbsG = card.CarbsResidualG ?? card.CarbsG;
-        var fatGPerKg = SciaudoneFormula.GramsPerKg(card.FatG, card.WeightKg);
+        var fatGPerKg = SciaudoneFormula.GramsPerKg(card.FatG, referenceWeightKg);
         var fatKcalShare = SciaudoneFormula.FatKcalShare(card.FatG, card.Kcal);
 
         var warnings = new List<string>();
@@ -95,11 +100,16 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
             warnings.Add(SciaudoneCardWarning.FatBelowGramsPerKg);
         }
 
+        if (card.Kcal < SciaudoneFormula.KcalMinWarning)
+        {
+            warnings.Add(SciaudoneCardWarning.KcalBelowMinimum);
+        }
+
         return new SciaudoneCardDto(
             card.Id, card.ProfileEntryId, card.ComputedAt, card.WeightKg, card.IdealWeightKg,
             card.Kcal, card.ProteinG, card.FatG, card.FiberG, card.CarbsG,
             card.CarbsResidualG, card.FormulaVersion,
-            SciaudoneFormula.GramsPerKg(carbsG, card.WeightKg), fatGPerKg, fatKcalShare,
+            SciaudoneFormula.GramsPerKg(carbsG, referenceWeightKg), fatGPerKg, fatKcalShare,
             warnings);
     }
 }

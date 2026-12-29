@@ -8,7 +8,7 @@ public record SciaudoneCardDto(
     Guid Id,
     Guid ProfileEntryId,
     DateTime ComputedAt,
-    decimal WeightKg,
+    decimal? WeightKg,
     decimal IdealWeightKg,
     decimal Kcal,
     decimal ProteinG,
@@ -31,4 +31,7 @@ public static class SciaudoneCardWarning
 
     /// <summary>I grassi sono sotto il minimo di grammi per kg di peso.</summary>
     public const string FatBelowGramsPerKg = "FatBelowGramsPerKg";
+
+    /// <summary>Le calorie della scheda sono sotto la soglia minima di riferimento.</summary>
+    public const string KcalBelowMinimum = "KcalBelowMinimum";
 }

@@ -44,7 +44,7 @@ public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardServ
 
         context.UserProfileEntries.Add(entry);
 
-        // Accodo anche la scheda calcolata: resta null se peso o peso ideale mancano
+        // Accodo anche la scheda calcolata: resta null se peso ideale o altezza mancano
         var card = sciaudoneCards.StageForEntry(entry);
 
         // Prima scheda senza obiettivo: l'obiettivo nasce dalla scheda, nella stessa transazione
