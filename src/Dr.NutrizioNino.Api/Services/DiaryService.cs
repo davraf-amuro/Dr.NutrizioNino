@@ -310,6 +310,24 @@ public class DiaryService(
         return new DiaryAnalysisDto(nutrients, await GetTargetAsync(userId, ct).ConfigureAwait(false), days);
     }
 
+    /// <summary>
+    /// Dettaglio del giorno: voci in ordine di orario, nutrienti presenti negli snapshot (ordine di scheda), valori per voce
+    /// (4 decimali come gli altri endpoint) e fabbisogno. Le voci provvisorie non hanno valori. Query in serie: un solo
+    /// DbContext per scope, non è thread-safe.
+    /// </summary>
+    public async Task<DiaryDayDetailDto> GetDayDetailAsync(Guid userId, DateOnly day, CancellationToken ct)
+    {
+        var entries = await repository.GetDiaryDayAsync(userId, day, ct).ConfigureAwait(false);
+        var rawValues = await repository.GetDiaryDayValuesAsync(userId, day, ct).ConfigureAwait(false);
+        var nutrients = await repository.GetDiaryNutrientInfosAsync(rawValues.Select(v => v.NutrientId).Distinct().ToList(), ct).ConfigureAwait(false);
+        var values = rawValues
+            .Select(v => v with { Quantity = Math.Round(v.Quantity, FoodDraftCalculator.StoredDecimals) })
+            .ToList();
+
+        logger.LogDebug("Diary day detail: {Day} -> {EntryCount} entries, {NutrientCount} nutrients", day, entries.Count, nutrients.Count);
+        return new DiaryDayDetailDto(day, entries, nutrients, values, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+    }
+
     private static decimal Total(Dictionary<string, decimal> totals, string nutrientName) =>
         Math.Round(totals.GetValueOrDefault(nutrientName), FoodDraftCalculator.StoredDecimals);
 

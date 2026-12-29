@@ -3,8 +3,8 @@ import { useAsyncState } from '@/core/composables/useAsyncState'
 import { shiftDayKey, todayKey } from '@/core/utils/dayKey'
 import type {
   CreateDiaryEntryRequest,
+  DiaryDayDetailDto,
   DiaryEntryDto,
-  DiaryTotalsDto,
   UpdateDiaryEntryRequest
 } from '@/Interfaces/diary/DiaryDto'
 import type { SimulationSectionDto } from '@/Interfaces/sectionConfigs/SectionConfigDto'
@@ -12,25 +12,27 @@ import { sectionConfigsApi } from '@/modules/sectionConfigs/api/sectionConfigs.a
 import {
   createDiaryEntry,
   deleteDiaryEntry,
-  getDiaryEntries,
-  getDiaryTotals,
+  getDiaryDay,
   getUnresolvedEntries,
   updateDiaryEntry
 } from '@/modules/diary/api/diary.api'
-import { buildTotalRows, groupBySection } from '@/modules/diary/diaryTotals'
+import { buildValueMap, groupBySection, isProvisional } from '@/modules/diary/diaryTotals'
 
-export const useDiary = () => {
+export const useDiary = (initialDay: string = todayKey()) => {
   const { isLoading, errorMessage, run } = useAsyncState()
-  const day = ref(todayKey())
-  const entries = ref<DiaryEntryDto[]>([])
+  const day = ref(initialDay)
+  const detail = ref<DiaryDayDetailDto | null>(null)
   const unresolved = ref<DiaryEntryDto[]>([])
-  const totals = ref<DiaryTotalsDto | null>(null)
   const sections = ref<SimulationSectionDto[]>([])
 
-  const groups = computed(() => groupBySection(entries.value, sections.value))
-  const totalRows = computed(() =>
-    buildTotalRows(totals.value?.totals ?? [], totals.value?.target ?? null)
+  const entries = computed(() => detail.value?.entries ?? [])
+  const nutrients = computed(() =>
+    [...(detail.value?.nutrients ?? [])].sort((a, b) => a.order - b.order)
   )
+  const target = computed(() => detail.value?.target ?? null)
+  const valueMap = computed(() => buildValueMap(detail.value?.values ?? []))
+  const groups = computed(() => groupBySection(entries.value, sections.value))
+  const provisionalCount = computed(() => entries.value.filter(isProvisional).length)
 
   const loadSections = async () => {
     const result = await run(() => sectionConfigsApi.getActive())
@@ -39,14 +41,9 @@ export const useDiary = () => {
 
   const loadDay = async () => {
     const requested = day.value
-    const result = await run(() =>
-      Promise.all([getDiaryEntries(requested), getDiaryTotals(requested)])
-    )
+    const result = await run(() => getDiaryDay(requested))
     // Risposta scartata se nel frattempo l'utente ha cambiato giorno
-    if (result && requested === day.value) {
-      entries.value = result[0]
-      totals.value = result[1]
-    }
+    if (result && requested === day.value) detail.value = result
   }
 
   const loadUnresolved = async () => {
@@ -84,11 +81,13 @@ export const useDiary = () => {
   return {
     day,
     entries,
+    nutrients,
+    target,
+    valueMap,
     unresolved,
-    totals,
     sections,
     groups,
-    totalRows,
+    provisionalCount,
     isLoading,
     errorMessage,
     loadSections,

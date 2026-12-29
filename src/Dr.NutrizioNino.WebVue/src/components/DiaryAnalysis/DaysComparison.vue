@@ -60,7 +60,7 @@
       </n-table>
     </div>
 
-    <n-card v-if="tallies.length" size="small" title="Rispetto al fabbisogno impostato">
+    <n-card v-if="tallies.length" size="small" title="Rispetto all'obiettivo impostato">
       <ul class="cmp__tallies">
         <li v-for="t in tallies" :key="t.name">
           <n-text strong>{{ t.name }}</n-text>: {{ t.tally.within }} dentro, {{ t.tally.below }} sotto,
@@ -70,7 +70,7 @@
       </ul>
     </n-card>
     <n-text v-else depth="3">
-      Fabbisogno non impostato: il confronto con il fabbisogno non è disponibile.
+      Obiettivo non impostato: il confronto con l'obiettivo non è disponibile.
     </n-text>
 
     <n-card size="small" title="Grafico">
@@ -188,7 +188,7 @@ const chartData = computed(() => {
   }
 })
 
-// Linea del fabbisogno kcal sull'intero grafico (solo nella vista Energia)
+// Linea dell'obiettivo kcal sull'intero grafico (solo nella vista Energia)
 const annotations = computed(() => {
   const kcalTarget = props.analysis.target?.kcal
   if (metric.value !== 'kcal' || !kcalTarget) return {}
@@ -200,7 +200,7 @@ const annotations = computed(() => {
       borderColor: TARGET_LINE_COLOR,
       borderWidth: 2,
       borderDash: [4, 3],
-      label: { display: true, content: 'Fabbisogno impostato', position: 'end' as const }
+      label: { display: true, content: 'Obiettivo impostato', position: 'end' as const }
     }
   }
 })

@@ -35,6 +35,7 @@ I dati stanno nella tabella `FoodDiaryEntries`; i nutrienti fotografati in `Diar
 | Metodo | URL | Descrizione | Parametri | Risposta |
 |--------|-----|-------------|-----------|----------|
 | GET | `/api/v1/diary` | Voci del giorno, ordinate per `eatenAt` | `day` (query, `YYYY-MM-DD`) | `200` `[DiaryEntryDto]` (campi sotto) · `403` |
+| GET | `/api/v1/diary/day` | Dettaglio del giorno per la pagina Diario: voci, nutrienti degli snapshot per voce e fabbisogno | `day` (query, `YYYY-MM-DD`) | `200` `{ day, entries: [DiaryEntryDto], nutrients: [{ nutrientId, name, unit, order }], values: [{ entryId, nutrientId, quantity }], target \| null }` · `403` |
 | GET | `/api/v1/diary/totals` | Totali per nutriente e fabbisogno | `day` (query, `YYYY-MM-DD`) | `200` `{ day, totals: [{ nutrientId, name, unit, total }], target: { kcal, carbs, protein, fat } \| null }` · `403` |
 | GET | `/api/v1/diary/items` | Selettore unificato: alimenti e ricette visibili all'utente con le loro misure | — | `200` `[DiaryItemDto]` (campi sotto) · `403` |
 | GET | `/api/v1/diary/unresolved` | Voci provvisorie dell'utente (né alimento né ricetta), dalla più vecchia | — | `200` stesso formato della lista · `403` |
@@ -188,7 +189,7 @@ flowchart LR
 
 ## 5. Test
 
-`DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio), `ItemNutrientCalculatorTest` (formula, unitario). Con database, `DiarySnapshotDatabaseTest`: snapshot da alimento e da ricetta con peso cotto, misura con grammi calcolati dal server, misura di un'altra sorgente rifiutata, storico stabile dopo la modifica dell'alimento, voce provvisoria senza snapshot fino alla riconciliazione, app vecchia su una voce di ricetta, selettore `diary/items`. Analisi: `DiaryAnalysisValidatorsTest` (limiti di intervallo e numero di date) e, con database, `DiaryAnalysisDatabaseTest` (somme e ordine dei giorni, coerenza con `diary/totals`, voci di altri utenti e cancellate escluse, somma dei pasti = totale del giorno, giorni vuoti e con sole voci provvisorie).
+`DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio), `ItemNutrientCalculatorTest` (formula, unitario). Con database, `DiarySnapshotDatabaseTest`: snapshot da alimento e da ricetta con peso cotto, misura con grammi calcolati dal server, misura di un'altra sorgente rifiutata, storico stabile dopo la modifica dell'alimento, voce provvisoria senza snapshot fino alla riconciliazione, app vecchia su una voce di ricetta, selettore `diary/items`. Analisi: `DiaryAnalysisValidatorsTest` (limiti di intervallo e numero di date) e, con database, `DiaryAnalysisDatabaseTest` (somme e ordine dei giorni, coerenza con `diary/totals`, voci di altri utenti e cancellate escluse, somma dei pasti = totale del giorno, giorni vuoti e con sole voci provvisorie). Dettaglio del giorno: `DiaryDayDetailDatabaseTest` (valori per voce uguali agli snapshot e nutrienti in ordine di scheda, voce provvisoria senza valori, voci di altri utenti, cancellate e di altri giorni escluse, giorno vuoto).
 
 ---
-*Revisione v1.7 — 2026-12-15 12:36 — claude-opus-5-5 — endpoint di analisi `diary/days` e `diary/analysis` (dashboard e confronto fino a 8 giorni)*
+*Revisione v1.8 — 2026-12-15 16:10 — claude-opus-5-5 — endpoint `diary/day` (voci con i nutrienti per voce, per il dettaglio della pagina Diario)*

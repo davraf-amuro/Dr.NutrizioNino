@@ -9,7 +9,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build-api",
-            "program": "${workspaceFolder}/src/Dr.NutrizioNino.Api/bin/Debug/net10.0/Dr.NutrizioNino.Api.dll",
+            "program": "${workspaceFolder}/src/Dr.NutrizioNino.Api/bin/Debug/net11.0/Dr.NutrizioNino.Api.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/Dr.NutrizioNino.Api",
             "stopAtEntry": false,

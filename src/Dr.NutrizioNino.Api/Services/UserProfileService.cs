@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dr.NutrizioNino.Api.Services;
 
-public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardService sciaudoneCards)
+public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardService sciaudoneCards, NutritionalTargetService targets)
 {
     public async Task<IList<ProfileEntryResponse>> GetHistoryAsync(Guid userId, CancellationToken ct = default)
     {
@@ -24,7 +24,10 @@ public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardServ
             .FirstOrDefaultAsync(ct);
     }
 
-    /// <summary>Registra una misurazione e, se i dati bastano, la relativa scheda Sciaudone nella stessa transazione.</summary>
+    /// <summary>
+    /// Registra una misurazione e, se i dati bastano, la relativa scheda Sciaudone nella stessa transazione;
+    /// se l'utente non ha ancora un obiettivo giornaliero, lo crea copiando la scheda.
+    /// </summary>
     public async Task<ProfileEntryResponse> AddEntryAsync(Guid userId, AddProfileEntryRequest request, CancellationToken ct = default)
     {
         var entry = new UserProfileEntry
@@ -41,8 +44,14 @@ public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardServ
 
         context.UserProfileEntries.Add(entry);
 
-        // Accodo anche la scheda calcolata: resta null se peso o peso ideale mancano
-        sciaudoneCards.StageForEntry(entry);
+        // Accodo anche la scheda calcolata: resta null se peso ideale o altezza mancano
+        var card = sciaudoneCards.StageForEntry(entry);
+
+        // Prima scheda senza obiettivo: l'obiettivo nasce dalla scheda, nella stessa transazione
+        if (card is not null)
+        {
+            await targets.StageFromCardIfMissingAsync(userId, card, ct);
+        }
 
         // Scrivo su DB misurazione e scheda in un'unica SaveChanges
         await context.SaveChangesAsync(ct);

@@ -189,6 +189,7 @@ try
     // Validatori degli input esterni
     builder.Services.AddScoped<IValidator<CompareRecipesRequest>, CompareRecipesRequestValidator>();
     builder.Services.AddScoped<IValidator<AddProfileEntryRequest>, AddProfileEntryRequestValidator>();
+    builder.Services.AddScoped<IValidator<SetNutritionalTargetDto>, SetNutritionalTargetDtoValidator>();
     builder.Services.AddScoped<IValidator<FoodDraft>, FoodDraftValidator>();
     builder.Services.AddScoped<IValidator<ReportFoodIssueRequest>, ReportFoodIssueRequestValidator>();
     builder.Services.AddScoped<IValidator<ExtractNutrientsRequest>, ExtractNutrientsRequestValidator>();

@@ -57,7 +57,7 @@ public static class UserProfileEndpoints
         })
         .WithName("AddProfileEntry")
         .WithSummary("Add a measurement (weight, ideal weight, height, sex, activity)")
-        .WithDescription("Records a measurement and, when weight and ideal weight are present, calculates and saves the matching Sciaudone card. 400 when the body is not valid. Requires JWT Bearer.")
+        .WithDescription("Records a measurement and, when ideal weight and height are present, calculates and saves the matching Sciaudone card (all values on the ideal weight). 400 when the body is not valid. Requires JWT Bearer.")
         .Produces<ProfileEntryResponse>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest);
 

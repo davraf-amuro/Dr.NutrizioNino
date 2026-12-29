@@ -113,6 +113,18 @@ public static class DiaryEndpoints
             .Produces<DiaryAnalysisDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
+        group.MapGet("day", async (DiaryService service, ClaimsPrincipal user, [FromQuery] DateOnly day, CancellationToken ct) =>
+        {
+            var userId = user.GetUserId();
+            return userId.HasValue
+                ? Results.Ok(await service.GetDayDetailAsync(userId.Value, day, ct))
+                : Results.Forbid();
+        })
+            .WithName("GetDiaryDayDetail")
+            .WithSummary("Diary day with per-entry nutrients")
+            .WithDescription("Entries of the day (day=YYYY-MM-DD, local date of eatenAt, ordered by eatenAt), the nutrients present in their snapshots (name, unit, order = card order), the snapshot value of every nutrient for each entry (entryId, nutrientId, quantity; provisional entries have none) and the user's target, or null if not set.")
+            .Produces<DiaryDayDetailDto>(StatusCodes.Status200OK);
+
         group.MapGet("items", async (DiaryService service, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var userId = user.GetUserId();

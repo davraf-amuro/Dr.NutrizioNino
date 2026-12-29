@@ -1,51 +1,91 @@
-import type { DiaryTargetDto, DiaryTotalDto } from '@/Interfaces/diary/DiaryDto'
-import { NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
+import type {
+  DiaryEntryDto,
+  DiaryEntryNutrientValueDto,
+  DiaryTargetDto
+} from '@/Interfaces/diary/DiaryDto'
+import { classifyAgainstTarget, percentOfTarget, targetKeyForName } from '@/modules/diary/diaryAnalysis'
 
-export interface DiaryTotalRow {
-  key: keyof DiaryTargetDto
-  label: string
-  unit: string
-  total: number
-  target: number | null
-  percent: number | null
+export const NO_SECTION_LABEL = 'Senza sezione'
+
+export interface DiarySectionGroup {
+  id: string | null
+  name: string
+  entries: DiaryEntryDto[]
 }
 
-// Nutrienti mostrati con il confronto sul fabbisogno: nome in anagrafica, chiave del target
-const TRACKED: { key: keyof DiaryTargetDto; nutrientName: string; label: string; unit: string }[] = [
-  { key: 'kcal', nutrientName: NUTRIENT_NAMES.energy, label: 'Energia', unit: 'kcal' },
-  { key: 'carbs', nutrientName: NUTRIENT_NAMES.carbs, label: 'Carboidrati', unit: 'g' },
-  { key: 'protein', nutrientName: NUTRIENT_NAMES.protein, label: 'Proteine', unit: 'g' },
-  { key: 'fat', nutrientName: NUTRIENT_NAMES.fat, label: 'Grassi', unit: 'g' }
-]
+/** entryId → (nutrientId → quantità) */
+export type EntryValueMap = Map<string, Map<string, number>>
 
-export const buildTotalRows = (
-  totals: DiaryTotalDto[],
-  target: DiaryTargetDto | null
-): DiaryTotalRow[] =>
-  TRACKED.map((t) => {
-    const total = totals.find((x) => x.name === t.nutrientName)?.total ?? 0
-    const goal = target?.[t.key] ?? null
-    return {
-      key: t.key,
-      label: t.label,
-      unit: t.unit,
-      total,
-      target: goal,
-      percent: goal ? Math.round((total / goal) * 100) : null
-    }
-  })
+// Una voce è provvisoria se non ha né alimento né ricetta: non ha valori nutrizionali
+export const isProvisional = (entry: DiaryEntryDto): boolean => !entry.foodId && !entry.recipeId
 
-export const groupBySection = <T extends { sectionId: string | null }>(
-  entries: T[],
+// Sezioni in ordine, solo con voci; in fondo "Senza sezione" per le voci con sezione assente o sconosciuta
+export const groupBySection = (
+  entries: DiaryEntryDto[],
   sectionOrder: { id: string; name: string }[]
-): { id: string | null; name: string; entries: T[] }[] => {
-  const groups = sectionOrder.map((s) => ({
-    id: s.id as string | null,
+): DiarySectionGroup[] => {
+  const groups: DiarySectionGroup[] = sectionOrder.map((s) => ({
+    id: s.id,
     name: s.name,
     entries: entries.filter((e) => e.sectionId === s.id)
   }))
   const known = new Set(sectionOrder.map((s) => s.id))
   const others = entries.filter((e) => !e.sectionId || !known.has(e.sectionId))
-  if (others.length) groups.push({ id: null, name: 'Senza sezione', entries: others })
+  if (others.length) groups.push({ id: null, name: NO_SECTION_LABEL, entries: others })
   return groups.filter((g) => g.entries.length > 0)
+}
+
+export const buildValueMap = (values: DiaryEntryNutrientValueDto[]): EntryValueMap => {
+  const map: EntryValueMap = new Map()
+  for (const v of values) {
+    let inner = map.get(v.entryId)
+    if (!inner) {
+      inner = new Map()
+      map.set(v.entryId, inner)
+    }
+    inner.set(v.nutrientId, v.quantity)
+  }
+  return map
+}
+
+export const entryValue = (map: EntryValueMap, entryId: string, nutrientId: string): number =>
+  map.get(entryId)?.get(nutrientId) ?? 0
+
+export const sectionNutrientTotal = (
+  map: EntryValueMap,
+  entries: DiaryEntryDto[],
+  nutrientId: string
+): number => entries.reduce((sum, e) => sum + entryValue(map, e.id, nutrientId), 0)
+
+export const dayNutrientTotal = (
+  map: EntryValueMap,
+  groups: DiarySectionGroup[],
+  nutrientId: string
+): number => groups.reduce((sum, g) => sum + sectionNutrientTotal(map, g.entries, nutrientId), 0)
+
+// Fabbisogno del nutriente (solo kcal, P, C, G); null se non mappato o non impostato
+export const targetFor = (nutrientName: string, target: DiaryTargetDto | null): number | null => {
+  const key = targetKeyForName(nutrientName)
+  return key && target ? (target[key] ?? null) : null
+}
+
+export const hasAnyTarget = (target: DiaryTargetDto | null): boolean =>
+  !!target && Object.values(target).some((v) => !!v)
+
+export const targetPercent = (
+  nutrientName: string,
+  total: number,
+  target: DiaryTargetDto | null
+): number | null => percentOfTarget(total, targetFor(nutrientName, target))
+
+// Freccia neutra (non colorata) per scostamenti oltre la fascia ±10%
+export const targetArrow = (
+  nutrientName: string,
+  total: number,
+  target: DiaryTargetDto | null
+): string => {
+  const status = classifyAgainstTarget(total, targetFor(nutrientName, target))
+  if (status === 'above') return '▲'
+  if (status === 'below') return '▼'
+  return ''
 }

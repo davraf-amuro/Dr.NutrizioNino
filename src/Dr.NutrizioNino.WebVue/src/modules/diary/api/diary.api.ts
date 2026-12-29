@@ -1,20 +1,10 @@
 import { apiClient } from '@/core/http/apiClient'
 import type {
   CreateDiaryEntryRequest,
+  DiaryDayDetailDto,
   DiaryEntryDto,
-  DiaryTotalsDto,
   UpdateDiaryEntryRequest
 } from '@/Interfaces/diary/DiaryDto'
-
-export const getDiaryEntries = async (day: string): Promise<DiaryEntryDto[]> => {
-  const response = await apiClient.get<DiaryEntryDto[]>('/diary', { params: { day } })
-  return response.data
-}
-
-export const getDiaryTotals = async (day: string): Promise<DiaryTotalsDto> => {
-  const response = await apiClient.get<DiaryTotalsDto>('/diary/totals', { params: { day } })
-  return response.data
-}
 
 export const getUnresolvedEntries = async (): Promise<DiaryEntryDto[]> => {
   const response = await apiClient.get<DiaryEntryDto[]>('/diary/unresolved')
@@ -34,4 +24,9 @@ export const updateDiaryEntry = async (
 
 export const deleteDiaryEntry = async (id: string): Promise<void> => {
   await apiClient.delete(`/diary/entries/${id}`)
+}
+
+export const getDiaryDay = async (day: string): Promise<DiaryDayDetailDto> => {
+  const response = await apiClient.get<DiaryDayDetailDto>('/diary/day', { params: { day } })
+  return response.data
 }

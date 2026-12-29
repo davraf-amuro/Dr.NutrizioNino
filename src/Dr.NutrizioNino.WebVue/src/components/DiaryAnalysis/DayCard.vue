@@ -18,19 +18,12 @@
     </template>
 
     <n-space vertical size="small">
-      <div class="day-card__kcal">
-        <n-text strong class="day-card__kcal-value">{{ formatNumber(summary.kcal) }} kcal</n-text>
-        <n-text v-if="kcalPercent !== null" depth="3">{{ kcalPercent }}% del fabbisogno</n-text>
+      <div class="day-card__progress">
+        <MacroProgress label="Kcal" :value="summary.kcal" :target="target?.kcal" :unit="KCAL_UNIT" />
+        <MacroProgress label="Carboidrati" :value="summary.carbs" :target="target?.carbs" :unit="GRAM_UNIT" />
+        <MacroProgress label="Proteine" :value="summary.protein" :target="target?.protein" :unit="GRAM_UNIT" />
+        <MacroProgress label="Grassi" :value="summary.fat" :target="target?.fat" :unit="GRAM_UNIT" />
       </div>
-
-      <n-progress
-        v-if="kcalPercent !== null"
-        type="line"
-        :percentage="Math.min(kcalPercent, 100)"
-        :show-indicator="false"
-        :height="8"
-        :aria-label="`Energia: ${kcalPercent}% del fabbisogno`"
-      />
 
       <div class="day-card__macros">
         <div v-for="m in macros" :key="m.label">
@@ -67,16 +60,19 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NCard, NCheckbox, NProgress, NSpace, NTag, NText } from 'naive-ui'
+import { NCard, NCheckbox, NSpace, NTag, NText } from 'naive-ui'
+import MacroProgress from '@/components/Diary/MacroProgress.vue'
 import type { DiaryDaySummaryDto } from '@/Interfaces/diary/DiaryAnalysisDto'
 import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
 import {
   formatNumber,
+  GRAM_UNIT,
+  KCAL_UNIT,
   longDayLabel,
   macroPercents,
-  percentOfTarget,
   proteinPer100Kcal
 } from '@/modules/diary/diaryAnalysis'
+
 
 const props = defineProps<{
   summary: DiaryDaySummaryDto
@@ -87,7 +83,6 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: [day: string] }>()
 
 const dayLabel = computed(() => longDayLabel(props.summary.day))
-const kcalPercent = computed(() => percentOfTarget(props.summary.kcal, props.target?.kcal))
 const proteinDensity = computed(() => proteinPer100Kcal(props.summary.protein, props.summary.kcal))
 const percents = computed(() =>
   macroPercents(props.summary.protein, props.summary.carbs, props.summary.fat)
@@ -115,16 +110,10 @@ const macros = computed(() => [
   text-transform: capitalize;
 }
 
-.day-card__kcal {
+.day-card__progress {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
-}
-
-.day-card__kcal-value {
-  font-size: 18px;
 }
 
 .day-card__macros {

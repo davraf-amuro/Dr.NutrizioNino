@@ -20,13 +20,23 @@ export const NUTRIENT_NAMES = {
 // Fattori energetici per grammo (Reg. UE 1169/2011): proteine 4, carboidrati 4, grassi 9 kcal/g
 export const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const
 
-// Fascia di tolleranza attorno al fabbisogno impostato per "dentro" (±10%)
+// Fascia di tolleranza attorno al obiettivo impostato per "dentro" (±10%)
 export const TARGET_BAND = 0.1
 
-// Sotto questa quota del fabbisogno kcal un giorno è "probabilmente incompleto"
+// Barre di progresso verso l'obiettivo: tetto della barra (%), altezze in px, unità delle kcal
+export const PROGRESS_MAX_PERCENT = 100
+export const PROGRESS_HEIGHT_PX = { compact: 6, regular: 8 } as const
+export const KCAL_UNIT = 'kcal'
+export const GRAM_UNIT = 'g'
+
+// Fascia ±TARGET_BAND sulla barra, in % della sua lunghezza: parte da 90% e oltre il 100% viene tagliata
+export const BAND_START_PERCENT = (1 - TARGET_BAND) * 100
+export const BAND_VISIBLE_WIDTH_PERCENT = PROGRESS_MAX_PERCENT - BAND_START_PERCENT
+
+// Sotto questa quota dell'obiettivo kcal un giorno è "probabilmente incompleto"
 export const INCOMPLETE_KCAL_RATIO = 0.5
 
-// Senza fabbisogno kcal: un giorno con al più questi pasti è "probabilmente incompleto"
+// Senza obiettivo kcal: un giorno con al più questi pasti è "probabilmente incompleto"
 export const INCOMPLETE_MAX_MEALS_WITHOUT_TARGET = 1
 
 export const DAYS_PER_WEEK_SHORTCUT = 7
@@ -68,7 +78,7 @@ export const proteinPer100Kcal = (protein: number, kcal: number): number | null 
 export const percentOfTarget = (value: number, target: number | null | undefined): number | null =>
   target ? Math.round((value / target) * 100) : null
 
-// Dentro/sotto/sopra con fascia ±TARGET_BAND; null se il fabbisogno non è impostato
+// Dentro/sotto/sopra con fascia ±TARGET_BAND; null se l'obiettivo non è impostato
 export const classifyAgainstTarget = (
   value: number,
   target: number | null | undefined
@@ -110,7 +120,7 @@ export const sectionTotal = (
 
 export const isEmptyDay = (day: DiaryAnalysisDayDto): boolean => day.entryCount <= 0
 
-// Chiave del fabbisogno per i nutrienti che lo prevedono (solo kcal, P, C, G)
+// Chiave dell'obiettivo per i nutrienti che lo prevedono (solo kcal, P, C, G)
 export const targetKeyForName = (name: string): TargetKey | null => {
   switch (name) {
     case NUTRIENT_NAMES.energy:
@@ -174,7 +184,7 @@ export interface TargetTally {
   evaluated: number
 }
 
-// Conteggio dei giorni dentro/sotto/sopra il fabbisogno; null se il fabbisogno non è impostato
+// Conteggio dei giorni dentro/sotto/sopra l'obiettivo; null se l'obiettivo non è impostato
 export const tallyAgainstTarget = (
   days: ComparisonDay[],
   nutrientId: string,
@@ -194,11 +204,11 @@ export const tallyAgainstTarget = (
 export const statusLabel = (status: TargetStatus): string => {
   switch (status) {
     case 'within':
-      return 'dentro il fabbisogno impostato'
+      return 'dentro il obiettivo impostato'
     case 'below':
-      return 'sotto il fabbisogno impostato'
+      return 'sotto il obiettivo impostato'
     case 'above':
-      return 'sopra il fabbisogno impostato'
+      return 'sopra il obiettivo impostato'
   }
 }
 
