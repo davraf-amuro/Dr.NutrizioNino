@@ -15,7 +15,7 @@ Il gruppo `UserProfile` registra e restituisce le misurazioni antropometriche de
 |------------|----------------|
 | `UserProfileEndpoints` | Mapping, validazione del corpo, risposte |
 | `AddProfileEntryRequestValidator` | `IValidator<AddProfileEntryRequest>`: dominio dei valori, errori per campo |
-| `UserProfileService` | Storico, misurazione corrente, inserimento di una nuova misurazione |
+| `UserProfileService` | Storico, misurazione corrente, inserimento di una nuova misurazione (e, se manca, dell'obiettivo dalla scheda) |
 | `SciaudoneCardService` | Calcolo e lettura della scheda (corrente e storico) |
 | `SciaudoneFormula` (`Helpers/`) | Formule della scheda, fonte unica |
 | `UserProfileEntry`, `SciaudoneCard` | Entità EF Core |
@@ -57,9 +57,40 @@ Al `POST`, nella stessa transazione della misurazione, `SciaudoneCardService` ac
 | Proteine (g) | peso ideale × 2 |
 | Grassi (g) | peso attuale × 0,66 |
 | Fibre (g) | kcal / 1000 × 15 |
-| Carboidrati (g) | (kcal − 990) / 4 |
+| Carboidrati (g), `carbsG` | (kcal − 990) / 4 |
+| Carboidrati a quota residua (g), `carbsResidualG` | (kcal − 4 × proteine − 9 × grassi) / 4, mai sotto 0 |
 
-I valori sono arrotondati a una cifra decimale. La quota 990 è una costante fissa e non è riparametrata sul peso: scelta dichiarata nel codice. Sono stime generiche, non una prescrizione. `sciaudone` e `sciaudone/history` leggono le schede già calcolate.
+I valori sono arrotondati a una cifra decimale (i rapporti informativi a due). La quota 990 di `carbsG` è una costante fissa e non è riparametrata sul peso: scelta dichiarata nel codice, per questo la formula originale resta in `carbsG`. La quota residua chiude invece il bilancio kcal = 4P + 9F + 4C per qualsiasi peso ed è il valore usato per l'obiettivo. Sono stime generiche, non una prescrizione. `sciaudone` e `sciaudone/history` leggono le schede già calcolate e ne ricavano al volo rapporti e avvisi (`SciaudoneCardService.ToDto`).
+
+#### Risposta della scheda (`SciaudoneCardDto`)
+
+| Campo | Tipo | Significato |
+|-------|------|-------------|
+| `id` | `Guid` | Id della scheda |
+| `profileEntryId` | `Guid` | Misurazione da cui è calcolata |
+| `computedAt` | `DateTime` | Data del calcolo |
+| `weightKg`, `idealWeightKg` | `decimal` | Pesi usati nel calcolo |
+| `kcal`, `proteinG`, `fatG`, `fiberG` | `decimal` | Valori giornalieri secondo le formule sopra |
+| `carbsG` | `decimal` | Carboidrati con la formula originale (kcal − 990) / 4 |
+| `carbsResidualG` | `decimal?` | Carboidrati a quota residua; `null` sulle schede storiche |
+| `formulaVersion` | `int` | `1` schede storiche (solo formula 990), `2` schede con quota residua (versione corrente) |
+| `carbsGPerKg` | `decimal?` | Carboidrati in g per kg di peso attuale, calcolati su `carbsResidualG` (su `carbsG` se assente); `null` se il peso non è positivo. Informativo |
+| `fatGPerKg` | `decimal?` | Grassi in g per kg di peso attuale; `null` se il peso non è positivo. Informativo |
+| `fatKcalShare` | `decimal?` | Quota delle kcal che arriva dai grassi (0–1, es. 0,25 = 25%); `null` se le kcal non sono positive. Informativo |
+| `warnings` | `string[]` | Avvisi non bloccanti (vuoto se nessuno) |
+
+Codici di `warnings` (non impediscono né la scheda né il salvataggio):
+
+| Codice | Quando |
+|--------|--------|
+| `FatBelowKcalShare` | i grassi coprono meno del 20% delle kcal (riferimento LARN 20–35% En) |
+| `FatBelowGramsPerKg` | i grassi sono sotto 0,5 g per kg di peso attuale |
+
+Le schede storiche (`formulaVersion` 1) hanno `carbsResidualG` `null`: non vengono ricalcolate. Rapporti e avvisi sono comunque calcolati anche per loro.
+
+#### Effetto sull'obiettivo nutrizionale
+
+Se la misurazione genera una scheda e l'utente **non ha ancora un obiettivo**, nella stessa `SaveChanges` viene creato l'obiettivo dai valori della scheda (carboidrati a quota residua, `source` = `Card`). Un obiettivo già esistente non viene modificato. Dettaglio e `POST .../nutritional-target/from-card` in `endpoint-nutritional-target.md`.
 
 ## 4. Flusso endpoint
 
@@ -73,7 +104,8 @@ flowchart LR
     E --> S{Peso e peso ideale presenti}
     S -- sì --> K[SciaudoneCardService accoda la scheda]
     S -- no --> F
-    K --> F[(DrNutrizioNinoContext<br/>un solo SaveChanges)]
+    K --> T[NutritionalTargetService: se manca l'obiettivo<br/>lo accoda dalla scheda]
+    T --> F[(DrNutrizioNinoContext<br/>un solo SaveChanges)]
     F --> G[201 ProfileEntryResponse]
 ```
 
@@ -93,4 +125,4 @@ flowchart LR
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/UserProfile.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-29 17:48 — claude-sonnet-5-5*

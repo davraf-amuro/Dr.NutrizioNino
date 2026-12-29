@@ -19,6 +19,8 @@ public class SciaudoneCardConfiguration : IEntityTypeConfiguration<SciaudoneCard
         entity.Property(e => e.FatG).HasColumnType("decimal(6,1)");
         entity.Property(e => e.FiberG).HasColumnType("decimal(6,1)");
         entity.Property(e => e.CarbsG).HasColumnType("decimal(6,1)");
+        entity.Property(e => e.CarbsResidualG).HasColumnType("decimal(6,1)");
+        entity.Property(e => e.FormulaVersion).HasDefaultValue(1);
         entity.Property(e => e.ComputedAt).HasColumnType("datetime2");
 
         // NoAction: con Cascade anche qui si creerebbe un secondo percorso di

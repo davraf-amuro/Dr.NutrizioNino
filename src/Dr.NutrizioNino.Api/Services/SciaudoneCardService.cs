@@ -11,23 +11,27 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
     /// <summary>Ultima scheda calcolata dell'utente, null se non ne esiste nessuna.</summary>
     public async Task<SciaudoneCardDto?> GetCurrentAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        // Leggo da DB la scheda più recente dell'utente
-        return await context.SciaudoneCards!
+        // Leggo da DB la scheda più recente dell'utente; rapporti e avvisi si calcolano in memoria
+        var card = await context.SciaudoneCards!
+            .AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.ComputedAt)
-            .Select(c => new SciaudoneCardDto(c.Id, c.ProfileEntryId, c.ComputedAt, c.WeightKg, c.IdealWeightKg, c.Kcal, c.ProteinG, c.FatG, c.FiberG, c.CarbsG))
             .FirstOrDefaultAsync(cancellationToken);
+
+        return card is null ? null : ToDto(card);
     }
 
     /// <summary>Storico completo delle schede dell'utente, dalla più recente.</summary>
     public async Task<IList<SciaudoneCardDto>> GetHistoryAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         // Leggo da DB tutte le schede dell'utente in ordine cronologico inverso
-        return await context.SciaudoneCards!
+        var cards = await context.SciaudoneCards!
+            .AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.ComputedAt)
-            .Select(c => new SciaudoneCardDto(c.Id, c.ProfileEntryId, c.ComputedAt, c.WeightKg, c.IdealWeightKg, c.Kcal, c.ProteinG, c.FatG, c.FiberG, c.CarbsG))
             .ToListAsync(cancellationToken);
+
+        return cards.Select(ToDto).ToList();
     }
 
     /// <summary>
@@ -44,6 +48,8 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
         }
 
         var kcal = SciaudoneFormula.Kcal(weightKg);
+        var proteinG = SciaudoneFormula.ProteinGrams(idealWeightKg);
+        var fatG = SciaudoneFormula.FatGrams(weightKg);
 
         var card = new SciaudoneCard
         {
@@ -53,10 +59,12 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
             WeightKg = weightKg,
             IdealWeightKg = idealWeightKg,
             Kcal = kcal,
-            ProteinG = SciaudoneFormula.ProteinGrams(idealWeightKg),
-            FatG = SciaudoneFormula.FatGrams(weightKg),
+            ProteinG = proteinG,
+            FatG = fatG,
             FiberG = SciaudoneFormula.FiberGrams(kcal),
             CarbsG = SciaudoneFormula.CarbGrams(kcal),
+            CarbsResidualG = SciaudoneFormula.CarbGramsResidual(kcal, proteinG, fatG),
+            FormulaVersion = SciaudoneFormula.CurrentFormulaVersion,
             ComputedAt = DateTime.UtcNow
         };
 
@@ -66,7 +74,32 @@ public class SciaudoneCardService(DrNutrizioNinoContext context, ILogger<Sciaudo
         return card;
     }
 
-    /// <summary>Converte una scheda già calcolata nel DTO di risposta.</summary>
-    public static SciaudoneCardDto ToDto(SciaudoneCard card) =>
-        new(card.Id, card.ProfileEntryId, card.ComputedAt, card.WeightKg, card.IdealWeightKg, card.Kcal, card.ProteinG, card.FatG, card.FiberG, card.CarbsG);
+    /// <summary>
+    /// Converte una scheda già calcolata nel DTO di risposta, con i rapporti informativi
+    /// (carboidrati e grassi in g/kg di peso attuale, quota kcal dei grassi) e gli avvisi non bloccanti.
+    /// </summary>
+    public static SciaudoneCardDto ToDto(SciaudoneCard card)
+    {
+        var carbsG = card.CarbsResidualG ?? card.CarbsG;
+        var fatGPerKg = SciaudoneFormula.GramsPerKg(card.FatG, card.WeightKg);
+        var fatKcalShare = SciaudoneFormula.FatKcalShare(card.FatG, card.Kcal);
+
+        var warnings = new List<string>();
+        if (fatKcalShare < SciaudoneFormula.FatMinKcalShare)
+        {
+            warnings.Add(SciaudoneCardWarning.FatBelowKcalShare);
+        }
+
+        if (fatGPerKg < SciaudoneFormula.FatMinGramsPerKg)
+        {
+            warnings.Add(SciaudoneCardWarning.FatBelowGramsPerKg);
+        }
+
+        return new SciaudoneCardDto(
+            card.Id, card.ProfileEntryId, card.ComputedAt, card.WeightKg, card.IdealWeightKg,
+            card.Kcal, card.ProteinG, card.FatG, card.FiberG, card.CarbsG,
+            card.CarbsResidualG, card.FormulaVersion,
+            SciaudoneFormula.GramsPerKg(carbsG, card.WeightKg), fatGPerKg, fatKcalShare,
+            warnings);
+    }
 }

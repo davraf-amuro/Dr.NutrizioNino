@@ -90,7 +90,7 @@ public sealed class DiaryDayDetailDatabaseTest(ITestOutputHelper output) : IAsyn
             repository,
             new RecipeService(repository, NullLogger<RecipeService>.Instance),
             new DailySimulationSectionService(repository),
-            new NutritionalTargetService(context),
+            new NutritionalTargetService(context, NullLogger<NutritionalTargetService>.Instance),
             TimeProvider.System,
             NullLogger<DiaryService>.Instance);
     }

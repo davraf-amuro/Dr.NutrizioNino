@@ -30,6 +30,12 @@ public class SciaudoneCard
     /// <summary>Carboidrati giornalieri in grammi.</summary>
     public decimal CarbsG { get; set; }
 
+    /// <summary>Carboidrati a quota residua (kcal − 4P − 9F) / 4; null sulle schede calcolate prima della versione 2.</summary>
+    public decimal? CarbsResidualG { get; set; }
+
+    /// <summary>Versione della formula: 1 solo formula del committente, 2 con la quota residua.</summary>
+    public int FormulaVersion { get; set; } = 1;
+
     public DateTime ComputedAt { get; set; }
 
     public UserProfileEntry ProfileEntry { get; set; } = null!;

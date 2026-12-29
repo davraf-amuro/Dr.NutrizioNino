@@ -31,8 +31,26 @@ public static class SciaudoneFormula
     /// <summary>Calorie per grammo di carboidrati.</summary>
     public const decimal KcalPerCarbGram = 4m;
 
+    /// <summary>Calorie per grammo di proteine (Reg. UE 1169/2011, all. XIV).</summary>
+    public const decimal KcalPerProteinGram = 4m;
+
+    /// <summary>Calorie per grammo di grassi (Reg. UE 1169/2011, all. XIV).</summary>
+    public const decimal KcalPerFatGram = 9m;
+
+    /// <summary>Quota minima delle kcal da grassi sotto cui la scheda mostra un avviso (LARN: 20–35% En).</summary>
+    public const decimal FatMinKcalShare = 0.20m;
+
+    /// <summary>Grammi minimi di grassi per kg di peso attuale sotto cui la scheda mostra un avviso.</summary>
+    public const decimal FatMinGramsPerKg = 0.5m;
+
+    /// <summary>Versione della formula usata per le schede nuove: 2 = con carboidrati a quota residua.</summary>
+    public const int CurrentFormulaVersion = 2;
+
     /// <summary>Cifre decimali dei valori persistiti (colonne decimal(6,1)).</summary>
     private const int Decimals = 1;
+
+    /// <summary>Cifre decimali dei rapporti informativi (g/kg, quota kcal).</summary>
+    private const int RatioDecimals = 2;
 
     /// <summary>Calorie giornaliere per il dimagrimento: peso attuale × 22.</summary>
     public static decimal Kcal(decimal weightKg) =>
@@ -53,4 +71,19 @@ public static class SciaudoneFormula
     /// <summary>Carboidrati giornalieri in grammi: (calorie − 990) / 4.</summary>
     public static decimal CarbGrams(decimal kcal) =>
         Math.Round((kcal - ProteinFatKcalAllowance) / KcalPerCarbGram, Decimals);
+
+    /// <summary>
+    /// Carboidrati a quota residua: (calorie − 4 × proteine − 9 × grassi) / 4, mai sotto zero.
+    /// Chiude il bilancio kcal = 4P + 9F + 4C per qualsiasi peso, a differenza di <see cref="CarbGrams"/>.
+    /// </summary>
+    public static decimal CarbGramsResidual(decimal kcal, decimal proteinG, decimal fatG) =>
+        Math.Max(0m, Math.Round((kcal - proteinG * KcalPerProteinGram - fatG * KcalPerFatGram) / KcalPerCarbGram, Decimals));
+
+    /// <summary>Grammi per kg di peso corporeo (informativo), null se il peso non è positivo.</summary>
+    public static decimal? GramsPerKg(decimal grams, decimal weightKg) =>
+        weightKg > 0 ? Math.Round(grams / weightKg, RatioDecimals) : null;
+
+    /// <summary>Quota delle calorie che arriva dai grassi (0–1), null se le calorie non sono positive.</summary>
+    public static decimal? FatKcalShare(decimal fatG, decimal kcal) =>
+        kcal > 0 ? Math.Round(fatG * KcalPerFatGram / kcal, RatioDecimals) : null;
 }

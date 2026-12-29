@@ -31,6 +31,17 @@
 
     <n-empty v-if="!entries.length && !isLoading" description="Nessuna voce registrata per questo giorno." />
 
+    <div v-if="hasTarget" class="progress-grid">
+      <MacroProgress
+        v-for="p in progressItems"
+        :key="p.label"
+        :label="p.label"
+        :value="p.value"
+        :target="p.target"
+        :unit="p.unit"
+      />
+    </div>
+
     <div class="day-table-wrapper">
       <table class="day-table">
         <thead>
@@ -129,7 +140,7 @@
           </tr>
 
           <tr v-if="hasTarget" class="target-row">
-            <td :colspan="3"><em>% Fabbisogno</em></td>
+            <td :colspan="3"><em>% obiettivo</em></td>
             <td v-for="n in nutrients" :key="n.nutrientId" class="col-nutrient">
               <n-tag v-if="percentOf(n.name, n.nutrientId) !== null" size="small" :bordered="true" round>
                 {{ arrowOf(n.name, n.nutrientId) }} {{ percentOf(n.name, n.nutrientId) }}%
@@ -141,8 +152,8 @@
           <tr v-else class="target-cta-row">
             <td :colspan="3 + nutrients.length + 1">
               <n-text depth="3">
-                Fabbisogno non impostato —
-                <router-link to="/profile">imposta il tuo fabbisogno</router-link>
+                Obiettivo non impostato —
+                <router-link to="/profile">imposta il tuo obiettivo</router-link>
               </n-text>
             </td>
           </tr>
@@ -162,6 +173,7 @@ import { RouterLink } from 'vue-router'
 import { NAlert, NButton, NEmpty, NSpace, NTag, NText, useDialog, useMessage, useThemeVars } from 'naive-ui'
 import DiaryEntryForm from '@/components/Diary/DiaryEntryForm.vue'
 import DiaryUnresolvedList from '@/components/Diary/DiaryUnresolvedList.vue'
+import MacroProgress from '@/components/Diary/MacroProgress.vue'
 import MeasureInput from '@/components/Measures/MeasureInput.vue'
 import { formatDayLabel, timeKey } from '@/core/utils/dayKey'
 import { formatAmount } from '@/core/utils/formatMeasure'
@@ -173,6 +185,7 @@ import type {
 } from '@/Interfaces/diary/DiaryDto'
 import { useDiary } from '@/modules/diary/composables/useDiary'
 import { useDiaryItems } from '@/modules/diary/composables/useDiaryItems'
+import { GRAM_UNIT, KCAL_UNIT, NUTRIENT_NAMES, nutrientIdByName } from '@/modules/diary/diaryAnalysis'
 import {
   dayNutrientTotal,
   entryValue,
@@ -235,12 +248,31 @@ const selectSection = async (sectionId: string) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-// ── Percentuale sul fabbisogno ──────────────────────────────
+// ── Percentuale sull'obiettivo ──────────────────────────────
 const totalOf = (nutrientId: string): number => dayNutrientTotal(valueMap.value, groups.value, nutrientId)
 const percentOf = (name: string, nutrientId: string): number | null =>
   targetPercent(name, totalOf(nutrientId), target.value)
 const arrowOf = (name: string, nutrientId: string): string =>
   targetArrow(name, totalOf(nutrientId), target.value)
+
+// ── Barre di progresso sui totali del giorno ────────────────
+const progressItems = computed(() => {
+  const defs = [
+    { label: 'Kcal', name: NUTRIENT_NAMES.energy, key: 'kcal', unit: KCAL_UNIT },
+    { label: 'Carboidrati', name: NUTRIENT_NAMES.carbs, key: 'carbs', unit: GRAM_UNIT },
+    { label: 'Proteine', name: NUTRIENT_NAMES.protein, key: 'protein', unit: GRAM_UNIT },
+    { label: 'Grassi', name: NUTRIENT_NAMES.fat, key: 'fat', unit: GRAM_UNIT }
+  ] as const
+  return defs.map((d) => {
+    const id = nutrientIdByName(nutrients.value, d.name)
+    return {
+      label: d.label,
+      unit: d.unit,
+      value: id ? totalOf(id) : 0,
+      target: target.value?.[d.key]
+    }
+  })
+})
 
 // ── Modifica inline ─────────────────────────────────────────
 const editingId = ref<string | null>(null)
@@ -319,6 +351,18 @@ onMounted(async () => {
   flex: 1;
   min-width: 0;
   font-size: 1.1em;
+}
+
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+@media (min-width: 640px) {
+  .progress-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .day-table-wrapper {
