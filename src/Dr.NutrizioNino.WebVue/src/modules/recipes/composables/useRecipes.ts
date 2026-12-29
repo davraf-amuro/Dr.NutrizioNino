@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { RecipeDetailDto } from '@/Interfaces/recipes/RecipeDetailDto'
 import { useAsyncState } from '@/core/composables/useAsyncState'
-import { cloneRecipe, createRecipe, deleteRecipe, getRecipe, getRecipesDashboard, updateRecipe, type CreateRecipeRequest } from '@/modules/recipes/api/recipes.api'
+import { cloneRecipe, createRecipe, deleteRecipe, getRecipe, getRecipesDashboardPage, updateRecipe, type CreateRecipeRequest } from '@/modules/recipes/api/recipes.api'
 import { getFoodsDashboard } from '@/modules/foods/api/foods.api'
 
 const cacheTtlMs = 60_000
@@ -18,28 +18,39 @@ export const useRecipes = () => {
   const editingRecipe = ref<RecipeDetailDto | null>(null)
   // Testo cercato: resta qui perché la lista si smonta durante creazione, modifica e dettaglio
   const searchQuery = ref('')
-  // Ultimo nome inviato al backend (null = nessuna ricerca attiva) e numero della richiesta più recente
-  let lastSearchedName: string | null = null
-  let searchSequence = 0
+  // Nome applicato alla griglia ('' = tutte le ricette), pagina corrente e totale filtrato
+  const appliedName = ref('')
+  const page = ref(1)
+  const totalCount = ref(0)
+  // Numero della richiesta più recente: una risposta più vecchia arrivata dopo viene scartata
+  let pageSequence = 0
 
-  /** Cerca le ricette per nome nel backend; una risposta arrivata dopo una ricerca più recente viene scartata. */
+  /** Carica una pagina delle ricette con il nome applicato; pagina oltre la fine (es. dopo un'eliminazione) → ultima pagina. */
+  const loadRecipesPage = async (targetPage = page.value) => {
+    const sequence = ++pageSequence
+    const data = await run(() => getRecipesDashboardPage(appliedName.value, targetPage))
+    if (!data || sequence !== pageSequence) return
+
+    const lastPage = Math.max(1, Math.ceil(data.totalCount / data.pageSize))
+    if (data.items.length === 0 && targetPage > lastPage) {
+      await loadRecipesPage(lastPage)
+      return
+    }
+
+    recipes.value = data.items
+    totalCount.value = data.totalCount
+    page.value = data.page
+  }
+
+  /** Applica il nome ('' = tutte le ricette) e riparte dalla prima pagina. */
   const searchRecipes = async (name: string) => {
-    lastSearchedName = name
-    const sequence = ++searchSequence
-    const data = await run(() => getRecipesDashboard(name))
-    if (data && sequence === searchSequence) recipes.value = data
+    appliedName.value = name
+    await loadRecipesPage(1)
   }
 
-  /** Svuota la griglia: il testo cercato è troppo corto per una ricerca. */
-  const clearRecipes = () => {
-    lastSearchedName = null
-    searchSequence++
-    recipes.value = []
-  }
-
-  /** Ripete l'ultima ricerca dopo una creazione, modifica o clonazione. */
+  /** Ricarica la pagina corrente dopo una creazione, modifica o clonazione. */
   const refreshRecipes = async () => {
-    if (lastSearchedName !== null) await searchRecipes(lastSearchedName)
+    await loadRecipesPage()
   }
 
   const loadAvailableFoods = async (force = false) => {
@@ -115,9 +126,7 @@ export const useRecipes = () => {
       await deleteRecipe(recipe.id)
       return recipe.id
     })
-    if (removed) {
-      recipes.value = recipes.value.filter((r) => r.id !== removed)
-    }
+    if (removed) await loadRecipesPage()
   }
 
   return {
@@ -129,8 +138,10 @@ export const useRecipes = () => {
     isLoading,
     errorMessage,
     searchQuery,
+    page,
+    totalCount,
+    loadRecipesPage,
     searchRecipes,
-    clearRecipes,
     loadAvailableFoods,
     startCreate,
     cancelCreate,

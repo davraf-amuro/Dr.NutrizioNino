@@ -107,7 +107,32 @@ public partial class DrRepository
     /// Righe del dashboard alimenti filtrate in SQL: nome parziale, marche, categorie e supermercati.
     /// Valori della stessa lista in OR, filtri diversi in AND; un filtro vuoto non restringe nulla.
     /// </summary>
-    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(FoodDashboardFilter filter, CancellationToken ct = default)
+    public async Task<IList<FoodDashboardInfo>> GetFoodsDashboardAsync(FoodDashboardFilter filter, CancellationToken ct = default) =>
+        await QueryFoodsDashboard(filter)
+            .OrderBy(f => f.Name)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    /// <summary>
+    /// Una pagina del dashboard alimenti con gli stessi filtri di <see cref="GetFoodsDashboardAsync"/>, ordinata per nome e poi per id
+    /// (ordine stabile tra le pagine). Conteggio e pagina sono due query in serie sullo stesso DbContext, che non è thread-safe.
+    /// </summary>
+    public async Task<PagedResult<FoodDashboardInfo>> GetFoodsDashboardPageAsync(FoodDashboardFilter filter, DashboardPage page, CancellationToken ct = default)
+    {
+        var query = QueryFoodsDashboard(filter);
+        var totalCount = await query.CountAsync(ct).ConfigureAwait(false);
+        var items = await query
+            .OrderBy(f => f.Name)
+            .ThenBy(f => f.Id)
+            .Skip(page.Skip)
+            .Take(page.PageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return new PagedResult<FoodDashboardInfo>(items, totalCount, page.Page, page.PageSize);
+    }
+
+    private IQueryable<FoodDashboardInfo> QueryFoodsDashboard(FoodDashboardFilter filter)
     {
         IQueryable<FoodDashboardInfo> query = drContext.FoodsDashboard!.AsNoTracking();
 
@@ -138,10 +163,7 @@ public partial class DrRepository
                 fs.FoodId == f.Id && supermarketIds.Contains(fs.SupermarketId)));
         }
 
-        return await query
-            .OrderBy(f => f.Name)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        return query;
     }
 
     /// <summary>Returns up to <paramref name="take"/> foods whose name contains <paramref name="query"/>, prefix matches first.</summary>

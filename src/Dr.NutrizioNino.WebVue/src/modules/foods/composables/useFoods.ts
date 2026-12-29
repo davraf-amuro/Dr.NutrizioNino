@@ -1,10 +1,10 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Brand } from '@/Interfaces/Brand'
 import type { Supermarket } from '@/Interfaces/Supermarket'
 import type { Category } from '@/Interfaces/Category'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
-import { emptyFoodDashboardFilter, type FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
+import { emptyFoodDashboardFilter, hasFoodDashboardCriteria, type FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
 import type { Nutrient } from '@/Interfaces/Nutrients/Nutrient'
 import { useAsyncState } from '@/core/composables/useAsyncState'
@@ -17,7 +17,7 @@ import {
   deleteFood,
   getFoodById,
   getFoodDashboardRow,
-  getFoodsDashboard,
+  getFoodsDashboardPage,
   getNewFood,
   updateFood
 } from '@/modules/foods/api/foods.api'
@@ -44,9 +44,14 @@ export const useFoods = () => {
   const nutrients = ref<Nutrient[]>([])
   const isCreating = ref(false)
   const formMode = ref<FoodFormMode>('create')
-  // Filtri della griglia: restano qui perché la lista si smonta durante creazione e modifica
+  // Filtri in modifica nella barra e filtri applicati alla griglia: restano qui perché la lista si smonta durante creazione e modifica
   const filter = ref<FoodDashboardFilter>(emptyFoodDashboardFilter())
-  const hasSearched = ref(false)
+  const appliedFilter = ref<FoodDashboardFilter>(emptyFoodDashboardFilter())
+  const page = ref(1)
+  const totalCount = ref(0)
+  const isFiltered = computed(() => hasFoodDashboardCriteria(appliedFilter.value))
+  // Numero della richiesta più recente: una risposta più vecchia arrivata dopo viene scartata
+  let pageSequence = 0
 
   const updateLookupsCache = (newBrands: Brand[], newUnits: UnitOfMeasureDto[], newSupermarkets: Supermarket[], newCategories: Category[], newNutrients: Nutrient[]) => {
     brandsCache = [...newBrands]
@@ -57,21 +62,34 @@ export const useFoods = () => {
     lookupsCacheAt = Date.now()
   }
 
-  /** Carica la griglia dal backend con i filtri correnti (niente cache: il risultato dipende dal filtro). */
-  const searchFoods = async () => {
-    const criteria: FoodDashboardFilter = { ...filter.value }
-    const data = await run(() => getFoodsDashboard(criteria))
-    if (data) {
-      dashboard.value = data
-      hasSearched.value = true
+  /** Carica una pagina della griglia con i filtri applicati; pagina oltre la fine (es. dopo un'eliminazione) → ultima pagina. */
+  const loadFoodsPage = async (targetPage = page.value) => {
+    const sequence = ++pageSequence
+    const data = await run(() => getFoodsDashboardPage(appliedFilter.value, targetPage))
+    if (!data || sequence !== pageSequence) return
+
+    const lastPage = Math.max(1, Math.ceil(data.totalCount / data.pageSize))
+    if (data.items.length === 0 && targetPage > lastPage) {
+      await loadFoodsPage(lastPage)
+      return
     }
+
+    dashboard.value = data.items
+    totalCount.value = data.totalCount
+    page.value = data.page
   }
 
-  /** Azzera i filtri e svuota la griglia: senza filtro la griglia non si carica. */
-  const clearFoodsFilter = () => {
+  /** Applica i filtri della barra e riparte dalla prima pagina. */
+  const searchFoods = async () => {
+    appliedFilter.value = { ...filter.value }
+    await loadFoodsPage(1)
+  }
+
+  /** Azzera i filtri e ricarica tutti gli alimenti dalla prima pagina. */
+  const clearFoodsFilter = async () => {
     filter.value = emptyFoodDashboardFilter()
-    dashboard.value = []
-    hasSearched.value = false
+    appliedFilter.value = emptyFoodDashboardFilter()
+    await loadFoodsPage(1)
   }
 
   const loadLookups = async (force = false) => {
@@ -158,15 +176,13 @@ export const useFoods = () => {
       return
     }
 
-    const result = await run(async () => {
-      const id = await createFood(updatedFood)
-      return getFoodDashboardRow(id)
-    })
+    const createdId = await run(() => createFood(updatedFood))
 
-    if (result) {
-      dashboard.value.push(result)
+    if (createdId) {
       isCreating.value = false
       selectedFood.value = null
+      // Con la paginazione il nuovo alimento sta dove lo mette l'ordine per nome: si ricarica la pagina corrente
+      await loadFoodsPage()
     }
   }
 
@@ -201,17 +217,10 @@ export const useFoods = () => {
   }
 
   const cloneFood = async (id: string): Promise<string | null> => {
-    let clonedId: string | null = null
-    const result = await run(async () => {
-      clonedId = await cloneFoodApi(id)
-      return getFoodDashboardRow(clonedId)
-    })
+    const clonedId = await run(() => cloneFoodApi(id))
+    if (clonedId) await loadFoodsPage()
 
-    if (result) {
-      dashboard.value.push(result)
-    }
-
-    return result ? clonedId : null
+    return clonedId ?? null
   }
 
   const removeFood = async (food: FoodDashboardDto) => {
@@ -220,9 +229,7 @@ export const useFoods = () => {
       return food.id
     })
 
-    if (removed) {
-      dashboard.value = dashboard.value.filter((item) => item.id !== removed)
-    }
+    if (removed) await loadFoodsPage()
   }
 
   return {
@@ -238,7 +245,10 @@ export const useFoods = () => {
     isLoading,
     errorMessage,
     filter,
-    hasSearched,
+    isFiltered,
+    page,
+    totalCount,
+    loadFoodsPage,
     searchFoods,
     clearFoodsFilter,
     loadLookups,

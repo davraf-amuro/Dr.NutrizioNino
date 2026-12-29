@@ -204,7 +204,32 @@ public partial class DrRepository
     }
 
     /// <summary>Righe del dashboard ricette, filtrate per nome parziale in SQL e ordinate per nome.</summary>
-    public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(RecipeDashboardFilter filter, CancellationToken ct = default)
+    public async Task<IEnumerable<RecipeDashboardInfo>> GetRecipesDashboardAsync(RecipeDashboardFilter filter, CancellationToken ct = default) =>
+        await QueryRecipesDashboard(filter)
+            .OrderBy(r => r.Name)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    /// <summary>
+    /// Una pagina del dashboard ricette filtrata per nome, ordinata per nome e poi per id (ordine stabile tra le pagine).
+    /// Conteggio e pagina sono due query in serie sullo stesso DbContext, che non è thread-safe.
+    /// </summary>
+    public async Task<PagedResult<RecipeDashboardInfo>> GetRecipesDashboardPageAsync(RecipeDashboardFilter filter, DashboardPage page, CancellationToken ct = default)
+    {
+        var query = QueryRecipesDashboard(filter);
+        var totalCount = await query.CountAsync(ct).ConfigureAwait(false);
+        var items = await query
+            .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
+            .Skip(page.Skip)
+            .Take(page.PageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return new PagedResult<RecipeDashboardInfo>(items, totalCount, page.Page, page.PageSize);
+    }
+
+    private IQueryable<RecipeDashboardInfo> QueryRecipesDashboard(RecipeDashboardFilter filter)
     {
         IQueryable<RecipeDashboardInfo> query = drContext.RecipesDashboard!.AsNoTracking();
 
@@ -213,10 +238,7 @@ public partial class DrRepository
             query = query.Where(r => EF.Functions.Like(r.Name!, $"%{name}%"));
         }
 
-        return await query
-            .OrderBy(r => r.Name)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        return query;
     }
 
     /// <summary>Aggiorna peso e nutrienti della ricetta in un'unica transazione; azzera il flag stale.</summary>

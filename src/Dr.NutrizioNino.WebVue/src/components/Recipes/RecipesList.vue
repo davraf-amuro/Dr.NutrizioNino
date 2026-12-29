@@ -5,7 +5,6 @@
       :placeholder="`Cerca per nome (almeno ${MIN_SEARCH_LENGTH} caratteri)...`"
       clearable
       aria-label="Cerca per nome"
-      :loading="isLoading"
     />
     <n-data-table
       :columns="columns"
@@ -13,8 +12,11 @@
       :row-key="(row: FoodDashboardDto) => row.id"
       :single-line="false"
       :bordered="true"
-      :pagination="false"
+      remote
+      :pagination="pagination"
+      :loading="isLoading"
       aria-label="Lista ricette"
+      @update:page="(p: number) => emit('update:page', p)"
     >
       <template #empty>
         <n-empty :description="emptyText" />
@@ -27,42 +29,53 @@
 import { computed, h, onBeforeUnmount, watch } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import { NButton, NDataTable, NEmpty, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import { DASHBOARD_PAGE_SIZE } from '@/Interfaces/PagedResult'
 
 /** Caratteri minimi del nome prima di interrogare il backend. */
 const MIN_SEARCH_LENGTH = 3
 /** Attesa dopo l'ultima battuta prima di cercare, in millisecondi. */
 const SEARCH_DEBOUNCE_MS = 500
 
-defineProps<{ recipes: FoodDashboardDto[]; isLoading?: boolean }>()
+const props = defineProps<{
+  recipes: FoodDashboardDto[]
+  /** Pagina corrente (da 1) e totale delle ricette filtrate: la paginazione la fa il backend. */
+  page: number
+  itemCount: number
+  isLoading?: boolean
+}>()
 const emit = defineEmits<{
   delete: [recipe: FoodDashboardDto]
   detail: [recipe: FoodDashboardDto]
   edit: [recipe: FoodDashboardDto]
   clone: [recipe: FoodDashboardDto]
+  /** Nome da applicare: '' = tutte le ricette. */
   search: [name: string]
-  clear: []
+  'update:page': [page: number]
 }>()
 
 // Il testo vive nel composable: la lista si smonta durante creazione, modifica e dettaglio
 const query = defineModel<string>('query', { required: true })
 
 const trimmedQuery = computed(() => (query.value ?? '').trim())
-const isQueryTooShort = computed(() => trimmedQuery.value.length < MIN_SEARCH_LENGTH)
+// Sotto i caratteri minimi il testo non filtra: la griglia mostra tutte le ricette
+const effectiveName = computed(() => (trimmedQuery.value.length >= MIN_SEARCH_LENGTH ? trimmedQuery.value : ''))
+
+const pagination = computed(() => ({
+  page: props.page,
+  pageSize: DASHBOARD_PAGE_SIZE,
+  itemCount: props.itemCount,
+  prefix: () => `${props.itemCount} ricette`
+}))
 
 const emptyText = computed(() =>
-  isQueryTooShort.value
-    ? `Scrivi almeno ${MIN_SEARCH_LENGTH} caratteri del nome per cercare.`
-    : 'Nessuna ricetta corrisponde alla ricerca.'
+  effectiveName.value ? 'Nessuna ricetta corrisponde alla ricerca.' : 'Nessuna ricetta.'
 )
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
-watch(trimmedQuery, (name) => {
+// Il computed cambia solo quando cambia il filtro effettivo: scrivere 1-2 caratteri non rilancia la ricerca
+watch(effectiveName, (name) => {
   if (debounceTimer) clearTimeout(debounceTimer)
-  if (name.length < MIN_SEARCH_LENGTH) {
-    emit('clear')
-    return
-  }
   debounceTimer = setTimeout(() => emit('search', name), SEARCH_DEBOUNCE_MS)
 })
 
@@ -79,8 +92,8 @@ const columns: DataTableColumns<FoodDashboardDto> = [
       ? h(NTag, { size: 'small', type: 'success', round: true }, { default: () => '★' })
       : h('span', { style: 'color:#ccc' }, '—')
   },
-  { title: 'Nome', key: 'name', sorter: 'default' },
-  { title: 'Kcal', key: 'calorie', width: 90, sorter: (a, b) => (a.calorie ?? 0) - (b.calorie ?? 0) },
+  { title: 'Nome', key: 'name' },
+  { title: 'Kcal', key: 'calorie', width: 90 },
   { title: 'Qta', key: 'quantity', width: 90, render: (row) => `${row.quantity} ${row.abbreviation ?? 'g'}` },
   {
     title: 'Azioni',

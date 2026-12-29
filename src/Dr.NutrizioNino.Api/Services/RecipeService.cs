@@ -171,6 +171,9 @@ public class RecipeService(DrRepository drRepository, ILogger<RecipeService> log
     public async Task<IList<RecipeDashboardInfo>> GetRecipesDashboardAsync(RecipeDashboardFilter filter, CancellationToken ct = default) =>
         (await drRepository.GetRecipesDashboardAsync(filter, ct).ConfigureAwait(false)).ToList();
 
+    public async Task<PagedResult<RecipeDashboardInfo>> GetRecipesDashboardPageAsync(RecipeDashboardFilter filter, DashboardPage page, CancellationToken ct = default) =>
+        await drRepository.GetRecipesDashboardPageAsync(filter, page, ct).ConfigureAwait(false);
+
     public async Task DeleteRecipeAsync(Guid id, CancellationToken ct = default) =>
         await drRepository.DeleteRecipeAsync(id, ct).ConfigureAwait(false);
 

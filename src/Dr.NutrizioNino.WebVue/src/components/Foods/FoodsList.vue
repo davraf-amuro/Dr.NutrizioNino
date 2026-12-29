@@ -45,7 +45,6 @@
         />
         <n-button
           type="primary"
-          :disabled="!canSearch"
           :loading="isLoading"
           @click="onSearch"
         >
@@ -75,9 +74,12 @@
       :checked-row-keys="checkedRowKeys"
       :single-line="false"
       :bordered="true"
-      :pagination="false"
+      remote
+      :pagination="pagination"
+      :loading="isLoading"
       aria-label="Lista alimenti"
-      @update:checked-row-keys="checkedRowKeys = $event as string[]"
+      @update:checked-row-keys="onCheckedChange"
+      @update:page="(p: number) => emit('update:page', p)"
     >
       <template #empty>
         <n-empty :description="emptyText" />
@@ -87,9 +89,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, ref } from 'vue'
+import { computed, h, ref, type Ref } from 'vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import { hasFoodDashboardCriteria, type FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
+import { DASHBOARD_PAGE_SIZE } from '@/Interfaces/PagedResult'
 import type { Brand } from '@/Interfaces/Brand'
 import type { Category } from '@/Interfaces/Category'
 import type { Supermarket } from '@/Interfaces/Supermarket'
@@ -101,7 +104,11 @@ const props = defineProps<{
   brands: Brand[]
   categories: Category[]
   supermarkets: Supermarket[]
-  hasSearched: boolean
+  /** Pagina corrente (da 1) e totale degli alimenti filtrati: la paginazione la fa il backend. */
+  page: number
+  itemCount: number
+  /** Vero se alla griglia è applicato almeno un filtro. */
+  isFiltered: boolean
   isLoading?: boolean
   highlightId?: string | null
   issueCounts?: Record<string, number>
@@ -114,6 +121,7 @@ const emit = defineEmits<{
   clone: [id: string]
   search: []
   clear: []
+  'update:page': [page: number]
 }>()
 
 // Il filtro vive nel composable: la lista si smonta durante creazione e modifica
@@ -126,31 +134,52 @@ const brandOptions = computed(() => toOptions(props.brands))
 const categoryOptions = computed(() => toOptions(props.categories))
 const supermarketOptions = computed(() => toOptions(props.supermarkets))
 
-const canSearch = computed(() => hasFoodDashboardCriteria(filter.value))
+const pagination = computed(() => ({
+  page: props.page,
+  pageSize: DASHBOARD_PAGE_SIZE,
+  itemCount: props.itemCount,
+  prefix: () => `${props.itemCount} alimenti`
+}))
 
 const emptyText = computed(() =>
-  props.hasSearched ? 'Nessun alimento corrisponde ai filtri.' : 'Imposta almeno un filtro e premi Filtra.'
+  props.isFiltered ? 'Nessun alimento corrisponde ai filtri.' : 'Nessun alimento.'
 )
 
-// Pulisci serve se c'è qualcosa da azzerare: un criterio o una griglia caricata
-const canClear = computed(() => canSearch.value || props.foods.length > 0)
+// Pulisci serve se c'è qualcosa da azzerare: un criterio nella barra o un filtro applicato
+const canClear = computed(() => hasFoodDashboardCriteria(filter.value) || props.isFiltered)
 
 function onClear() {
-  checkedRowKeys.value = []
+  clearSelection()
   emit('clear')
 }
 
 function onSearch() {
-  if (!canSearch.value) return
-  checkedRowKeys.value = []
+  clearSelection()
   emit('search')
 }
 
+// Righe spuntate per il confronto, anche di pagine diverse: la pagina corrente non le contiene tutte
 const checkedRowKeys = ref<string[]>([])
+const selectedRows: Ref<Map<string, FoodDashboardDto>> = ref(new Map())
+
+function onCheckedChange(keys: Array<string | number>) {
+  const ids = keys.map(String)
+  const next = new Map<string, FoodDashboardDto>()
+  for (const id of ids) {
+    const row = selectedRows.value.get(id) ?? props.foods.find((f) => f.id === id)
+    if (row) next.set(id, row)
+  }
+  selectedRows.value = next
+  checkedRowKeys.value = ids
+}
+
+function clearSelection() {
+  checkedRowKeys.value = []
+  selectedRows.value = new Map()
+}
 
 function onCompare() {
-  const selected = props.foods.filter((f) => checkedRowKeys.value.includes(f.id))
-  emit('compare', selected)
+  emit('compare', [...selectedRows.value.values()])
 }
 
 const rowProps = (row: FoodDashboardDto) => ({
@@ -168,7 +197,7 @@ const columns: DataTableColumns<FoodDashboardDto> = [
       ? h(NTag, { size: 'small', type: 'success', round: true }, { default: () => '★' })
       : h('span', { style: 'color:#ccc' }, '—')
   },
-  { title: 'Nome', key: 'name', sorter: 'default' },
+  { title: 'Nome', key: 'name' },
   {
     title: 'Problemi',
     key: 'issues',
@@ -190,7 +219,7 @@ const columns: DataTableColumns<FoodDashboardDto> = [
       )
     }
   },
-  { title: 'Marca', key: 'brandDescription', sorter: 'default' },
+  { title: 'Marca', key: 'brandDescription' },
   {
     title: 'Categorie',
     key: 'categoriesText',
@@ -202,8 +231,8 @@ const columns: DataTableColumns<FoodDashboardDto> = [
       )
     }
   },
-  { title: 'UdM', key: 'abbreviation', width: 80, sorter: 'default' },
-  { title: 'Quantità', key: 'quantity', width: 100, sorter: (a, b) => (a.quantity ?? 0) - (b.quantity ?? 0) },
+  { title: 'UdM', key: 'abbreviation', width: 80 },
+  { title: 'Quantità', key: 'quantity', width: 100 },
   {
     title: 'Supermercati',
     key: 'supermarketsText',

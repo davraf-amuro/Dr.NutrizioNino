@@ -23,7 +23,10 @@ const {
   isLoading,
   errorMessage,
   filter,
-  hasSearched,
+  isFiltered,
+  page,
+  totalCount,
+  loadFoodsPage,
   searchFoods,
   clearFoodsFilter,
   loadLookups,
@@ -99,8 +102,8 @@ const handleCloneFood = async (id: string) => {
 }
 
 onMounted(async () => {
-  // La griglia si carica solo con un filtro (pulsante Filtra): qui servono solo le lookup dei filtri
-  await Promise.all([loadLookups(), isAdmin.value ? loadOpenCounts() : null])
+  // Prima pagina della griglia (paginata dal backend) e lookup dei filtri
+  await Promise.all([loadFoodsPage(1), loadLookups(), isAdmin.value ? loadOpenCounts() : null])
 
   // Link da altre pagine (es. Problemi): /foods?edit=<id> apre il dettaglio dell'alimento
   const editId = route.query.edit
@@ -137,7 +140,9 @@ onMounted(async () => {
           :brands="brands"
           :categories="categories"
           :supermarkets="supermarkets"
-          :has-searched="hasSearched"
+          :page="page"
+          :item-count="totalCount"
+          :is-filtered="isFiltered"
           :is-loading="isLoading"
           :highlight-id="highlightedFoodId"
           :issue-counts="countsByFood"
@@ -147,6 +152,7 @@ onMounted(async () => {
           @clone="handleCloneFood"
           @search="searchFoods"
           @clear="clearFoodsFilter"
+          @update:page="loadFoodsPage"
         />
 
         <foodDetail

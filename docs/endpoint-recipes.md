@@ -44,6 +44,7 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 | Metodo | URL | Auth | Descrizione | Parametri | Risposta |
 |--------|-----|------|-------------|-----------|----------|
 | GET | `/api/v1/recipes/dashboard` | anonima | Elenco dashboard ordinato per nome; con token valorizza `isOwner` | `name` (query, opzionale, match parziale senza distinzione di maiuscole, massimo 50 caratteri); senza nome restituisce tutte le ricette | `200` lista dashboard (anche vuota) · `400` nome troppo lungo |
+| GET | `/api/v1/recipes/dashboard/page` | anonima | Una pagina della dashboard (griglia della pagina Ricette), ordinata per nome e poi per id | Query: `page` (da 1, default 1), `pageSize` (1–100, default 15), `name` opzionale | `200` `{ items, totalCount, page, pageSize }` · `400` pagina o nome non validi |
 | GET | `/api/v1/recipes/{id}` | anonima | Dettaglio con ingredienti, nutrienti e `usageCount` | `id` (route, Guid) | `200` `RecipeDetailDto` · `404` |
 | POST | `/api/v1/recipes/compare` | JWT | Confronta da 2 a 3 ricette riportando i nutrienti alla quantità indicata (sola lettura) | body `{ items: [{ recipeId, quantityGrams }] }` | `200` `RecipeComparisonDto` · `400` · `401` · `404` |
 | POST | `/api/v1/recipes` | JWT | Crea una ricetta; il proprietario è il chiamante | body `CreateRecipeDto` | `200` `RecipeDetailDto` · `400` · `401` · `409` |
@@ -187,4 +188,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.6 — 2026-12-29 — claude-opus-5-5 — filtro `name` di `dashboard`, ordinamento per nome*
+*Revisione v1.7 — 2026-12-29 — claude-opus-5-5 — `dashboard/page` paginato (15 per pagina) per la griglia; filtro `name` di `dashboard`, ordinamento per nome*

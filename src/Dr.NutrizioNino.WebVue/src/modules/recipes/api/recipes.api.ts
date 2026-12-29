@@ -1,5 +1,6 @@
 import { apiClient } from '@/core/http/apiClient'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
+import { DASHBOARD_PAGE_SIZE, type PagedResult } from '@/Interfaces/PagedResult'
 import type { RecipeIngredientDto } from '@/Interfaces/recipes/RecipeIngredientDto'
 import type { RecipeDetailDto } from '@/Interfaces/recipes/RecipeDetailDto'
 import type { CompareRecipesRequest, RecipeComparisonDto } from '@/Interfaces/recipes/RecipeComparisonDto'
@@ -15,6 +16,18 @@ export interface CreateRecipeRequest {
 export const getRecipesDashboard = async (name?: string): Promise<FoodDashboardDto[]> => {
   const response = await apiClient.get<FoodDashboardDto[]>('/recipes/dashboard', {
     params: name ? { name } : undefined
+  })
+  return response.data
+}
+
+/** Una pagina delle ricette, filtrata per nome e ordinata per nome dal backend. */
+export const getRecipesDashboardPage = async (
+  name: string,
+  page: number,
+  pageSize = DASHBOARD_PAGE_SIZE
+): Promise<PagedResult<FoodDashboardDto>> => {
+  const response = await apiClient.get<PagedResult<FoodDashboardDto>>('/recipes/dashboard/page', {
+    params: { page, pageSize, name: name || undefined }
   })
   return response.data
 }

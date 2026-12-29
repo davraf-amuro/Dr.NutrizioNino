@@ -11,6 +11,12 @@ public static class DashboardFilterLimits
     /// <summary>Id massimi per lista di filtro (marche, categorie, supermercati).</summary>
     public const int MaxIdsPerList = 50;
 
+    /// <summary>Righe massime per pagina dei dashboard paginati.</summary>
+    public const int MaxPageSize = 100;
+
+    /// <summary>Numero di pagina massimo: tiene (page - 1) × pageSize lontano dall'overflow di int.</summary>
+    public const int MaxPage = 1_000_000;
+
     internal static void AddIfNameTooLong(Dictionary<string, string[]> errors, string? name)
     {
         if (name is not null && name.Length > MaxNameLength)
@@ -52,6 +58,27 @@ public sealed class RecipeDashboardFilterValidator : IValidator<RecipeDashboardF
         var errors = new Dictionary<string, string[]>();
 
         DashboardFilterLimits.AddIfNameTooLong(errors, input.Name);
+
+        return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
+    }
+}
+
+/// <summary>Valida la pagina dei dashboard paginati: <c>page</c> da 1, <c>pageSize</c> da 1 a <see cref="DashboardFilterLimits.MaxPageSize"/>.</summary>
+public sealed class DashboardPageValidator : IValidator<DashboardPage>
+{
+    public ValidationResult Validate(DashboardPage input)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (input.Page < 1 || input.Page > DashboardFilterLimits.MaxPage)
+        {
+            errors["page"] = [$"page must be between 1 and {DashboardFilterLimits.MaxPage}."];
+        }
+
+        if (input.PageSize < 1 || input.PageSize > DashboardFilterLimits.MaxPageSize)
+        {
+            errors["pageSize"] = [$"pageSize must be between 1 and {DashboardFilterLimits.MaxPageSize}."];
+        }
 
         return errors.Count == 0 ? ValidationResult.Success() : ValidationResult.Failure(errors);
     }

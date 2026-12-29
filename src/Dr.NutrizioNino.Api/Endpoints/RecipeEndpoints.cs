@@ -44,17 +44,47 @@ public static class RecipeEndpoints
 
             var items = await service.GetRecipesDashboardAsync(filter, ct);
             var userId = user.GetUserId();
-            var result = items.Select(r => new RecipeDashboardResponse(
-                r.Id, r.Name, r.Quantity, r.Calorie,
-                r.UnitOfMeasureDescription, r.Abbreviation,
-                r.IsNutritionStale, r.NutrientsCalculatedAt,
-                IsOwner: userId.HasValue && r.OwnerId.HasValue && r.OwnerId == userId)).ToList();
+            var result = items.Select(r => ToDashboardResponse(r, userId)).ToList();
             return Results.Ok(result);
         })
             .WithName("GetRecipesDashboard")
             .WithSummary("Get recipes dashboard")
             .WithDescription("Returns the recipes ordered by name. Optional query param: name (partial match, case-insensitive); no filter returns every recipe.")
             .Produces<IList<RecipeDashboardInfo>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
+        group.MapGet("dashboard/page", async (
+            RecipeService service,
+            IValidator<RecipeDashboardFilter> filterValidator,
+            IValidator<DashboardPage> pageValidator,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromQuery] string? name,
+            ClaimsPrincipal user,
+            CancellationToken ct) =>
+        {
+            var filter = RecipeDashboardFilter.From(name);
+            var dashboardPage = DashboardPage.From(page, pageSize);
+            var errors = filterValidator.Validate(filter).Errors
+                .Concat(pageValidator.Validate(dashboardPage).Errors)
+                .ToDictionary(e => e.Key, e => e.Value);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var result = await service.GetRecipesDashboardPageAsync(filter, dashboardPage, ct);
+            var userId = user.GetUserId();
+            return Results.Ok(new PagedResult<RecipeDashboardResponse>(
+                result.Items.Select(r => ToDashboardResponse(r, userId)).ToList(),
+                result.TotalCount, result.Page, result.PageSize));
+        })
+            .WithName("GetRecipesDashboardPage")
+            .WithSummary("Get a page of the recipes dashboard")
+            .WithDescription("Returns one page of the recipes, ordered by name then id. Query params: page (from 1, default 1), "
+                + $"pageSize (1-{DashboardFilterLimits.MaxPageSize}, default {DashboardPage.DefaultPageSize}), name (optional, partial match). "
+                + "totalCount counts every filtered recipe.")
+            .Produces<PagedResult<RecipeDashboardInfo>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
         group.MapGet("{id}", async (RecipeService service, Guid id, CancellationToken ct) =>
@@ -352,4 +382,10 @@ public static class RecipeEndpoints
 
         return endpoints;
     }
+
+    private static RecipeDashboardResponse ToDashboardResponse(RecipeDashboardInfo r, Guid? userId) => new(
+        r.Id, r.Name, r.Quantity, r.Calorie,
+        r.UnitOfMeasureDescription, r.Abbreviation,
+        r.IsNutritionStale, r.NutrientsCalculatedAt,
+        IsOwner: userId.HasValue && r.OwnerId.HasValue && r.OwnerId == userId);
 }

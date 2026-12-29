@@ -2,6 +2,7 @@ import { apiClient } from '@/core/http/apiClient'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
 import type { FoodDashboardFilter } from '@/Interfaces/foods/FoodDashboardFilter'
+import { DASHBOARD_PAGE_SIZE, type PagedResult } from '@/Interfaces/PagedResult'
 import type { ExtractionResultDto } from '@/Interfaces/foods/ExtractedNutrientDto'
 import type { FoodSuggestionDto } from '@/Interfaces/foods/FoodSuggestionDto'
 
@@ -23,6 +24,27 @@ export const getFoodsDashboard = async (filter?: FoodDashboardFilter): Promise<F
         }
       : undefined,
     // Liste ripetute nella query (brandIds=a&brandIds=b), non brandIds[]=a
+    paramsSerializer: { indexes: null }
+  })
+  return response.data
+}
+
+/** Una pagina della griglia alimenti, filtrata e ordinata per nome dal backend. */
+export const getFoodsDashboardPage = async (
+  filter: FoodDashboardFilter,
+  page: number,
+  pageSize = DASHBOARD_PAGE_SIZE
+): Promise<PagedResult<FoodDashboardDto>> => {
+  const name = filter.name.trim()
+  const response = await apiClient.get<PagedResult<FoodDashboardDto>>('/foods/dashboard/page', {
+    params: {
+      page,
+      pageSize,
+      name: name || undefined,
+      brandIds: filter.brandIds,
+      categoryIds: filter.categoryIds,
+      supermarketIds: filter.supermarketIds
+    },
     paramsSerializer: { indexes: null }
   })
   return response.data

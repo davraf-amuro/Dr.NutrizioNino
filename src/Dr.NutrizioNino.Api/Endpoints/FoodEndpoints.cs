@@ -66,12 +66,7 @@ public static class FoodEndpoints
 
             var items = await service.GetFoodsDashboardAsync(filter, ct);
             var userId = user.GetUserId();
-            var result = items.Select(f => new FoodDashboardResponse(
-                f.Id, f.Name, f.Barcode, f.Quantity, f.BrandDescription, f.Calorie,
-                f.UnitOfMeasureDescription, f.Abbreviation, f.IsRecipe, f.SupermarketsText,
-                f.IsNutritionStale, f.NutrientsCalculatedAt,
-                IsOwner: userId.HasValue && f.OwnerId.HasValue && f.OwnerId == userId,
-                f.CategoriesText)).ToList();
+            var result = items.Select(f => ToDashboardResponse(f, userId)).ToList();
 
             // Con i filtri nessun risultato è un esito normale: lista vuota, non 404
             return Results.Ok(result);
@@ -82,6 +77,44 @@ public static class FoodEndpoints
                 + "brandIds, categoryIds, supermarketIds (repeatable, e.g. brandIds=a&brandIds=b). Values of one list are OR-ed, different filters are AND-ed. "
                 + "No filter returns every food; no match returns an empty list.")
             .Produces<IList<FoodDashboardInfo>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
+        // Segmento letterale: ha la precedenza sul template dashboard/{id}
+        group.MapGet("dashboard/page", async (
+            FoodService service,
+            IValidator<FoodDashboardFilter> filterValidator,
+            IValidator<DashboardPage> pageValidator,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromQuery] string? name,
+            [FromQuery] Guid[]? brandIds,
+            [FromQuery] Guid[]? categoryIds,
+            [FromQuery] Guid[]? supermarketIds,
+            ClaimsPrincipal user,
+            CancellationToken ct) =>
+        {
+            var filter = FoodDashboardFilter.From(name, brandIds, categoryIds, supermarketIds);
+            var dashboardPage = DashboardPage.From(page, pageSize);
+            var errors = filterValidator.Validate(filter).Errors
+                .Concat(pageValidator.Validate(dashboardPage).Errors)
+                .ToDictionary(e => e.Key, e => e.Value);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var result = await service.GetFoodsDashboardPageAsync(filter, dashboardPage, ct);
+            var userId = user.GetUserId();
+            return Results.Ok(new PagedResult<FoodDashboardResponse>(
+                result.Items.Select(f => ToDashboardResponse(f, userId)).ToList(),
+                result.TotalCount, result.Page, result.PageSize));
+        })
+            .WithName("GetFoodsDashboardPage")
+            .WithSummary("Get a page of the foods dashboard")
+            .WithDescription("Returns one page of the foods dashboard, ordered by name then id. Query params: page (from 1, default 1), "
+                + $"pageSize (1-{DashboardFilterLimits.MaxPageSize}, default {DashboardPage.DefaultPageSize}) and the same optional filters of GET dashboard "
+                + "(name, brandIds, categoryIds, supermarketIds). totalCount counts every filtered food.")
+            .Produces<PagedResult<FoodDashboardInfo>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
         group.MapGet("dashboard/{id}", async (FoodService service, Guid id, ClaimsPrincipal user, CancellationToken ct) =>
@@ -261,4 +294,11 @@ public static class FoodEndpoints
 
         return endpoints;
     }
+
+    private static FoodDashboardResponse ToDashboardResponse(FoodDashboardInfo f, Guid? userId) => new(
+        f.Id, f.Name, f.Barcode, f.Quantity, f.BrandDescription, f.Calorie,
+        f.UnitOfMeasureDescription, f.Abbreviation, f.IsRecipe, f.SupermarketsText,
+        f.IsNutritionStale, f.NutrientsCalculatedAt,
+        IsOwner: userId.HasValue && f.OwnerId.HasValue && f.OwnerId == userId,
+        f.CategoriesText);
 }

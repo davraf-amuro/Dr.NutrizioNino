@@ -35,6 +35,7 @@ Gli alimenti hanno un proprietario opzionale (`OwnerId`). Modifica ed eliminazio
 |--------|-----|------|-------------|-----------|----------|
 | GET | `/api/v1/foods/{id}` | anonima | Dettaglio completo (nutrienti, supermercati, categorie) | `id` (route, Guid) | `200` `FoodInfo` · `404` |
 | GET | `/api/v1/foods/dashboard` | anonima | Elenco dashboard; con token valorizza `isOwner` | Query, tutti opzionali: `name` (match parziale senza distinzione di maiuscole), `brandIds`, `categoryIds`, `supermarketIds` (Guid ripetibili: `brandIds=a&brandIds=b`). Valori della stessa lista in OR, filtri diversi in AND; senza filtri restituisce tutti gli alimenti. Massimo 50 caratteri per il nome e 50 id per lista | `200` lista dashboard (anche vuota) · `400` filtri non validi |
+| GET | `/api/v1/foods/dashboard/page` | anonima | Una pagina della dashboard (griglia della pagina Alimenti), ordinata per nome e poi per id | Query: `page` (da 1, default 1), `pageSize` (1–100, default 15) e gli stessi filtri opzionali di `dashboard` | `200` `{ items, totalCount, page, pageSize }`, dove `totalCount` conta tutti gli alimenti filtrati · `400` pagina o filtri non validi |
 | GET | `/api/v1/foods/dashboard/{id}` | anonima | Singola riga dashboard | `id` (route, Guid) | `200` riga dashboard · `404` |
 | GET | `/api/v1/foods/similar` | anonima | Fino a 8 alimenti con nome simile. Con meno di 2 caratteri (dopo il trim) o query vuota restituisce lista vuota | `query` (query, opzionale) | `200` `IList<FoodSuggestionDto>` · `429` |
 | GET | `/api/v1/foods/newgui` | anonima | Genera un nuovo Guid come stringa per la GUI | — | `200` `string` |
@@ -129,4 +130,4 @@ flowchart LR
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http` e `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.6 — 2026-12-29 — claude-opus-5-5 — filtri di `dashboard` (marche, categorie, supermercati) e lista vuota con 200*
+*Revisione v1.7 — 2026-12-29 — claude-opus-5-5 — `dashboard/page` paginato (15 per pagina) per la griglia; filtri di `dashboard` (marche, categorie, supermercati) e lista vuota con 200*
