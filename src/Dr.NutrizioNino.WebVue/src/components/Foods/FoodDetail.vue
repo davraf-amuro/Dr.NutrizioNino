@@ -1,9 +1,9 @@
 <template>
   <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica alimento' : 'Nuovo alimento' }}</n-h3>
+    <SectionHeader :title="isEditMode ? 'Modifica alimento' : 'Nuovo alimento'" />
 
     <n-spin :show="isSubmitting">
-      <n-form ref="formRef" :model="localFood" :rules="rules" label-placement="left" label-width="140" label-align="right">
+      <n-form ref="formRef" :model="localFood" :rules="rules" :label-placement="isMobile ? 'top' : 'left'" :label-width="isMobile ? undefined : 140" :label-align="isMobile ? 'left' : 'right'">
         <n-form-item label="Nome" path="name">
           <n-space vertical size="small" style="width: 100%">
             <n-input v-model:value="localFood.name" :maxlength="50" :disabled="isSubmitting" placeholder="Inserisci il nome dell'alimento" />
@@ -12,7 +12,7 @@
               <n-list-item v-for="s in nameSuggestions" :key="s.id" style="padding: 4px 8px">
                 <n-space justify="space-between" align="center" style="width: 100%">
                   <n-text style="font-size: 12px">
-                    {{ s.name }}<span v-if="s.brandDescription" style="color:#888"> — {{ s.brandDescription }}</span>
+                    {{ s.name }}<span v-if="s.brandDescription" style="color: var(--c-ink-muted)"> — {{ s.brandDescription }}</span>
                   </n-text>
                   <n-button size="tiny" secondary @click="useExistingFood(s.id)">Usa questo esistente</n-button>
                 </n-space>
@@ -72,7 +72,7 @@
           </n-input-group>
         </n-form-item>
 
-        <n-grid :cols="2" :x-gap="12">
+        <n-grid :cols="isMobile ? 1 : 2" :x-gap="12">
           <n-gi>
             <n-form-item label="Unità di misura" path="unitOfMeasureId">
               <n-input-group>
@@ -104,7 +104,7 @@
       </n-form>
 
       <template v-if="isEditMode && localFood.id">
-        <n-divider title-placement="left">Misure</n-divider>
+        <n-divider />
         <MeasuresEditor source-type="food" :source-id="localFood.id" />
       </template>
 
@@ -141,14 +141,14 @@
         <!-- Cronometro semaforo -->
         <n-space v-if="isExtracting" align="center" size="small">
           <span
-            :style="{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: timerColor }"
-            :aria-label="`Tempo trascorso: ${timer.formattedElapsed.value}`"
+            aria-hidden="true"
+            :style="{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: timerInfo.color }"
           />
-          <span style="font-size: 12px; color: #888">{{ timer.formattedElapsed.value }}</span>
+          <span style="font-size: 12px; color: var(--c-ink-muted)">{{ timerInfo.label }}: {{ timer.formattedElapsed.value }}</span>
           <n-button size="tiny" type="error" @click="cancelExtraction">Annulla</n-button>
         </n-space>
 
-        <span v-if="pastedImageUrl && !isExtracting" style="font-size: 12px; color: #888">Immagine incollata</span>
+        <span v-if="pastedImageUrl && !isExtracting" style="font-size: 12px; color: var(--c-ink-muted)">Immagine incollata</span>
       </n-space>
 
       <!-- Anteprima immagine + JSON raw Ollama (affiancati) -->
@@ -157,7 +157,7 @@
           <n-image
             :src="pastedImageUrl"
             alt="Etichetta"
-            :img-props="{ style: 'max-width: 100%; border-radius: 6px; border: 1px solid #ddd' }"
+            :img-props="{ style: 'max-width: 100%; border-radius: 8px; border: 1px solid var(--c-panel-line)' }"
           />
         </div>
 
@@ -202,7 +202,7 @@
     <CategoryQuickAddModal v-model:show="showCategoryModal" @created="onCategoryCreated" />
 
     <n-space justify="space-between">
-      <n-button type="error" :disabled="isSubmitting" @click="cancelHandler">Annulla</n-button>
+      <n-button :disabled="isSubmitting" @click="cancelHandler">Annulla</n-button>
       <n-button type="primary" :loading="isSubmitting" :disabled="!localFood.name.trim()" @click="completeHandler">
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
@@ -223,7 +223,6 @@ import {
   NFormItem,
   NGi,
   NGrid,
-  NH3,
   NImage,
   NInput,
   NInputGroup,
@@ -239,6 +238,8 @@ import {
   type FormRules,
   type SelectOption
 } from 'naive-ui'
+import SectionHeader from '@/components/shared/SectionHeader.vue'
+import { MOBILE_QUERY, useMediaQuery } from '@/core/composables/useMediaQuery'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
 import type { ExtractedNutrientDto, ExtractionStatus } from '@/Interfaces/foods/ExtractedNutrientDto'
 import type { Nutrient } from '@/Interfaces/Nutrients/Nutrient'
@@ -280,6 +281,9 @@ const emit = defineEmits<{
   'nutrient-created': [nutrient: Nutrient]
   'use-existing': [foodId: string]
 }>()
+
+// Su smartphone le etichette stanno sopra i campi
+const isMobile = useMediaQuery(MOBILE_QUERY)
 
 const formRef = ref<FormInst | null>(null)
 const emptyGuid = '00000000-0000-0000-0000-000000000000'
@@ -422,10 +426,13 @@ const matchStatusByNutrientId = computed<Record<string, ExtractionStatus>>(() =>
   return map
 })
 
-const timerColor = computed(() => {
-  const map = { idle: '#aaa', green: '#18a058', orange: '#f0a020', red: '#d03050' }
-  return map[timer.status.value]
-})
+const TIMER_INFO = {
+  idle: { color: 'var(--c-neutral)', label: 'In attesa' },
+  green: { color: 'var(--c-ok)', label: 'Analisi in corso' },
+  orange: { color: 'var(--c-caution)', label: 'Più lenta del solito' },
+  red: { color: 'var(--c-alert)', label: 'Molto lenta' }
+} as const
+const timerInfo = computed(() => TIMER_INFO[timer.status.value])
 
 const cancelExtraction = () => {
   abortController?.abort()

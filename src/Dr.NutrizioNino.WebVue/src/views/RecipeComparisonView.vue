@@ -1,18 +1,18 @@
 <template>
-  <n-space vertical size="large" class="recipe-comparison-page">
-    <n-card title="Confronto ricette" size="large">
-      <template #header-extra>
-        <n-button quaternary :disabled="isLoading" @click="reset">Azzera</n-button>
+  <div class="page">
+    <PageHeader
+      title="Confronto ricette"
+      :subtitle="`Scegli da ${minSlots} a ${maxSlots} ricette con la quantità da confrontare.`"
+    >
+      <template #actions>
+        <n-button secondary :disabled="isLoading" @click="reset">Azzera</n-button>
       </template>
+    </PageHeader>
 
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
+
+    <n-card title="Ricette da confrontare" size="large">
       <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
-
-        <n-text depth="3">
-          Scegli da {{ minSlots }} a {{ maxSlots }} ricette con la quantità da confrontare.
-        </n-text>
 
         <n-grid :cols="gridCols" responsive="screen" :x-gap="12" :y-gap="12">
           <n-gi v-for="(slot, index) in slots" :key="index">
@@ -43,7 +43,7 @@
                   :min="1"
                   :max="maxQuantityGrams"
                   :step="10"
-                  :aria-label="`Quantità in grammi della ricetta ${index + 1}`"
+                  :input-props="{ 'aria-label': `Quantità in grammi della ricetta ${index + 1}` }"
                 >
                   <template #suffix>g</template>
                 </n-input-number>
@@ -57,7 +57,7 @@
         </n-alert>
 
         <n-space>
-          <n-button type="primary" :disabled="!canCompare" :loading="isLoading" @click="compare">
+          <n-button type="primary" size="large" :disabled="!canCompare" :loading="isLoading" @click="compare">
             Confronta
           </n-button>
         </n-space>
@@ -70,11 +70,11 @@
         >
           Valori nutrizionali da ricalcolare per: {{ staleRecipeNames.join(', ') }}.
         </n-alert>
-
-        <RecipeComparisonTable :columns="columns" :rows="mergedRows" />
       </n-space>
     </n-card>
-  </n-space>
+
+    <RecipeComparisonTable :columns="columns" :rows="mergedRows" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -87,9 +87,10 @@ import {
   NGrid,
   NInputNumber,
   NSelect,
-  NSpace,
-  NText
+  NSpace
 } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import RecipeComparisonTable from '@/components/Recipes/RecipeComparisonTable.vue'
 import {
   maxQuantityGrams,
@@ -124,9 +125,3 @@ onMounted(async () => {
   await loadRecipes()
 })
 </script>
-
-<style scoped>
-.recipe-comparison-page {
-  width: 100%;
-}
-</style>

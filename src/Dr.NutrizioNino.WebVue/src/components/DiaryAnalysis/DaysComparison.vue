@@ -73,11 +73,11 @@
       Obiettivo non impostato: il confronto con l'obiettivo non è disponibile.
     </n-text>
 
-    <n-card size="small" title="Grafico">
+    <n-card size="small" title="Andamento per giorno">
       <n-space vertical size="small">
         <n-radio-group v-model:value="metric" size="small">
           <n-radio-button value="kcal">Energia (kcal)</n-radio-button>
-          <n-radio-button value="macros">Proteine, carboidrati, grassi (g)</n-radio-button>
+          <n-radio-button value="macros">Macronutrienti (g)</n-radio-button>
         </n-radio-group>
         <div
           class="cmp__chart"
@@ -104,13 +104,13 @@ import {
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { Bar } from 'vue-chartjs'
+import { chartAxisColors } from '@/core/theme/chartTheme'
+import { macroColor } from '@/core/theme/macros'
 import type { DiaryAnalysisDto } from '@/Interfaces/diary/DiaryAnalysisDto'
 import {
   NUTRIENT_NAMES,
   TARGET_BAND,
-  TARGET_LINE_COLOR,
   buildComparisonDays,
-  chartColor,
   classifyAgainstTarget,
   daysForStats,
   formatNumber,
@@ -164,24 +164,25 @@ const tallies = computed(() =>
 )
 
 const MACRO_SERIES = [
-  { name: NUTRIENT_NAMES.protein, label: 'Proteine (g)' },
-  { name: NUTRIENT_NAMES.carbs, label: 'Carboidrati (g)' },
-  { name: NUTRIENT_NAMES.fat, label: 'Grassi (g)' }
-]
+  { name: NUTRIENT_NAMES.protein, label: 'Proteine (g)', macro: 'protein' },
+  { name: NUTRIENT_NAMES.carbs, label: 'Carboidrati (g)', macro: 'carbs' },
+  { name: NUTRIENT_NAMES.fat, label: 'Grassi (g)', macro: 'fat' }
+] as const
 
 const chartData = computed(() => {
   const labels = chartDays.value.map((d) => shortDayLabel(d.day))
   const series =
     metric.value === 'kcal'
-      ? [{ name: NUTRIENT_NAMES.energy, label: 'Energia (kcal)' }]
+      ? [{ name: NUTRIENT_NAMES.energy, label: 'Energia (kcal)', macro: 'energy' } as const]
       : MACRO_SERIES
   return {
     labels,
-    datasets: series.map((s, i) => {
+    datasets: series.map((s) => {
       const id = nutrientIdByName(props.analysis.nutrients, s.name)
       return {
         label: s.label,
-        backgroundColor: chartColor(i),
+        backgroundColor: macroColor(s.macro),
+        borderRadius: 4,
         data: chartDays.value.map((d) => (id ? (d.values[id] ?? 0) : 0))
       }
     })
@@ -197,7 +198,7 @@ const annotations = computed(() => {
       type: 'line' as const,
       yMin: kcalTarget,
       yMax: kcalTarget,
-      borderColor: TARGET_LINE_COLOR,
+      borderColor: chartAxisColors.value.target,
       borderWidth: 2,
       borderDash: [4, 3],
       label: { display: true, content: 'Obiettivo impostato', position: 'end' as const }
@@ -209,10 +210,22 @@ const chartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
-    legend: { position: 'bottom' as const },
+    legend: { position: 'bottom' as const, labels: { color: chartAxisColors.value.text } },
     annotation: { annotations: annotations.value }
   },
-  scales: { y: { beginAtZero: true } }
+  scales: {
+    x: { ticks: { color: chartAxisColors.value.text }, grid: { display: false } },
+    y: {
+      beginAtZero: true,
+      title: {
+        display: true,
+        text: metric.value === 'kcal' ? 'kcal' : 'grammi',
+        color: chartAxisColors.value.text
+      },
+      ticks: { color: chartAxisColors.value.text },
+      grid: { color: chartAxisColors.value.grid }
+    }
+  }
 }))
 
 const chartAriaLabel = computed(
@@ -233,8 +246,8 @@ const chartAriaLabel = computed(
 }
 
 .cmp__status {
-  font-size: 11px;
-  opacity: 0.7;
+  color: var(--c-ink-muted);
+  font-size: 12px;
 }
 
 .cmp__tallies {

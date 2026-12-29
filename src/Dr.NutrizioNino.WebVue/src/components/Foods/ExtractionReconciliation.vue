@@ -64,7 +64,7 @@
           size="small"
           filterable
           clearable
-          style="min-width: 200px; flex: 1"
+          style="min-width: min(200px, 100%); flex: 1"
           :aria-label="`Associa ${item.name} a nutriente canonico`"
         />
         <n-button

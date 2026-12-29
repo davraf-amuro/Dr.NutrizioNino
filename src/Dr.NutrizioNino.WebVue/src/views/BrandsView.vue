@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import list from '../components/Brands/BrandsList.vue'
 import detail from '../components/Brands/BrandDetail.vue'
 import { useBrands } from '@/modules/brands/composables/useBrands'
@@ -47,9 +49,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="brands-page">
-    <n-card title="Marche" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Marche" subtitle="Le marche associate agli alimenti.">
+      <template #actions>
         <n-button
           v-if="!isCreating"
           type="primary"
@@ -59,34 +61,24 @@ onMounted(async () => {
           Nuova marca
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <list
-          v-if="!isCreating"
-          :brands="brands"
-          @edit="startEditBrand"
-          @delete="handleDeleteBrand"
-        />
+    <list
+      v-if="!isCreating"
+      :brands="brands"
+      @edit="startEditBrand"
+      @delete="handleDeleteBrand"
+    />
 
-        <detail
-          v-else
-          :mode="formMode"
-          :brand="selectedBrand"
-          :is-submitting="isLoading"
-          @save="submitCreateBrand"
-          @cancel="cancelCreateBrand"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <detail
+      v-else
+      :mode="formMode"
+      :brand="selectedBrand"
+      :is-submitting="isLoading"
+      @save="submitCreateBrand"
+      @cancel="cancelCreateBrand"
+    />
+  </div>
 </template>
-
-<style scoped>
-.brands-page {
-  width: 100%;
-}
-</style>

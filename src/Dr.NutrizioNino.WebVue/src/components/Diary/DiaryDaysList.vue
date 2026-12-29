@@ -1,107 +1,165 @@
 <template>
-  <n-data-table
-    :columns="columns"
-    :data="days"
-    :row-key="(row: DiaryDaySummaryDto) => row.day"
-    :single-line="false"
-    :bordered="true"
-    :pagination="false"
-    aria-label="Lista giornate del diario"
-  />
+  <section class="days">
+    <SectionHeader title="Giornate registrate" :subtitle="countText">
+      <template #actions>
+        <n-select
+          v-model:value="sort"
+          :options="SORT_OPTIONS"
+          class="days__sort"
+          aria-label="Ordina le giornate"
+        />
+      </template>
+    </SectionHeader>
+
+    <ul class="days__list" aria-label="Lista giornate del diario">
+      <li v-for="row in sortedRows" :key="row.day" class="days__item">
+        <div class="days__date">
+          <h3 class="days__title">{{ longDayLabel(row.day) }}</h3>
+          <div class="days__meta">
+            <span>{{ row.entryCount }} {{ row.entryCount === 1 ? 'voce' : 'voci' }}</span>
+            <n-tag v-if="row.unresolvedCount > 0" size="small" round>provvisorie</n-tag>
+          </div>
+        </div>
+
+        <MacroProgress
+          label="Kcal"
+          :value="row.kcal"
+          :target="target?.kcal"
+          :unit="KCAL_UNIT"
+          macro="energy"
+        />
+
+        <div class="days__macros">
+          <MacroProgress
+            v-for="m in DAY_MACROS"
+            :key="m.key"
+            :label="m.label"
+            :value="row[m.key]"
+            :target="target?.[m.key]"
+            :unit="GRAM_UNIT"
+            :macro="m.key"
+            compact
+          />
+        </div>
+
+        <n-button
+          secondary
+          class="days__open"
+          :aria-label="`Apri il diario del ${longDayLabel(row.day)}`"
+          @click="emit('open', row.day)"
+        >
+          Apri
+        </n-button>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { h } from 'vue'
-import { NButton, NDataTable, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import { computed, ref } from 'vue'
+import { NButton, NSelect, NTag } from 'naive-ui'
 import type { DiaryDaySummaryDto } from '@/Interfaces/diary/DiaryAnalysisDto'
 import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
 import MacroProgress from '@/components/Diary/MacroProgress.vue'
+import { DAY_MACROS } from '@/components/Diary/dayMacros'
+import SectionHeader from '@/components/shared/SectionHeader.vue'
 import { GRAM_UNIT, KCAL_UNIT, longDayLabel } from '@/modules/diary/diaryAnalysis'
 
 const props = defineProps<{ days: DiaryDaySummaryDto[]; target: DiaryTargetDto | null }>()
 const emit = defineEmits<{ open: [day: string] }>()
 
-const COL_WIDTH_ENTRIES = 160
-const COL_WIDTH_ACTIONS = 100
-const COL_MIN_WIDTH_PROGRESS = 200
-const MACRO_STACK_STYLE = 'display:flex;flex-direction:column;gap:6px'
+type SortKey = 'day-desc' | 'day-asc' | 'kcal-desc' | 'kcal-asc'
 
-// Macro mostrati in colonna: etichetta, chiave del totale nella riga e dell'obiettivo
-const MACROS = [
-  { label: 'Carboidrati', value: 'carbs', target: 'carbs' },
-  { label: 'Proteine', value: 'protein', target: 'protein' },
-  { label: 'Grassi', value: 'fat', target: 'fat' }
-] as const
-
-const columns: DataTableColumns<DiaryDaySummaryDto> = [
-  {
-    title: 'Giorno',
-    key: 'day',
-    sorter: (a, b) => a.day.localeCompare(b.day),
-    render: (row) => h('span', longDayLabel(row.day))
-  },
-  {
-    title: 'Kcal',
-    key: 'kcal',
-    sorter: (a, b) => a.kcal - b.kcal,
-    minWidth: COL_MIN_WIDTH_PROGRESS,
-    render: (row) =>
-      h(MacroProgress, {
-        label: 'Kcal',
-        value: row.kcal,
-        target: props.target?.kcal,
-        unit: KCAL_UNIT,
-        compact: true
-      })
-  },
-  {
-    title: 'Macro',
-    key: 'macros',
-    minWidth: COL_MIN_WIDTH_PROGRESS,
-    render: (row) =>
-      h(
-        'div',
-        { style: MACRO_STACK_STYLE },
-        MACROS.map((m) =>
-          h(MacroProgress, {
-            label: m.label,
-            value: row[m.value],
-            target: props.target?.[m.target],
-            unit: GRAM_UNIT,
-            compact: true
-          })
-        )
-      )
-  },
-  {
-    title: 'Voci',
-    key: 'entryCount',
-    width: COL_WIDTH_ENTRIES,
-    render: (row) =>
-      h(NSpace, { size: 'small', align: 'center' }, {
-        default: () => [
-          h('span', row.entryCount),
-          row.unresolvedCount > 0
-            ? h(NTag, { size: 'small', round: true }, { default: () => 'provvisorie' })
-            : null
-        ]
-      })
-  },
-  {
-    title: 'Azioni',
-    key: 'actions',
-    width: COL_WIDTH_ACTIONS,
-    render: (row) =>
-      h(
-        NButton,
-        {
-          size: 'small',
-          secondary: true,
-          'aria-label': `Apri il diario del ${longDayLabel(row.day)}`,
-          onClick: () => emit('open', row.day)
-        },
-        { default: () => 'Apri' }
-      )
-  }
+const SORT_OPTIONS: { label: string; value: SortKey }[] = [
+  { label: 'Dalla più recente', value: 'day-desc' },
+  { label: 'Dalla meno recente', value: 'day-asc' },
+  { label: 'Kcal decrescenti', value: 'kcal-desc' },
+  { label: 'Kcal crescenti', value: 'kcal-asc' }
 ]
+
+const COMPARATORS: Record<SortKey, (a: DiaryDaySummaryDto, b: DiaryDaySummaryDto) => number> = {
+  'day-desc': (a, b) => b.day.localeCompare(a.day),
+  'day-asc': (a, b) => a.day.localeCompare(b.day),
+  'kcal-desc': (a, b) => b.kcal - a.kcal,
+  'kcal-asc': (a, b) => a.kcal - b.kcal
+}
+
+const sort = ref<SortKey>('day-desc')
+const sortedRows = computed(() => [...props.days].sort(COMPARATORS[sort.value]))
+
+const countText = computed(
+  () => `${props.days.length} ${props.days.length === 1 ? 'giornata' : 'giornate'} nell'intervallo`
+)
 </script>
+
+<style scoped>
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nutri-space-4);
+}
+
+.days__sort {
+  width: 210px;
+}
+
+.days__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nutri-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.days__item {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(200px, 1.2fr) minmax(220px, 1.4fr) auto;
+  align-items: center;
+  gap: var(--nutri-space-3) var(--nutri-space-4);
+  padding: var(--nutri-space-3);
+  border: 1px solid var(--c-panel-line);
+  border-radius: var(--nutri-radius-card);
+  background: var(--c-surface);
+  box-shadow: var(--nutri-shadow);
+}
+
+.days__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.days__title::first-letter {
+  text-transform: uppercase;
+}
+
+.days__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--nutri-space-2);
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+
+.days__macros {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 1023px) {
+  .days__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .days__item > .macro-progress,
+  .days__macros {
+    grid-column: 1 / -1;
+  }
+
+  .days__open {
+    grid-row: 1;
+    grid-column: 2;
+    min-height: var(--hit-target-min);
+  }
+}
+</style>

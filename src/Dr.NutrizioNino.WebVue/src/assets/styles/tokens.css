@@ -1,0 +1,149 @@
+/*
+  Token di design: unico file con valori di colore (contratto: design-tokens.instructions.md).
+  Naive UI e Chart.js li leggono da qui tramite src/core/theme/themeTokens.ts.
+
+  Contrasti misurati il 2026-12-29 (WCAG 2.x), valore più basso tra bg, surface e nutri-panel:
+    scuro:  ink 12.3 · ink-muted/neutral 5.9 · federal 8.0 · alert 6.1 · ok 7.6 · control-border 3.7 · macro >= 5.4
+    chiaro: ink 14.4 · ink-muted/neutral 5.7 · federal 5.1 · alert 5.7 · ok 5.3 · control-border 3.4 · macro >= 4.6
+    on-* sul proprio fondo: scuro >= 7.6, chiaro >= 5.8
+  --c-panel-line è solo decorativo (1.4 sulle card): per i controlli si usa --c-control-border.
+*/
+:root {
+  color-scheme: light;
+
+  --c-bg: #f3f7f4;
+  --c-surface: #ffffff;
+  --c-panel-line: #d3dfd7;
+  --c-control-border: #74867b;
+  --c-ink: #17211b;
+  --c-ink-muted: #516159;
+  --c-federal: #0b7350;
+  --c-on-federal: #ffffff;
+  --c-alert: #b3261e;
+  --c-on-alert: #ffffff;
+  --c-caution: #8a5a00;
+  --c-on-caution: #ffffff;
+  --c-ok: #2c6e4b;
+  --c-on-ok: #ffffff;
+  --c-neutral: #516159;
+
+  /* Token propri del tema "Dark Nutrition" */
+  --c-nutri-panel: #eaf1ec;
+  --c-nutri-hover: #e0eae3;
+  --c-nutri-info: #1b64a0;
+  --c-nutri-energy: #0b7350;
+  --c-nutri-carbs: #946200;
+  --c-nutri-protein: #1f6fb2;
+  --c-nutri-fat: #7a46b8;
+  /* Serie dei grafici senza significato di macro (pasti) */
+  --c-nutri-series-1: #177a80;
+  --c-nutri-series-2: #b0503a;
+  --c-nutri-series-3: #6b7413;
+  --c-nutri-series-4: #a83e7c;
+  --c-nutri-series-5: #516159;
+  --c-nutri-series-6: #4a55b8;
+  --c-nutri-series-7: #7d5a3c;
+  --c-nutri-series-8: #3f7a3a;
+  --c-nutri-series-9: #b8404f;
+  --c-nutri-series-10: #3d6b7d;
+  --nutri-shadow: 0 1px 2px rgb(23 33 27 / 8%);
+
+  /* Token comuni ai due temi */
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+  --hit-target-min: 44px;
+  --stencil-tracking: 0.04em;
+  --nutri-space-1: 4px;
+  --nutri-space-2: 8px;
+  --nutri-space-3: 12px;
+  --nutri-space-4: 16px;
+  --nutri-space-5: 24px;
+  --nutri-space-6: 32px;
+  --nutri-radius-card: 12px;
+  --nutri-radius-control: 8px;
+  --nutri-transition: 180ms ease;
+  --nutri-font:
+    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+/* Valori da tenere uguali al blocco prefers-color-scheme in fondo al file */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-bg: #101713;
+  --c-surface: #202c25;
+  --c-panel-line: #34443a;
+  --c-control-border: #71867a;
+  --c-ink: #e7eee9;
+  --c-ink-muted: #9aa9a1;
+  --c-federal: #55d6a5;
+  --c-on-federal: #0c1510;
+  --c-alert: #f28b82;
+  --c-on-alert: #0c1510;
+  --c-caution: #e9b44c;
+  --c-on-caution: #0c1510;
+  --c-ok: #8bc9a8;
+  --c-on-ok: #0c1510;
+  --c-neutral: #9aa9a1;
+
+  --c-nutri-panel: #19231e;
+  --c-nutri-hover: #2a3930;
+  --c-nutri-info: #7fbceb;
+  --c-nutri-energy: #55d6a5;
+  --c-nutri-carbs: #e9b44c;
+  --c-nutri-protein: #55a9e8;
+  --c-nutri-fat: #b88be8;
+  --c-nutri-series-1: #5cc4c9;
+  --c-nutri-series-2: #e58f7b;
+  --c-nutri-series-3: #c9d36a;
+  --c-nutri-series-4: #e58fbf;
+  --c-nutri-series-5: #9aa9a1;
+  --c-nutri-series-6: #8f9ff0;
+  --c-nutri-series-7: #c9a183;
+  --c-nutri-series-8: #b5e0b0;
+  --c-nutri-series-9: #f2a9b4;
+  --c-nutri-series-10: #7fa8b8;
+  --nutri-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+}
+
+/* Prima che useTheme imposti data-theme vale la preferenza di sistema */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --c-bg: #101713;
+    --c-surface: #202c25;
+    --c-panel-line: #34443a;
+    --c-control-border: #71867a;
+    --c-ink: #e7eee9;
+    --c-ink-muted: #9aa9a1;
+    --c-federal: #55d6a5;
+    --c-on-federal: #0c1510;
+    --c-alert: #f28b82;
+    --c-on-alert: #0c1510;
+    --c-caution: #e9b44c;
+    --c-on-caution: #0c1510;
+    --c-ok: #8bc9a8;
+    --c-on-ok: #0c1510;
+    --c-neutral: #9aa9a1;
+
+    --c-nutri-panel: #19231e;
+    --c-nutri-hover: #2a3930;
+    --c-nutri-info: #7fbceb;
+    --c-nutri-energy: #55d6a5;
+    --c-nutri-carbs: #e9b44c;
+    --c-nutri-protein: #55a9e8;
+    --c-nutri-fat: #b88be8;
+    --c-nutri-series-1: #5cc4c9;
+    --c-nutri-series-2: #e58f7b;
+    --c-nutri-series-3: #c9d36a;
+    --c-nutri-series-4: #e58fbf;
+    --c-nutri-series-5: #9aa9a1;
+    --c-nutri-series-6: #8f9ff0;
+    --c-nutri-series-7: #c9a183;
+    --c-nutri-series-8: #b5e0b0;
+    --c-nutri-series-9: #f2a9b4;
+    --c-nutri-series-10: #7fa8b8;
+    --nutri-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  }
+}

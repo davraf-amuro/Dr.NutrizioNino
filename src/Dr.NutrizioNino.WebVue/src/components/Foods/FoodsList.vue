@@ -1,12 +1,12 @@
 <template>
-  <n-space vertical>
-    <n-space justify="space-between" align="end" :wrap="true">
-      <n-space align="end" :wrap="true" class="food-filters">
+  <div class="food-list">
+    <n-card size="small">
+      <div class="food-filters" role="search" aria-label="Filtri alimenti">
         <n-input
           v-model:value="filter.name"
           placeholder="Nome..."
           clearable
-          aria-label="Filtra per nome"
+          :input-props="{ 'aria-label': 'Filtra per nome' }"
           class="food-filter"
           @keyup.enter="onSearch"
         />
@@ -43,49 +43,39 @@
           aria-label="Filtra per supermercato"
           class="food-filter"
         />
-        <n-button
-          type="primary"
-          :loading="isLoading"
-          @click="onSearch"
-        >
-          Filtra
-        </n-button>
-        <n-button
-          secondary
-          :disabled="!canClear"
-          @click="onClear"
-        >
-          Pulisci
-        </n-button>
-      </n-space>
-      <n-button
-        type="info"
-        :disabled="checkedRowKeys.length < 2"
-        @click="onCompare"
-      >
+        <div class="food-filters__actions">
+          <n-button type="primary" :loading="isLoading" @click="onSearch">Filtra</n-button>
+          <n-button secondary :disabled="!canClear" @click="onClear">Pulisci</n-button>
+        </div>
+      </div>
+    </n-card>
+
+    <div class="food-list__compare">
+      <span class="food-list__hint">Seleziona almeno due alimenti per confrontarli.</span>
+      <n-button type="info" secondary :disabled="checkedRowKeys.length < 2" @click="onCompare">
         Confronta ({{ checkedRowKeys.length }})
       </n-button>
-    </n-space>
-    <n-data-table
+    </div>
+
+    <ResponsiveTable
       :columns="columns"
       :data="foods"
       :row-key="(row: FoodDashboardDto) => row.id"
       :row-props="rowProps"
       :checked-row-keys="checkedRowKeys"
-      :single-line="false"
-      :bordered="true"
       remote
       :pagination="pagination"
       :loading="isLoading"
-      aria-label="Lista alimenti"
+      :scroll-x="TABLE_MIN_WIDTH"
+      label="Lista alimenti"
       @update:checked-row-keys="onCheckedChange"
       @update:page="(p: number) => emit('update:page', p)"
     >
       <template #empty>
-        <n-empty :description="emptyText" />
+        <EmptyState icon="food" :title="emptyText" />
       </template>
-    </n-data-table>
-  </n-space>
+    </ResponsiveTable>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -97,7 +87,14 @@ import type { Brand } from '@/Interfaces/Brand'
 import type { Category } from '@/Interfaces/Category'
 import type { Supermarket } from '@/Interfaces/Supermarket'
 import { RouterLink } from 'vue-router'
-import { NButton, NDataTable, NEmpty, NInput, NSelect, NSpace, NTag, type DataTableColumns, type SelectOption } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import OwnerMark from '@/components/shared/OwnerMark.vue'
+import ResponsiveTable from '@/components/shared/ResponsiveTable.vue'
+import { formatNumber } from '@/modules/diary/diaryAnalysis'
+import { NButton, NCard, NInput, NSelect, NSpace, NTag, type DataTableColumns, type SelectOption } from 'naive-ui'
+
+/** Sotto questa larghezza la griglia scorre nel proprio contenitore. */
+const TABLE_MIN_WIDTH = 1160
 
 const props = defineProps<{
   foods: FoodDashboardDto[]
@@ -193,11 +190,10 @@ const columns: DataTableColumns<FoodDashboardDto> = [
     title: 'Prop.',
     key: 'isOwner',
     width: 60,
-    render: (row) => row.isOwner
-      ? h(NTag, { size: 'small', type: 'success', round: true }, { default: () => '★' })
-      : h('span', { style: 'color:#ccc' }, '—')
+    render: (row) => h(OwnerMark, { isOwner: row.isOwner })
   },
-  { title: 'Nome', key: 'name' },
+  { title: 'Nome', key: 'name', minWidth: 180 },
+  { title: 'Kcal', key: 'calorie', width: 80, render: (row) => formatNumber(row.calorie) },
   {
     title: 'Problemi',
     key: 'issues',
@@ -219,38 +215,41 @@ const columns: DataTableColumns<FoodDashboardDto> = [
       )
     }
   },
-  { title: 'Marca', key: 'brandDescription' },
+  { title: 'Marca', key: 'brandDescription', minWidth: 120 },
   {
     title: 'Categorie',
     key: 'categoriesText',
+    minWidth: 130,
     render: (row) => {
       if (!row.categoriesText) return null
       const names = row.categoriesText.split(', ')
       return h(NSpace, { size: 4, wrap: true }, () =>
-        names.map((name) => h(NTag, { size: 'small', type: 'warning' }, { default: () => name }))
+        names.map((name) => h(NTag, { size: 'small' }, { default: () => name }))
       )
     }
   },
-  { title: 'UdM', key: 'abbreviation', width: 80 },
-  { title: 'Quantità', key: 'quantity', width: 100 },
+  { title: 'Quantità', key: 'quantity', width: 90, render: (row) => `${row.quantity} ${row.abbreviation ?? ''}` },
   {
     title: 'Supermercati',
     key: 'supermarketsText',
+    minWidth: 130,
     render: (row) => {
       if (!row.supermarketsText) return null
       const names = row.supermarketsText.split(', ')
       return h(NSpace, { size: 4, wrap: true }, () =>
-        names.map((name) => h(NTag, { size: 'small', type: 'info' }, { default: () => name }))
+        names.map((name) => h(NTag, { size: 'small', bordered: false }, { default: () => name }))
       )
     }
   },
   {
     title: 'Azioni',
+    // Sempre visibili anche quando la tabella scorre
+    fixed: 'right',
     key: 'actions',
     width: 240,
     render: (row) =>
       h(NSpace, { size: 'small' }, () => [
-        h(NButton, { size: 'small', type: 'primary', onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
+        h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
         h(NButton, { size: 'small', onClick: () => emit('clone', row.id) }, { default: () => 'Clona' }),
         h(NButton, { size: 'small', type: 'error', tertiary: true, onClick: () => emit('delete', row) }, { default: () => 'Elimina' })
       ])
@@ -259,27 +258,57 @@ const columns: DataTableColumns<FoodDashboardDto> = [
 </script>
 
 <style scoped>
-.food-filter {
-  width: 200px;
+.food-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nutri-space-4);
+  min-width: 0;
 }
-</style>
 
-<style>
-.issue-badge-link {
+.food-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: center;
+  gap: var(--nutri-space-3);
+}
+
+.food-filter {
+  min-width: 0;
+}
+
+.food-filters__actions {
+  display: flex;
+  gap: var(--nutri-space-2);
+}
+
+.food-list__compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nutri-space-3);
+}
+
+.food-list__hint {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+
+/* Il link è reso dentro le celle della tabella, fuori dallo scope del componente */
+.food-list :deep(.issue-badge-link) {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
   text-decoration: none;
 }
 
-/* Global: Naive UI non usa scoped per le classi delle righe */
-tr.row-highlight td {
-  animation: row-flash 2.5s ease forwards;
-}
+@media (max-width: 767px) {
+  .food-filters {
+    grid-template-columns: 1fr;
+  }
 
-@keyframes row-flash {
-  0%   { background-color: rgba(99, 226, 183, 0.45); }
-  70%  { background-color: rgba(99, 226, 183, 0.20); }
-  100% { background-color: transparent; }
+  .food-filters__actions > * {
+    flex: 1;
+  }
 }
 </style>

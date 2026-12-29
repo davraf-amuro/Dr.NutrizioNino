@@ -1,6 +1,6 @@
 <template>
   <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ recipe.name }}</n-h3>
+    <SectionHeader :title="recipe.name" />
 
     <n-divider title-placement="left">Ingredienti</n-divider>
 
@@ -16,7 +16,7 @@
       aria-label="Ingredienti della ricetta"
     />
 
-    <n-divider title-placement="left">Misure</n-divider>
+    <n-divider />
 
     <MeasuresEditor source-type="recipe" :source-id="recipe.id" />
 
@@ -34,9 +34,10 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NDivider, NDataTable, NH3, NSpace, type DataTableColumns } from 'naive-ui'
+import { NButton, NDivider, NDataTable, NSpace, type DataTableColumns } from 'naive-ui'
 import type { RecipeDetailDto, RecipeDetailIngredientDto } from '@/Interfaces/recipes/RecipeDetailDto'
 import { sumIngredientGrams } from '@/modules/recipes/recipeWeight'
+import SectionHeader from '@/components/shared/SectionHeader.vue'
 import MeasuresEditor from '@/components/Measures/MeasuresEditor.vue'
 import RecipeNutritionPreview from './RecipeNutritionPreview.vue'
 

@@ -1,6 +1,9 @@
 <template>
   <div v-if="percent === null" class="macro-progress" :class="{ 'macro-progress--compact': compact }">
-    <n-text class="macro-progress__text">{{ label }} {{ shown(value) }} {{ unit }}</n-text>
+    <div class="macro-progress__text num">
+      <span v-if="macro" class="macro-progress__dot" :style="{ background: barColor }" aria-hidden="true" />
+      <n-text>{{ label }} {{ shown(value) }} {{ unit }}</n-text>
+    </div>
   </div>
 
   <div
@@ -14,35 +17,30 @@
     :aria-label="label"
     :aria-valuetext="fullText"
   >
-    <div class="macro-progress__text">
+    <div class="macro-progress__text num">
+      <span v-if="macro" class="macro-progress__dot" :style="{ background: barColor }" aria-hidden="true" />
       <n-text>{{ mainText }}</n-text>
       <n-text v-if="isOver" depth="3"> · oltre l'obiettivo</n-text>
     </div>
 
-    <div class="macro-progress__bar">
-      <n-progress
-        type="line"
-        :percentage="Math.min(percent, PROGRESS_MAX_PERCENT)"
-        :show-indicator="false"
-        :height="height"
-        :color="themeVars.primaryColor"
-      />
-      <!-- Fascia obiettivo ±10%: dal 90% al 100% della barra (oltre è tagliata) -->
-      <span
-        class="macro-progress__band"
-        :title="`Fascia obiettivo ±${bandPercent}%`"
-        aria-hidden="true"
-      />
-    </div>
+    <!-- Fascia obiettivo ±10%: dal 90% al 100% della barra (oltre è tagliata) -->
+    <ProgressBar
+      :percent="percent"
+      :color="barColor"
+      :height="height"
+      :band-start="BAND_START_PERCENT"
+      :band-title="`Fascia obiettivo ±${bandPercent}%`"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NProgress, NText, useThemeVars } from 'naive-ui'
+import { NText } from 'naive-ui'
+import ProgressBar from '@/components/shared/ProgressBar.vue'
+import { macroCssColor, type MacroKey } from '@/core/theme/macros'
 import {
   BAND_START_PERCENT,
-  BAND_VISIBLE_WIDTH_PERCENT,
   KCAL_UNIT,
   PROGRESS_HEIGHT_PX,
   PROGRESS_MAX_PERCENT,
@@ -57,16 +55,16 @@ const props = defineProps<{
   target: number | null | undefined
   unit: string
   compact?: boolean
+  /** Colore della barra; senza, resta quello primario. */
+  macro?: MacroKey
 }>()
 
-const themeVars = useThemeVars()
+const barColor = computed(() => (props.macro ? macroCssColor(props.macro) : 'var(--c-federal)'))
 
 const percent = computed(() => percentOfTarget(props.value, props.target))
 const isOver = computed(() => percent.value !== null && percent.value > PROGRESS_MAX_PERCENT)
 const height = computed(() => (props.compact ? PROGRESS_HEIGHT_PX.compact : PROGRESS_HEIGHT_PX.regular))
 const bandPercent = TARGET_BAND * PROGRESS_MAX_PERCENT
-const bandLeft = `${BAND_START_PERCENT}%`
-const bandWidth = `${BAND_VISIBLE_WIDTH_PERCENT}%`
 
 // kcal intere, grammi a una cifra
 const shown = (n: number): string => (props.unit === KCAL_UNIT ? String(Math.round(n)) : formatNumber(n))
@@ -98,19 +96,11 @@ const fullText = computed(() => (isOver.value ? `${mainText.value} · oltre l'ob
   font-size: 12px;
 }
 
-.macro-progress__bar {
-  position: relative;
-}
-
-.macro-progress__band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: v-bind('bandLeft');
-  width: v-bind('bandWidth');
-  border-left: 2px solid v-bind('themeVars.textColor3');
-  background: v-bind('themeVars.textColor3');
-  opacity: 0.3;
-  pointer-events: auto;
+.macro-progress__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
 }
 </style>

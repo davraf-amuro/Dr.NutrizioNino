@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import UsersList from '@/components/Admin/UsersList.vue'
 import UserDetail from '@/components/Admin/UserDetail.vue'
 import { useAdminUsers } from '@/modules/admin/composables/useAdminUsers'
@@ -41,9 +43,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="admin-users-page">
-    <n-card title="Gestione Utenti" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Gestione Utenti" subtitle="Gli account che accedono all'applicazione.">
+      <template #actions>
         <n-button
           v-if="!isEditing"
           type="primary"
@@ -53,35 +55,25 @@ onMounted(async () => {
           Nuovo utente
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <UsersList
-          v-if="!isEditing"
-          :users="users"
-          @edit="startEditUser"
-          @delete="handleDeleteUser"
-        />
+    <UsersList
+      v-if="!isEditing"
+      :users="users"
+      @edit="startEditUser"
+      @delete="handleDeleteUser"
+    />
 
-        <UserDetail
-          v-else
-          :mode="formMode"
-          :user="selectedUser"
-          :is-submitting="isLoading"
-          @create="submitCreate"
-          @update="submitUpdate"
-          @cancel="cancelEdit"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <UserDetail
+      v-else
+      :mode="formMode"
+      :user="selectedUser"
+      :is-submitting="isLoading"
+      @create="submitCreate"
+      @update="submitUpdate"
+      @cancel="cancelEdit"
+    />
+  </div>
 </template>
-
-<style scoped>
-.admin-users-page {
-  width: 100%;
-}
-</style>

@@ -1,27 +1,27 @@
 <template>
-  <n-space vertical>
+  <div class="list">
     <n-input
       v-model:value="searchQuery"
       placeholder="Cerca per nome..."
       clearable
-      aria-label="Cerca per nome"
+      class="list__search"
+      :input-props="{ 'aria-label': 'Cerca per nome' }"
     />
-    <n-data-table
+    <ResponsiveTable
       :columns="columns"
       :data="filteredData"
       :row-key="(row: UnitOfMeasureDto) => row.id"
-      :single-line="false"
-      :bordered="true"
-      :pagination="false"
-      aria-label="Lista unità di misura"
+      :scroll-x="520"
+      label="Lista unità di misura"
     />
-  </n-space>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { h } from 'vue'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
-import { NButton, NDataTable, NInput, NSpace, type DataTableColumns } from 'naive-ui'
+import { NButton, NInput, NSpace, type DataTableColumns } from 'naive-ui'
+import ResponsiveTable from '@/components/shared/ResponsiveTable.vue'
 import { useTableSearch } from '@/core/composables/useTableSearch'
 
 const props = defineProps<{
@@ -44,9 +44,21 @@ const columns: DataTableColumns<UnitOfMeasureDto> = [
     width: 180,
     render: (row) =>
       h(NSpace, { size: 'small' }, () => [
-        h(NButton, { size: 'small', type: 'primary', onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
+        h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => emit('edit', row) }, { default: () => 'Modifica' }),
         h(NButton, { size: 'small', type: 'error', tertiary: true, onClick: () => emit('delete', row) }, { default: () => 'Elimina' })
       ])
   }
 ]
 </script>
+
+<style scoped>
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nutri-space-4);
+}
+
+.list__search {
+  max-width: 420px;
+}
+</style>

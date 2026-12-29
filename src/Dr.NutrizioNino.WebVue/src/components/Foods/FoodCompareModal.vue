@@ -1,5 +1,5 @@
 <template>
-  <n-modal :show="show" @update:show="$emit('close')" preset="card" title="Confronto alimenti" style="width: 90%; max-width: 1000px">
+  <n-modal :show="show" @update:show="$emit('close')" preset="card" title="Confronto alimenti" style="width: calc(100vw - 32px); max-width: 1000px">
     <n-spin :show="loading">
       <div v-if="!loading && rows.length === 0" style="text-align:center; padding: 24px">
         Nessun nutriente da confrontare.
@@ -15,7 +15,7 @@
           <tbody>
             <tr v-for="row in rows" :key="row.nutrientId">
               <td class="nutrient-col">
-                {{ row.name }}
+                <NutrientName :name="row.name" />
                 <span v-if="row.unitAbbreviation" class="unit-abbr">({{ row.unitAbbreviation }})</span>
               </td>
               <td
@@ -25,8 +25,8 @@
               >
                 <span v-if="getValue(row, food.id) !== null">
                   {{ getValue(row, food.id) }}
-                  <span class="arrow" v-if="isMax(row, food.id)">▲</span>
-                  <span class="arrow arrow-min" v-else-if="isMin(row, food.id)">▼</span>
+                  <span class="arrow" v-if="isMax(row, food.id)">▲ max</span>
+                  <span class="arrow arrow-min" v-else-if="isMin(row, food.id)">▼ min</span>
                 </span>
                 <span v-else class="na">—</span>
               </td>
@@ -39,11 +39,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { NModal, NSpin, useThemeVars } from 'naive-ui'
-const themeVars = useThemeVars()
-const cellMaxBg = computed(() => themeVars.value.successColor + '33')
-const cellMinBg = computed(() => themeVars.value.errorColor + '33')
+import { ref, watch } from 'vue'
+import { NModal, NSpin } from 'naive-ui'
+import NutrientName from './NutrientName.vue'
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { FoodDto } from '@/Interfaces/foods/FoodDto'
 import { getFoodById } from '@/modules/foods/api/foods.api'
@@ -157,14 +155,18 @@ function cellClass(row: NutrientRow, foodId: string): string {
 .compare-table th,
 .compare-table td {
   padding: 8px 12px;
-  border: 1px solid v-bind('themeVars.dividerColor');
+  border: 1px solid var(--c-panel-line);
   text-align: right;
-  color: v-bind('themeVars.textColor1');
-  background: v-bind('themeVars.tableColor');
+  color: var(--c-ink);
+  background: var(--c-surface);
+}
+
+.compare-table th:not(.nutrient-col) {
+  min-width: 120px;
 }
 
 .compare-table th {
-  background: v-bind('themeVars.tableHeaderColor');
+  background: var(--c-nutri-panel);
   font-weight: 600;
   text-align: center;
 }
@@ -176,30 +178,30 @@ function cellClass(row: NutrientRow, foodId: string): string {
 }
 
 .unit-abbr {
-  color: v-bind('themeVars.textColor3');
+  color: var(--c-ink-muted);
   font-size: 11px;
   margin-left: 4px;
 }
 
-.cell-max {
-  background: v-bind(cellMaxBg);
+.compare-table td.cell-max {
+  background: color-mix(in srgb, var(--c-ok) 14%, var(--c-surface));
 }
 
-.cell-min {
-  background: v-bind(cellMinBg);
+.compare-table td.cell-min {
+  background: color-mix(in srgb, var(--c-alert) 14%, var(--c-surface));
 }
 
 .arrow {
   margin-left: 4px;
-  color: v-bind('themeVars.successColor');
+  color: var(--c-ok);
   font-size: 11px;
 }
 
 .arrow-min {
-  color: v-bind('themeVars.errorColor');
+  color: var(--c-alert);
 }
 
 .na {
-  color: v-bind('themeVars.textColor3');
+  color: var(--c-ink-muted);
 }
 </style>

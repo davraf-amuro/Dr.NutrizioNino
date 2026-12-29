@@ -14,8 +14,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, h } from 'vue'
 import { NCard, NDataTable, NText, type DataTableColumns } from 'naive-ui'
+import NutrientName from '@/components/Foods/NutrientName.vue'
 import type { CalculatedNutrient } from '@/core/composables/useRecipeCalculator'
 import { sortNutrients } from '@/core/utils/sortNutrients'
 
@@ -29,7 +30,7 @@ const props = withDefaults(defineProps<{
 const sortedNutrients = computed(() => sortNutrients(props.nutrients))
 
 const columns: DataTableColumns<CalculatedNutrient> = [
-  { title: 'Nutriente', key: 'name' },
+  { title: 'Nutriente', key: 'name', render: (row) => h(NutrientName, { name: row.name }) },
   { title: 'Quantità', key: 'quantity', width: 100 }
 ]
 </script>

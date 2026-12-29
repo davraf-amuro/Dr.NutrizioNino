@@ -15,7 +15,7 @@
           <n-text>
             Dispositivo <strong>{{ created.name }}</strong>. Copialo ora: non sarà più visibile.
           </n-text>
-          <n-input :value="created.token" readonly type="text" />
+          <n-input :value="created.token" readonly type="text" :input-props="{ 'aria-label': 'Token del dispositivo' }" />
           <n-space>
             <n-button type="primary" size="small" @click="copyToken">Copia token</n-button>
             <n-button size="small" @click="created = null">Ho copiato il token</n-button>
@@ -40,10 +40,11 @@
       </n-space>
       <n-text v-else depth="3">Nessun dispositivo collegato.</n-text>
 
-      <n-form-item label="Nome del nuovo dispositivo" :show-feedback="false">
+      <n-form-item label="Nome del nuovo dispositivo" :label-props="{ for: 'device-name' }" :show-feedback="false">
         <n-input-group>
           <n-input
             v-model:value="newName"
+            :input-props="{ id: 'device-name' }"
             :maxlength="deviceNameMaxLength"
             placeholder="Es. Pixel di Davide"
             @keyup.enter="handleAdd"
@@ -129,6 +130,8 @@ async function copyToken(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-block: var(--nutri-space-2);
+  border-bottom: 1px solid var(--c-panel-line);
 }
 
 .device-info {

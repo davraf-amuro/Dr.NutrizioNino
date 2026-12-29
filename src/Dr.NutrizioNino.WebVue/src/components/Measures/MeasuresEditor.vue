@@ -38,7 +38,7 @@
             :maxlength="MEASURE_NAME_MAX_LENGTH"
             class="measures__name-input"
             placeholder="Nome (es. cucchiaio)"
-            aria-label="Nome della misura"
+            :input-props="{ 'aria-label': 'Nome della misura' }"
           />
           <n-input-number
             v-model:value="draftGrams"
@@ -46,7 +46,7 @@
             :max="MEASURE_GRAMS_MAX"
             :show-button="false"
             class="measures__grams-input"
-            aria-label="Grammi della misura"
+            :input-props="{ 'aria-label': 'Grammi della misura' }"
           >
             <template #suffix>g</template>
           </n-input-number>
@@ -74,7 +74,7 @@
         :maxlength="MEASURE_NAME_MAX_LENGTH"
         class="measures__name-input"
         placeholder="Nome (es. cucchiaio)"
-        aria-label="Nome della nuova misura"
+        :input-props="{ 'aria-label': 'Nome della nuova misura' }"
       />
       <n-input-number
         v-model:value="newGrams"
@@ -82,7 +82,7 @@
         :max="MEASURE_GRAMS_MAX"
         :show-button="false"
         class="measures__grams-input"
-        aria-label="Grammi della nuova misura"
+        :input-props="{ 'aria-label': 'Grammi della nuova misura' }"
       >
         <template #suffix>g</template>
       </n-input-number>
@@ -189,7 +189,7 @@ watch(
   align-items: center;
   gap: 8px 12px;
   padding: 4px 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--c-panel-line);
 }
 
 .measures__add {

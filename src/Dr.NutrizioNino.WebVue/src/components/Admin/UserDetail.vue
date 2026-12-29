@@ -1,18 +1,16 @@
 <template>
-  <n-space vertical size="medium">
-    <n-h3 style="margin: 0">{{ isEditMode ? 'Modifica utente' : 'Nuovo utente' }}</n-h3>
-
-    <n-form ref="formRef" :model="formModel" :rules="rules" label-placement="left" label-width="140" label-align="right">
-      <n-form-item label="Username" path="userName">
-        <n-input v-model:value="formModel.userName" :disabled="isSubmitting" clearable />
+  <n-card :title="isEditMode ? 'Modifica utente' : 'Nuovo utente'" class="detail">
+    <n-form ref="formRef" :model="formModel" :rules="rules">
+      <n-form-item label="Username" path="userName" :label-props="{ for: 'user-userName' }">
+        <n-input :input-props="{ id: 'user-userName' }" v-model:value="formModel.userName" :disabled="isSubmitting" clearable />
       </n-form-item>
 
-      <n-form-item label="Email" path="email">
-        <n-input v-model:value="formModel.email" :disabled="isSubmitting" clearable />
+      <n-form-item label="Email" path="email" :label-props="{ for: 'user-email' }">
+        <n-input :input-props="{ id: 'user-email' }" v-model:value="formModel.email" :disabled="isSubmitting" clearable />
       </n-form-item>
 
-      <n-form-item v-if="!isEditMode" label="Password" path="password">
-        <n-input
+      <n-form-item v-if="!isEditMode" label="Password" path="password" :label-props="{ for: 'user-password' }">
+        <n-input :input-props="{ id: 'user-password' }"
           v-model:value="formModel.password"
           type="password"
           show-password-on="click"
@@ -21,12 +19,13 @@
         />
       </n-form-item>
 
-      <n-form-item label="Data di nascita" path="dateOfBirth">
-        <n-input v-model:value="formModel.dateOfBirth" placeholder="YYYY-MM-DD" :disabled="isSubmitting" />
+      <n-form-item label="Data di nascita" path="dateOfBirth" :label-props="{ for: 'user-dateOfBirth' }">
+        <n-input :input-props="{ id: 'user-dateOfBirth' }" v-model:value="formModel.dateOfBirth" placeholder="YYYY-MM-DD" :disabled="isSubmitting" />
       </n-form-item>
 
       <n-form-item label="Ruolo" path="role">
         <n-select
+          aria-label="Ruolo"
           v-model:value="formModel.role"
           :options="roleOptions"
           :disabled="isSubmitting"
@@ -40,12 +39,12 @@
         {{ isEditMode ? 'Aggiorna' : 'Salva' }}
       </n-button>
     </n-space>
-  </n-space>
+  </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NH3, NInput, NSelect, NSpace, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NCard, NForm, NFormItem, NInput, NSelect, NSpace, type FormInst, type FormRules } from 'naive-ui'
 import type { AdminUser, CreateAdminUserRequest, UpdateAdminUserRequest } from '@/modules/admin/api/admin.api'
 
 const props = defineProps<{
@@ -122,3 +121,9 @@ function cancel() {
   emit('cancel')
 }
 </script>
+
+<style scoped>
+.detail {
+  max-width: 640px;
+}
+</style>

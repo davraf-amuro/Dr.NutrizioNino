@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, useDialog, useMessage } from 'naive-ui'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import NutrientsList from '../components/Nutrients/NutrientsList.vue'
 import NutrientDetail from '../components/Nutrients/NutrientDetail.vue'
 import NutrientsReorderModal from '../components/Nutrients/NutrientsReorderModal.vue'
@@ -54,52 +56,46 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="nutrients-page">
-    <n-card title="Nutrienti" size="large">
-      <template #header-extra>
-        <n-space size="small">
-          <n-button
-            v-if="!isEditing"
-            @click="showReorderModal = true"
-          >
-            Ordina
-          </n-button>
-          <n-button
-            v-if="!isEditing"
-            type="primary"
-            @click="startCreateNutrient"
-            :loading="isLoading"
-          >
-            Nuovo nutriente
-          </n-button>
-        </n-space>
-      </template>
-
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
-
-        <NutrientsList
+  <div class="page">
+    <PageHeader title="Nutrienti" subtitle="L'ordine vale in tutte le tabelle nutrizionali.">
+      <template #actions>
+        <n-button
           v-if="!isEditing"
-          :nutrients="nutrients"
-          :units-of-measures="unitsOfMeasures"
-          @edit="startEditNutrient"
-          @delete="handleDeleteNutrient"
-        />
+          @click="showReorderModal = true"
+        >
+          Ordina
+        </n-button>
+        <n-button
+          v-if="!isEditing"
+          type="primary"
+          @click="startCreateNutrient"
+          :loading="isLoading"
+        >
+          Nuovo nutriente
+        </n-button>
+      </template>
+    </PageHeader>
 
-        <NutrientDetail
-          v-else
-          :mode="formMode"
-          :nutrient="selectedNutrient"
-          :units-of-measures="unitsOfMeasures"
-          :is-submitting="isLoading"
-          @save="submitNutrient"
-          @cancel="cancelEdit"
-        />
-      </n-space>
-    </n-card>
-  </n-space>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
+
+    <NutrientsList
+      v-if="!isEditing"
+      :nutrients="nutrients"
+      :units-of-measures="unitsOfMeasures"
+      @edit="startEditNutrient"
+      @delete="handleDeleteNutrient"
+    />
+
+    <NutrientDetail
+      v-else
+      :mode="formMode"
+      :nutrient="selectedNutrient"
+      :units-of-measures="unitsOfMeasures"
+      :is-submitting="isLoading"
+      @save="submitNutrient"
+      @cancel="cancelEdit"
+    />
+  </div>
 
   <NutrientsReorderModal
     v-model:show="showReorderModal"
@@ -107,9 +103,3 @@ onMounted(async () => {
     @confirm="handleReorderConfirm"
   />
 </template>
-
-<style scoped>
-.nutrients-page {
-  width: 100%;
-}
-</style>

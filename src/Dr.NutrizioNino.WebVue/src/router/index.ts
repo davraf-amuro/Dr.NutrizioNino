@@ -13,7 +13,12 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      redirect: '/foods'
+      redirect: '/dashboard'
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('../views/DashboardView.vue')
     },
     {
       path: '/brands',

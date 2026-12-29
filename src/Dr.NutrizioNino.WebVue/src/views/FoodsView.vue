@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { h, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NAlert, NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
+import { NButton, NCard, NSpace, useDialog, useMessage } from 'naive-ui'
 import foodList from '../components/Foods/FoodsList.vue'
 import foodDetail from '../components/Foods/FoodDetail.vue'
 import FoodCompareModal from '../components/Foods/FoodCompareModal.vue'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useOpenIssueCounts } from '@/modules/foodIssues/composables/useOpenIssueCounts'
 import { useFoods } from '@/modules/foods/composables/useFoods'
@@ -77,7 +79,7 @@ const handleCloneFood = async (id: string) => {
     // Scroll alla riga clonata + highlight
     await nextTick()
     highlightedFoodId.value = clonedId
-    document.querySelector(`tr[data-food-id="${clonedId}"]`)
+    document.querySelector(`[data-food-id="${clonedId}"]`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
     // Rimuove highlight dopo l'animazione
@@ -115,9 +117,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <n-space vertical size="large" class="foods-page">
-    <n-card title="Alimenti" size="large">
-      <template #header-extra>
+  <div class="page">
+    <PageHeader title="Alimenti">
+      <template #actions>
         <n-button
           v-if="!isCreating"
           type="primary"
@@ -127,56 +129,53 @@ onMounted(async () => {
           Nuovo alimento
         </n-button>
       </template>
+    </PageHeader>
 
-      <n-space vertical size="medium">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+    <ErrorState v-if="errorMessage" :message="errorMessage" />
 
-        <foodList
-          v-if="!isCreating"
-          v-model:filter="filter"
-          :foods="dashboard"
-          :brands="brands"
-          :categories="categories"
-          :supermarkets="supermarkets"
-          :page="page"
-          :item-count="totalCount"
-          :is-filtered="isFiltered"
-          :is-loading="isLoading"
-          :highlight-id="highlightedFoodId"
-          :issue-counts="countsByFood"
-          @edit="(food) => startEditFood(food.id)"
-          @delete="handleDeleteFood"
-          @compare="handleCompare"
-          @clone="handleCloneFood"
-          @search="searchFoods"
-          @clear="clearFoodsFilter"
-          @update:page="loadFoodsPage"
-        />
+    <foodList
+      v-if="!isCreating"
+      v-model:filter="filter"
+      :foods="dashboard"
+      :brands="brands"
+      :categories="categories"
+      :supermarkets="supermarkets"
+      :page="page"
+      :item-count="totalCount"
+      :is-filtered="isFiltered"
+      :is-loading="isLoading"
+      :highlight-id="highlightedFoodId"
+      :issue-counts="countsByFood"
+      @edit="(food) => startEditFood(food.id)"
+      @delete="handleDeleteFood"
+      @compare="handleCompare"
+      @clone="handleCloneFood"
+      @search="searchFoods"
+      @clear="clearFoodsFilter"
+      @update:page="loadFoodsPage"
+    />
 
-        <foodDetail
-          v-if="isCreating && selectedFood"
-          @cancel="cancelCreateFood"
-          @complete="completeCreateFood"
-          @brand-created="addBrandLookup"
-          @unit-created="addUnitLookup"
-          @supermarket-created="addSupermarketLookup"
-          @category-created="addCategoryLookup"
-          @nutrient-created="addNutrientLookup"
-          @use-existing="(id) => { cancelCreateFood(); startEditFood(id) }"
-          :food="selectedFood"
-          :mode="formMode"
-          :brands="brands"
-          :units-of-measures="unitsOfMeasures"
-          :supermarkets="supermarkets"
-          :categories="categories"
-          :available-nutrients="nutrients"
-          :is-submitting="isLoading"
-        />
-      </n-space>
+    <n-card v-if="isCreating && selectedFood" size="large">
+      <foodDetail
+        @cancel="cancelCreateFood"
+        @complete="completeCreateFood"
+        @brand-created="addBrandLookup"
+        @unit-created="addUnitLookup"
+        @supermarket-created="addSupermarketLookup"
+        @category-created="addCategoryLookup"
+        @nutrient-created="addNutrientLookup"
+        @use-existing="(id) => { cancelCreateFood(); startEditFood(id) }"
+        :food="selectedFood"
+        :mode="formMode"
+        :brands="brands"
+        :units-of-measures="unitsOfMeasures"
+        :supermarkets="supermarkets"
+        :categories="categories"
+        :available-nutrients="nutrients"
+        :is-submitting="isLoading"
+      />
     </n-card>
-  </n-space>
+  </div>
 
   <FoodCompareModal
     :show="compareShow"
@@ -184,9 +183,3 @@ onMounted(async () => {
     @close="compareShow = false"
   />
 </template>
-
-<style scoped>
-.foods-page {
-  width: 100%;
-}
-</style>

@@ -191,4 +191,24 @@ L'analisi sopra è storica (fino al 2026-04-06) e viene conservata com'è. Quest
 - La cache a 60 secondi non è uniforme tra i moduli (vedi FW-03).
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+
+## Restyling "Dark Nutrition" (2026-12-29)
+
+Nuova veste grafica: cambia la presentazione, non le API, le formule, i permessi o i dati. Dove le sezioni precedenti descrivono il menu orizzontale, il redirect a `/foods` o le colonne di `FoodsList`, vale quanto segue.
+
+| Argomento | Stato attuale | File |
+|-----------|---------------|------|
+| Token di design | Unico file con valori di colore, tema chiaro e scuro, contrasti misurati in testa al file | `assets/styles/tokens.css`, `assets/styles/main.css` |
+| Tema di Naive UI e grafici | Leggono i token risolti dal CSS; `useTheme` imposta `data-theme` su `<html>` e risolve la preferenza "sistema" | `core/theme/` |
+| Colori dei macronutrienti | Un colore fisso per energia, carboidrati, proteine e grassi; i pasti usano una palette separata | `core/theme/macros.ts`, `core/theme/chartTheme.ts` |
+| Navigazione | Barra laterale comprimibile; sotto 768 px menu a cassetto. Voci alte 38 px, 44 px nel cassetto da toccare col dito. Voci e visibilità admin in un solo elenco | `components/layout/` |
+| Pagina iniziale | `/` reindirizza a `/dashboard`, che usa solo `GET /diary/days` | `views/DashboardView.vue`, `modules/dashboard/` |
+| Tabelle su smartphone | `ResponsiveTable` riusa colonne e azioni di `n-data-table` e sotto 768 px mostra una card per riga | `components/shared/ResponsiveTable.vue` |
+| Componenti generici | Intestazioni, card statistiche, barre, stati vuoto, caricamento ed errore, icone SVG | `components/shared/` |
+| `FoodsList` | Colonna Kcal di nuovo presente (supera FW-20); unità di misura accanto alla quantità | `components/Foods/FoodsList.vue` |
+| Link diretto a una giornata | `/diary?day=YYYY-MM-DD` apre il dettaglio | `views/DiaryView.vue` |
+
+Limiti noti: le liste di alimenti e ricette espongono solo kcal e quantità, quindi le card delle ricette non mostrano macro, porzioni o numero di ingredienti.
+
+---
+*Revisione v1.3 — 2026-12-29 21:42 — claude-opus-5-6*

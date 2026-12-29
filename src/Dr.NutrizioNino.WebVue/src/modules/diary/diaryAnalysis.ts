@@ -31,7 +31,6 @@ export const GRAM_UNIT = 'g'
 
 // Fascia ±TARGET_BAND sulla barra, in % della sua lunghezza: parte da 90% e oltre il 100% viene tagliata
 export const BAND_START_PERCENT = (1 - TARGET_BAND) * 100
-export const BAND_VISIBLE_WIDTH_PERCENT = PROGRESS_MAX_PERCENT - BAND_START_PERCENT
 
 // Sotto questa quota dell'obiettivo kcal un giorno è "probabilmente incompleto"
 export const INCOMPLETE_KCAL_RATIO = 0.5
@@ -215,16 +214,6 @@ export const statusLabel = (status: TargetStatus): string => {
 // Gli ultimi N giorni con voci (le chiavi sono YYYY-MM-DD, ordinabili come stringhe)
 export const lastDaysWithEntries = (days: string[], count: number): string[] =>
   [...days].sort((a, b) => b.localeCompare(a)).slice(0, count).sort((a, b) => a.localeCompare(b))
-
-// Palette ciclica per pasti e serie dei grafici (neutra, senza semantica di stato)
-export const CHART_COLORS = [
-  '#4e79a7', '#f28e2b', '#76b7b2', '#b07aa1', '#9c755f',
-  '#edc948', '#59a14f', '#ff9da7', '#bab0ac', '#e15759'
-] as const
-
-export const TARGET_LINE_COLOR = '#666666'
-
-export const chartColor = (index: number): string => CHART_COLORS[index % CHART_COLORS.length]
 
 // Etichetta breve it-IT (es. "lun 14/12") per una chiave YYYY-MM-DD
 export const shortDayLabel = (day: string): string => {

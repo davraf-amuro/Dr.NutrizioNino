@@ -1,51 +1,66 @@
 <template>
-  <n-card title="Scheda Sciaudone" size="large" class="sciaudone-panel">
-    <n-space v-if="card" vertical size="medium">
-      <n-grid :cols="2" :x-gap="12" :y-gap="12">
-        <n-gi v-for="value in values" :key="value.label">
-          <div class="sciaudone-value">
-            <n-text depth="3" class="sciaudone-label">{{ value.label }}</n-text>
-            <n-text class="sciaudone-number">{{ formatNumber(value.amount) }} {{ value.unit }}</n-text>
-            <n-text v-if="value.note" depth="3" class="sciaudone-note">{{ value.note }}</n-text>
-          </div>
-        </n-gi>
-      </n-grid>
+  <n-card title="Scheda Sciaudone" size="large" class="sheet">
+    <template v-if="card" #header-extra>
+      <n-tag size="small" round>Calcolata</n-tag>
+    </template>
 
-      <n-text v-if="hasResidual" depth="3" class="sciaudone-meta">
+    <div v-if="card" class="sheet__body">
+      <p class="sheet__meta">Calcolata il {{ formatDate(card.computedAt) }} {{ basisText }}</p>
+
+      <dl class="sheet__values">
+        <div
+          v-for="value in values"
+          :key="value.label"
+          class="sheet__value"
+          :class="{ 'sheet__value--main': value.macro === 'energy' }"
+          :style="{ borderLeftColor: value.macro ? macroCssColor(value.macro) : undefined }"
+        >
+          <dt>{{ value.label }}</dt>
+          <dd class="num">{{ formatNumber(value.amount) }} <small>{{ value.unit }}</small></dd>
+          <dd v-if="value.note" class="sheet__note">{{ value.note }}</dd>
+        </div>
+      </dl>
+
+      <p v-if="hasResidual" class="sheet__meta">
         Carboidrati a quota residua: (kcal − 4 × proteine − 9 × grassi) / 4. Con la formula originale
         (kcal − 990) / 4 sarebbero {{ formatNumber(card.carbsG) }} g.
-      </n-text>
+      </p>
 
       <n-alert v-for="w in warningTexts" :key="w" type="info" :show-icon="true" :bordered="false">
         {{ w }}
       </n-alert>
 
-      <n-text depth="3" class="sciaudone-meta">
-        Calcolata il {{ formatDate(card.computedAt) }} {{ basisText }}
-      </n-text>
+      <n-alert type="warning" :show-icon="true" :bordered="false">
+        Stima generica calcolata con formule fisse: non sostituisce una consulenza nutrizionale.
+      </n-alert>
 
       <n-popconfirm positive-text="Usa la scheda" negative-text="Annulla" @positive-click="emit('apply')">
         <template #trigger>
-          <n-button secondary :loading="applying">Usa la scheda come obiettivo</n-button>
+          <n-button type="primary" ghost block :loading="applying">
+            <template #icon><AppIcon name="target" :size="18" /></template>
+            Usa la scheda come obiettivo
+          </n-button>
         </template>
         L'obiettivo giornaliero diventa: {{ formatNumber(card.kcal) }} kcal, {{ formatNumber(carbsForTarget) }} g
         carboidrati, {{ formatNumber(card.proteinG) }} g proteine, {{ formatNumber(card.fatG) }} g grassi.
       </n-popconfirm>
+    </div>
 
-      <n-alert type="warning" :show-icon="true" :bordered="false">
-        Stima generica calcolata con formule fisse: non sostituisce una consulenza nutrizionale.
-      </n-alert>
-    </n-space>
-
-    <n-text v-else depth="3">
-      Nessuna scheda disponibile. Registra una misurazione con peso ideale e altezza per generarla.
-    </n-text>
+    <EmptyState
+      v-else
+      icon="target"
+      title="Nessuna scheda disponibile"
+      description="Registra una misurazione con peso ideale e altezza per generarla."
+    />
   </n-card>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NAlert, NButton, NCard, NGi, NGrid, NPopconfirm, NSpace, NText } from 'naive-ui'
+import { NAlert, NButton, NCard, NPopconfirm, NTag } from 'naive-ui'
+import AppIcon from '@/components/shared/AppIcon.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import { macroCssColor, type MacroKey } from '@/core/theme/macros'
 import type { SciaudoneCardDto, SciaudoneCardWarning } from '@/Interfaces/userProfile/SciaudoneCardDto'
 
 const props = defineProps<{
@@ -84,17 +99,26 @@ const basisText = computed(() => {
 const perKgNote = (value: number | null | undefined): string | undefined =>
   value == null ? undefined : `${formatNumber(value)} g/kg di peso ${isIdealBasis.value ? 'ideale' : 'attuale'}`
 
+interface SheetValue {
+  label: string
+  /** Assente per le fibre, che non sono un macro con colore proprio. */
+  macro?: MacroKey
+  amount: number
+  unit: string
+  note?: string
+}
+
 /** Valori della scheda; i g/kg sono solo informativi. */
-const values = computed(() => {
+const values = computed<SheetValue[]>(() => {
   const card = props.card
   if (!card) return []
   const fatShare = card.fatKcalShare == null ? '' : ` · ${Math.round(card.fatKcalShare * PERCENT)}% kcal`
   return [
-    { label: 'Calorie', amount: card.kcal, unit: 'kcal', note: undefined },
-    { label: 'Proteine', amount: card.proteinG, unit: 'g', note: `${formatNumber(card.proteinG / card.idealWeightKg)} g/kg di peso ideale` },
-    { label: 'Grassi', amount: card.fatG, unit: 'g', note: (perKgNote(card.fatGPerKg) ?? '') + fatShare },
+    { label: 'Calorie', macro: 'energy', amount: card.kcal, unit: 'kcal', note: undefined },
+    { label: 'Proteine', macro: 'protein', amount: card.proteinG, unit: 'g', note: `${formatNumber(card.proteinG / card.idealWeightKg)} g/kg di peso ideale` },
+    { label: 'Grassi', macro: 'fat', amount: card.fatG, unit: 'g', note: (perKgNote(card.fatGPerKg) ?? '') + fatShare },
     { label: 'Fibre', amount: card.fiberG, unit: 'g', note: undefined },
-    { label: 'Carboidrati', amount: carbsForTarget.value, unit: 'g', note: perKgNote(card.carbsGPerKg) }
+    { label: 'Carboidrati', macro: 'carbs', amount: carbsForTarget.value, unit: 'g', note: perKgNote(card.carbsGPerKg) }
   ]
 })
 
@@ -117,29 +141,53 @@ const formatDate = (value: string): string => new Date(value).toLocaleDateString
 </script>
 
 <style scoped>
-.sciaudone-panel {
+/* Riepilogo in sola lettura: fondo pieno, senza campi, per distinguerlo dai form accanto */
+.sheet {
   height: 100%;
+  background: var(--c-nutri-panel);
 }
 
-.sciaudone-value {
+.sheet__body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--nutri-space-4);
 }
 
-.sciaudone-label {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+.sheet__values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--nutri-space-3);
 }
 
-.sciaudone-number {
-  font-size: 18px;
-  font-weight: 600;
+.sheet__value {
+  padding-left: var(--nutri-space-3);
+  border-left: 3px solid var(--c-control-border);
 }
 
-.sciaudone-note,
-.sciaudone-meta {
-  font-size: 12px;
+.sheet__value--main {
+  grid-column: 1 / -1;
+}
+
+.sheet__value dt,
+.sheet__note,
+.sheet__meta {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+
+.sheet__value dd:not(.sheet__note) {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.sheet__value--main dd:not(.sheet__note) {
+  font-size: 32px;
+}
+
+.sheet__value small {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 </style>

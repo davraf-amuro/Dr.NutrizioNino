@@ -1,39 +1,42 @@
 <template>
-  <n-card title="Sezioni simulazione">
-    <n-space vertical size="medium">
-      <!-- Form aggiungi nuova sezione -->
-      <n-card size="small" title="Nuova sezione">
-        <div class="add-row">
-          <n-input
-            v-model:value="newName"
-            placeholder="Nome sezione (es. Pre-allenamento)"
-            :disabled="isAdding"
-            @keyup.enter="handleAdd"
-          />
-          <n-time-picker
-            v-model:formatted-value="newStartTime"
-            value-format="HH:mm"
-            format="HH:mm"
-            clearable
-            placeholder="Inizio"
-            aria-label="Orario di inizio della nuova sezione"
-            :disabled="isAdding"
-            class="time-input"
-          />
-          <n-button type="primary" :loading="isAdding" :disabled="!newName.trim()" @click="handleAdd">
-            Aggiungi
-          </n-button>
-        </div>
-      </n-card>
+  <div class="page">
+    <PageHeader title="Sezioni simulazione" subtitle="I pasti della giornata usati da diario e simulazioni." />
 
+    <!-- Form aggiungi nuova sezione -->
+    <n-card title="Nuova sezione">
+      <div class="add-row">
+        <n-input
+          v-model:value="newName"
+          placeholder="Nome sezione (es. Pre-allenamento)"
+          :input-props="{ 'aria-label': 'Nome della nuova sezione' }"
+          :disabled="isAdding"
+          @keyup.enter="handleAdd"
+        />
+        <n-time-picker
+          v-model:formatted-value="newStartTime"
+          value-format="HH:mm"
+          format="HH:mm"
+          clearable
+          placeholder="Inizio"
+          aria-label="Orario di inizio della nuova sezione"
+          :disabled="isAdding"
+          class="time-input"
+        />
+        <n-button type="primary" :loading="isAdding" :disabled="!newName.trim()" @click="handleAdd">
+          Aggiungi
+        </n-button>
+      </div>
+    </n-card>
+
+    <n-card title="Ordine e orari">
       <!-- Lista drag & drop con azioni inline -->
-      <n-text depth="3" style="font-size: 12px">
+      <p class="hint">
         Trascina ⠿ per riordinare · ↑↓ per accessibilità da tastiera · Salva per confermare l'ordine
-      </n-text>
-      <n-text depth="3" style="font-size: 12px">
+      </p>
+      <p class="hint">
         Orario di inizio: un pasto senza sezione va nella sezione con l'orario più vicino che non lo supera
         (prima della prima sezione si usa l'ultima, es. il pasto notturno). Senza orario la sezione non viene mai proposta.
-      </n-text>
+      </p>
 
       <VueDraggable v-model="localItems" handle=".drag-handle" :animation="150">
         <div
@@ -64,8 +67,8 @@
               class="time-input"
             />
             <n-space size="small" class="row-actions">
-              <n-button size="tiny" type="primary" @click="handleSaveEdit(item.id)">✓</n-button>
-              <n-button size="tiny" @click="cancelEdit">✕</n-button>
+              <n-button size="small" type="primary" :aria-label="`Salva ${item.name}`" @click="handleSaveEdit(item.id)">✓</n-button>
+              <n-button size="small" aria-label="Annulla la modifica" @click="cancelEdit">✕</n-button>
             </n-space>
           </template>
           <template v-else>
@@ -74,12 +77,12 @@
             </span>
             <span class="item-time">{{ item.startTime ? `dalle ${toHourMinute(item.startTime)}` : 'senza orario' }}</span>
             <n-space size="small" class="row-actions">
-              <n-button size="tiny" :disabled="index === 0" :aria-label="`Sposta ${item.name} su`" @click="moveUp(index)">↑</n-button>
-              <n-button size="tiny" :disabled="index === localItems.length - 1" :aria-label="`Sposta ${item.name} giù`" @click="moveDown(index)">↓</n-button>
-              <n-button size="tiny" @click="startEdit(item)">Modifica</n-button>
+              <n-button size="small" :disabled="index === 0" :aria-label="`Sposta ${item.name} su`" @click="moveUp(index)">↑</n-button>
+              <n-button size="small" :disabled="index === localItems.length - 1" :aria-label="`Sposta ${item.name} giù`" @click="moveDown(index)">↓</n-button>
+              <n-button size="small" @click="startEdit(item)">Modifica</n-button>
               <n-button
                 v-if="item.isActive"
-                size="tiny"
+                size="small"
                 type="error"
                 tertiary
                 :aria-label="`Elimina ${item.name}`"
@@ -90,16 +93,17 @@
         </div>
       </VueDraggable>
 
-      <n-space justify="end">
+      <n-space justify="end" class="order-actions">
         <n-button type="primary" :loading="isSaving" @click="handleSaveOrder">Salva ordine</n-button>
       </n-space>
-    </n-space>
-  </n-card>
+    </n-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { NButton, NCard, NInput, NSpace, NText, NTimePicker, useDialog, useNotification } from 'naive-ui'
+import { NButton, NCard, NInput, NSpace, NTimePicker, useDialog, useNotification } from 'naive-ui'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { useSectionConfigs } from '@/modules/sectionConfigs/composables/useSectionConfigs'
 import type { SimulationSectionDto } from '@/Interfaces/sectionConfigs/SectionConfigDto'
@@ -209,23 +213,39 @@ const handleSaveOrder = async () => {
 <style scoped>
 .add-row {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--nutri-space-2);
   align-items: center;
+}
+
+.add-row > :first-child {
+  flex: 1 1 220px;
+}
+
+.hint {
+  margin-bottom: var(--nutri-space-2);
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+
+.order-actions {
+  margin-top: var(--nutri-space-4);
 }
 
 .section-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 8px 4px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--c-panel-line);
   cursor: default;
 }
 
 .drag-handle {
   cursor: grab;
   font-size: 18px;
-  color: #aaa;
+  color: var(--c-ink-muted);
   user-select: none;
   flex-shrink: 0;
 }
@@ -235,7 +255,7 @@ const handleSaveOrder = async () => {
 }
 
 .item-name {
-  flex: 1;
+  flex: 1 1 140px;
   font-size: 14px;
 }
 
@@ -245,8 +265,8 @@ const handleSaveOrder = async () => {
 
 .item-time {
   flex-shrink: 0;
-  font-size: 12px;
-  opacity: 0.7;
+  color: var(--c-ink-muted);
+  font-size: 13px;
 }
 
 .time-input {

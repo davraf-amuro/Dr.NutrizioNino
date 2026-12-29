@@ -68,7 +68,7 @@ const renderFoodLabel = (option: { label: string; value: string | number }) => {
   return h('div', { style: 'line-height: 1.4; padding: 2px 0' }, [
     h('div', option.label),
     food?.brandDescription
-      ? h('div', { style: 'font-size: 12px; color: #aaa' }, food.brandDescription)
+      ? h('div', { style: 'font-size: 12px; color: var(--c-ink-muted)' }, food.brandDescription)
       : null
   ])
 }
@@ -99,6 +99,7 @@ const columns: DataTableColumns<RecipeIngredient> = [
         min: 1,
         max: 9999,
         precision: 1,
+        inputProps: { 'aria-label': `Grammi di ${row.food.name}` },
         showButton: false,
         style: 'width: 100%',
         'onUpdate:value': (val: number | null) => {
@@ -111,7 +112,7 @@ const columns: DataTableColumns<RecipeIngredient> = [
     key: 'remove',
     width: 60,
     render: (row) =>
-      h(NButton, { size: 'small', quaternary: true, type: 'error', onClick: () => emit('remove', row.food.id) }, { default: () => '✕' })
+      h(NButton, { size: 'small', quaternary: true, type: 'error', 'aria-label': `Rimuovi ${row.food.name}`, onClick: () => emit('remove', row.food.id) }, { default: () => '✕' })
   }
 ]
 </script>

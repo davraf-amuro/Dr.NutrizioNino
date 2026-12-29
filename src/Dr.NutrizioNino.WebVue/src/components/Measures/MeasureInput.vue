@@ -8,7 +8,7 @@
           :max="measureId ? MEASURE_QUANTITY_MAX : MEASURE_GRAMS_MAX"
           :step="measureId ? MEASURE_QUANTITY_STEP : MEASURE_GRAMS_STEP"
           :show-button="false"
-          :aria-label="quantityLabel"
+          :input-props="{ 'aria-label': quantityLabel }"
         />
       </n-form-item>
       <n-form-item label="Misura" class="measure-input__cell">

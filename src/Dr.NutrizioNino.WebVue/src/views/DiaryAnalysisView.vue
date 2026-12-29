@@ -5,7 +5,6 @@ import {
   NButton,
   NCard,
   NDatePicker,
-  NEmpty,
   NGi,
   NGrid,
   NRadioButton,
@@ -14,6 +13,9 @@ import {
   NSpin,
   NText
 } from 'naive-ui'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import ErrorState from '@/components/shared/ErrorState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import DayCard from '@/components/DiaryAnalysis/DayCard.vue'
 import DayDetail from '@/components/DiaryAnalysis/DayDetail.vue'
 import DaysComparison from '@/components/DiaryAnalysis/DaysComparison.vue'
@@ -68,12 +70,12 @@ onMounted(loadDays)
 </script>
 
 <template>
-  <n-space vertical size="large" class="analysis-page">
-    <n-card title="Analisi diario" size="large">
+  <div class="page">
+    <PageHeader title="Analisi diario" subtitle="Scegli le giornate da analizzare e confrontare" />
+
+    <n-card title="Giornate" size="large">
       <n-space vertical size="large">
-        <n-alert v-if="errorMessage" type="error" :show-icon="true" :bordered="false">
-          {{ errorMessage }}
-        </n-alert>
+        <ErrorState v-if="errorMessage" :message="errorMessage" retryable @retry="loadDays" />
         <n-alert v-if="limitMessage" type="info" :show-icon="true" :bordered="false">
           {{ limitMessage }}
         </n-alert>
@@ -81,6 +83,7 @@ onMounted(loadDays)
         <n-space align="center" wrap>
           <n-date-picker
             type="daterange"
+            format="dd/MM/yyyy"
             :value="range"
             :is-date-disabled="(ts: number) => ts > Date.now()"
             aria-label="Intervallo di date"
@@ -98,9 +101,11 @@ onMounted(loadDays)
         </n-space>
 
         <n-spin :show="isLoading">
-          <n-empty
+          <EmptyState
             v-if="!summaries.length && !isLoading"
-            description="Nessuna giornata con voci nell'intervallo scelto."
+            icon="calendar"
+            title="Nessuna giornata con voci nell'intervallo scelto."
+            description="Prova ad allargare l'intervallo di date."
           />
           <n-grid v-else :cols="3" responsive="screen" item-responsive :x-gap="12" :y-gap="12">
             <n-gi v-for="s in summaries" :key="s.day" span="3 m:1">
@@ -118,7 +123,7 @@ onMounted(loadDays)
 
     <n-card v-if="selected.length && analysis" title="Dettaglio giornata" size="large">
       <n-space vertical size="medium">
-        <n-radio-group v-model:value="detailDay" size="small">
+        <n-radio-group v-model:value="detailDay" size="small" class="analysis-page__days">
           <n-radio-button v-for="d in selected" :key="d" :value="d">
             {{ shortDayLabel(d) }}
           </n-radio-button>
@@ -136,12 +141,19 @@ onMounted(loadDays)
       proteine, carboidrati e grassi sono calcolate sulle kcal dai macro (proteine 4, carboidrati 4,
       grassi 9 kcal/g, Reg. UE 1169/2011), non sulle kcal totali.
     </n-text>
-  </n-space>
+  </div>
 </template>
 
 <style scoped>
+.analysis-page__days {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
 .analysis-page__note {
   display: block;
-  font-size: 12px;
+  color: var(--c-ink-muted);
+  font-size: 13px;
 }
 </style>

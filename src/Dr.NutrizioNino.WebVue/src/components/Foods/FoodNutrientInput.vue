@@ -7,12 +7,13 @@
       {{ statusInfo.label }}
     </n-tooltip>
     <span v-else class="nutrient-status" aria-hidden="true" />
-    <n-text class="nutrient-label">{{ props.foodNutrientDto.name }}</n-text>
+    <NutrientName class="nutrient-label" :name="props.foodNutrientDto.name" />
     <n-select
       v-model:value="selectedUnitOfMeasureId"
       :options="unitOfMeasureOptions"
       size="small"
       class="nutrient-uom"
+      :aria-label="`Unità di misura di ${props.foodNutrientDto.name}`"
     />
     <n-input-number
       v-model:value="quantity"
@@ -22,13 +23,15 @@
       :show-button="false"
       size="small"
       class="nutrient-qty"
+      :input-props="{ 'aria-label': `Quantità di ${props.foodNutrientDto.name}` }"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { NInputNumber, NSelect, NText, NTooltip, type SelectOption } from 'naive-ui'
+import { NInputNumber, NSelect, NTooltip, type SelectOption } from 'naive-ui'
+import NutrientName from './NutrientName.vue'
 import type { FoodNutrientDto } from '@/Interfaces/foods/FoodNutrientDto'
 import type { UnitOfMeasureDto } from '@/Interfaces/UnitOfMeasureDto'
 import type { ExtractionStatus } from '@/Interfaces/foods/ExtractedNutrientDto'
@@ -98,9 +101,8 @@ watch([selectedUnitOfMeasureId, quantity], () => {
 }
 
 .nutrient-label {
-  width: 140px;
-  min-width: 140px;
-  text-align: right;
+  width: 180px;
+  min-width: 0;
   font-size: 14px;
 }
 
@@ -112,5 +114,22 @@ watch([selectedUnitOfMeasureId, quantity], () => {
 .nutrient-qty {
   width: 100px;
   min-width: 100px;
+}
+
+/* Smartphone: nome su una riga, unità e quantità sotto */
+@media (max-width: 767px) {
+  .nutrient-row {
+    flex-wrap: wrap;
+    margin-bottom: var(--nutri-space-3);
+  }
+
+  .nutrient-label {
+    flex: 1 1 calc(100% - 26px);
+  }
+
+  .nutrient-uom {
+    flex: 1;
+    min-width: 0;
+  }
 }
 </style>
