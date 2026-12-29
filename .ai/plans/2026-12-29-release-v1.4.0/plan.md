@@ -23,21 +23,21 @@ Richiesta utente: «merge su main, distruggi il branch, /dr-professor aggiorna l
 - **Verifica passo**: exit 0 citati; `git status` senza file del lavoro pendenti
 
 ### Fase 2: Merge su master
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Dipende da**: 1
 - **Modello**: sessione
 - **Azione**: `git switch master`, `git pull --ff-only`, `git merge --no-ff plan/sciaudone-peso-ideale` (porta 50ce0c0, c9489da e il commit della Fase 1)
 - **Verifica passo**: merge senza conflitti; `git log master` contiene i 3 commit
 
 ### Fase 3: Documentazione — `/dr-professor` (sub-agente)
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Dipende da**: 2
 - **Modello**: sessione — sub-agente che segue la skill `dr-professor`
 - **Azione**: aggiorna `docs/` e README sullo stato di master da v1.3.0: diario (misure casalinghe, ricette, snapshot, dashboard e analisi, pagina come le simulazioni), obiettivi macro con barre, scheda Sciaudone sul peso ideale, /profile in due tab; «ultimo tag» → v1.4.0. Commit `docs: documentazione aggiornata per v1.4.0`.
 - **Verifica passo**: verifica a freddo delle affermazioni nuove rispetto al codice (sub-agente opus)
 
 ### Fase 4: Rilascio Docker (in parallelo alla Fase 3)
-- **Stato**: [ ]
+- **Stato**: [x]
 - **Dipende da**: 2
 - **Modello**: — (comando in background)
 - **Azione**: `docker compose up -d --build` da master. Le migration del 2026-12-29 sono già applicate al DB condiviso.
@@ -61,8 +61,8 @@ Richiesta utente: «merge su main, distruggi il branch, /dr-professor aggiorna l
 - APK Android (nessuna modifica da v1.3.0), `tools/dr-mcp-dbschema`, `.ai/dr-guidelines-packages.json`, il piano `2026-12-10-import-crea`
 
 ## Criteri di verifica finale
-- [ ] master contiene il lavoro dei 3 piani ed è su origin
-- [ ] Documentazione aggiornata e committata
-- [ ] Container Docker ricostruiti da master e sani
+- [x] master contiene il lavoro dei 3 piani ed è su origin
+- [x] Documentazione aggiornata e committata (README, architettura, onboarding, card Api/WebVue, README WebVue; verifica a freddo opus: corrette le 2 divergenze reali)
+- [x] Container Docker ricostruiti da master e sani (healthy, from-card 401, /profile 200)
 - [ ] Tag `v1.4.0` su origin
 - [ ] `git branch -a` → solo master

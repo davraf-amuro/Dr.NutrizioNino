@@ -1,6 +1,6 @@
 # Dr.NutrizioNino
 
-Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette (con peso cotto facoltativo), li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero.
+Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette (con peso cotto facoltativo), li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero: alimenti e ricette in grammi o in misure casalinghe ("2 cucchiai"), totali del giorno con barre di avanzamento verso l'obiettivo, analisi per pasto e confronto fra giorni. Dalle misurazioni antropometriche (peso ideale, altezza) calcola la scheda Sciaudone e, da questa, l'obiettivo giornaliero.
 
 I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`. Un'app Android offline-first (`src/Dr.NutrizioNino.Android`) tiene il diario e crea ricette sul telefono e si sincronizza con il PC quando il telefono è nella Wi-Fi di casa.
 
@@ -16,7 +16,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
 | `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first, versione 1.3.0 ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (238 casi da 121 metodi: le `Theory` contano un caso per riga di dati); richiedono SQL Server raggiungibile e in CI non girano |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (324 casi da 183 metodi: 146 `Fact` e 37 `Theory`, una riga di dati = un caso); quelli con `Category=Unit` (14 file) girano in CI, gli altri richiedono un SQL Server raggiungibile |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
@@ -39,12 +39,12 @@ Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master
 
 | Job | Cosa fa |
 |-----|---------|
-| Backend (.NET 11) | `dotnet restore`, `dotnet format --verify-no-changes`, build in Release della solution |
+| Backend (.NET 11) | `dotnet restore`, `dotnet format --verify-no-changes`, build in Release della solution, test con filtro `Category=Unit` (senza database) |
 | Frontend (Vue 3) | `npm ci`, ESLint senza `--fix`, `npm run type-check`, `npm run build-only` |
 
-I test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
+Gli altri test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-Ultimo tag: `v1.3.0`.
+Ultimo tag: `v1.4.0`.
 
 ## Documentazione
 
@@ -72,12 +72,13 @@ Ultimo tag: `v1.3.0`.
 | [docs/endpoint-categories.md](docs/endpoint-categories.md) | Categorie merceologiche: CRUD, verifica utilizzo |
 | [docs/endpoint-auth.md](docs/endpoint-auth.md) | Login, logout, dati dell'utente autenticato |
 | [docs/endpoint-admin.md](docs/endpoint-admin.md) | Gestione utenti riservata agli amministratori |
-| [docs/endpoint-user-profile.md](docs/endpoint-user-profile.md) | Storico misurazioni antropometriche dell'utente |
+| [docs/endpoint-user-profile.md](docs/endpoint-user-profile.md) | Storico misurazioni antropometriche e scheda Sciaudone calcolata sul peso ideale |
 | [docs/endpoint-users.md](docs/endpoint-users.md) | Preferenze di visualizzazione dei grafici |
-| [docs/endpoint-nutritional-target.md](docs/endpoint-nutritional-target.md) | Fabbisogno nutrizionale personale |
+| [docs/endpoint-nutritional-target.md](docs/endpoint-nutritional-target.md) | Obiettivo nutrizionale giornaliero: manuale o copiato dalla scheda (`from-card`) |
 | [docs/endpoint-daily-simulations.md](docs/endpoint-daily-simulations.md) | Simulazioni di giornata: CRUD, voci, confronto |
 | [docs/endpoint-sections.md](docs/endpoint-sections.md) | Sezioni della giornata alimentare |
-| [docs/endpoint-diary.md](docs/endpoint-diary.md) | Diario alimentare: voci, totali giornalieri, voci provvisorie da riconciliare |
+| [docs/endpoint-diary.md](docs/endpoint-diary.md) | Diario alimentare: voci di alimenti e ricette, snapshot dei nutrienti, totali, dashboard dei giorni, analisi per pasto, voci provvisorie da riconciliare |
+| [docs/endpoint-measures.md](docs/endpoint-measures.md) | Misure casalinghe di alimenti e ricette ("1 cucchiaio = 20 g") |
 | [docs/endpoint-food-issues.md](docs/endpoint-food-issues.md) | Problemi sugli alimenti (solo backoffice, solo amministratori) |
 | [docs/endpoint-service.md](docs/endpoint-service.md) | Accesso di servizio per l'app dr-photodrop (header `X-Service-Key`) |
 | [docs/endpoint-sync.md](docs/endpoint-sync.md) | Sincronizzazione dell'app Android: pull incrementale con cursore, push idempotente (header `X-Device-Key`) |
@@ -99,4 +100,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.4 — 2026-12-06 21:00 — claude-sonnet-5-5 — release v1.3.0: tag, peso cotto, Android 1.3.0*
+*Revisione v2.5 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: tag, diario con misure e analisi, scheda Sciaudone sul peso ideale, test unit in CI, endpoint-measures*

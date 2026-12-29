@@ -26,7 +26,7 @@ flowchart LR
 
 | Componente | Ruolo |
 |---|---|
-| `Dr.NutrizioNino.Api` (container `api`) | Backend Minimal API .NET 11: 21 gruppi di endpoint REST versionati (`api/v1`), server MCP su `/mcp`, autenticazione, logica di dominio, accesso al database |
+| `Dr.NutrizioNino.Api` (container `api`) | Backend Minimal API .NET 11: 22 gruppi di endpoint REST versionati (`api/v1`), server MCP su `/mcp`, autenticazione, logica di dominio, accesso al database |
 | `Dr.NutrizioNino.Models` | Libreria di DTO condivisi tra API e frontend |
 | `Dr.NutrizioNino.WebVue` (container `fe`) | Frontend Vue 3 con Naive UI, servito da nginx; inoltra `/api/` all'API ed espone `/healthz` |
 | `Dr.NutrizioNino.Android` | App Kotlin/Compose offline-first (Room, WorkManager): alimenti in lettura, ricette e diario modificabili, sincronizzazione in LAN |
@@ -35,7 +35,7 @@ flowchart LR
 | `nginx-proxy` | Proxy esterno al repository sulla rete Docker `spectre-net`: inoltra `nutrizionino.spectre.local` al container `fe` |
 | SQL Server 2025 | Database `DrNutrizioNino` sull'host Windows; schema evoluto con script in `schema-migrations/` |
 | Provider LLM | Ollama (locale), Claude, Azure OpenAI: estraggono i nutrienti da un'immagine, scelti dall'utente |
-| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (238 casi da 121 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; richiedono un SQL Server raggiungibile |
+| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (324 casi da 183 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; quelli con `Category=Unit` (14 file) girano senza database, anche in CI; gli altri richiedono un SQL Server raggiungibile |
 | Browser | Client dell'utente: raggiunge il frontend tramite `nginx-proxy` |
 
 Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
@@ -67,12 +67,15 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D19 | Ricette: modifica e clonazione | Modifica completa sempre consentita al proprietario, con avviso sull'uso nelle simulazioni; pulsante Clona. Piano 2026-12-02-ricette-modifica-clona |
 | D20 | Dish → Recipe | Rotta `api/v1/dishes` rinominata `api/v1/recipes` senza alias; schema rinominato con `sp_rename`. Piano 2026-08-15-dish-to-recipe-rename |
 | D21 | Confronto ricette | Da 2 a 3 ricette, sola lettura, solo valori assoluti; il limite sta nel validatore. Piano 2026-08-16-confronto-ricette |
-| D22 | Scheda Sciaudone | Tabella storicizzata `SciaudoneCards`, una riga per misurazione, formule applicate alla lettera. Piano 2026-08-16-scheda-sciaudone |
-| D23 | Fabbisogno personale | Un solo valore corrente per utente (nessuna storicizzazione), indicatore neutro senza semaforo, nessuna percentuale se non impostato. Piano 2026-07-21-fabbisogno-personale |
+| D22 | Scheda Sciaudone | Tabella storicizzata `SciaudoneCards`, una riga per misurazione, formule applicate alla lettera. **Dalla `FormulaVersion` 3 (D28) si calcola sul peso ideale.** Piano 2026-08-16-scheda-sciaudone |
+| D23 | Fabbisogno personale | Un solo valore corrente per utente (nessuna storicizzazione), indicatore neutro senza semaforo, nessuna percentuale se non impostato. Oggi si chiama anche *obiettivo giornaliero* e può essere collegato alla scheda (D29). Piano 2026-07-21-fabbisogno-personale |
 | D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 24 ore e 1 minuto). Piano 2026-06-20-cache-cleanup-service |
 | D25 | Avvio senza database | Un database irraggiungibile non impedisce l'avvio dell'API: stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`. Piano 2026-06-30-db-startup-resilience |
 | D26 | Peso cotto delle ricette | Salvato in grammi in `Recipes.CookedWeightGrams`, non come percentuale di resa; `WeightGrams` resta il peso effettivo letto da tutti. Ricalcolo e clone lo conservano, i nutrienti totali non cambiano. Piano 2026-12-06-peso-cotto-ricette |
 | D27 | Diario: ricette, misure e snapshot | Il diario accetta alimenti e ricette (entità separate, nessun "Item" unificato) con quantità in grammi o in misura casalinga per alimento/ricetta; i nutrienti sono fotografati alla registrazione in `DiaryEntryNutrients` e i totali sommano gli snapshot, per uno storico stabile. Il calcolo sta in un servizio C# (`ItemNutrientCalculator`), non in una vista. Le misure si chiamano "misura" per non confonderle con le unità di misura globali. Android e sincronizzazione delle misure: fase 2. Piano 2026-12-10-misure-ricette-diario |
+| D28 | Scheda Sciaudone sul peso ideale | `FormulaVersion` 3: kcal, proteine, grassi e rapporti g/kg si calcolano sul **peso ideale**, non su quello attuale. Servono peso ideale e altezza: se mancano la scheda non viene generata (nessun errore). Il peso attuale è facoltativo e si copia solo se presente (`SciaudoneCards.WeightKg` nullable). Le schede storiche (versioni 1 e 2) non vengono ricalcolate e mantengono il loro peso di calcolo. Avviso non bloccante `KcalBelowMinimum` sotto 1200 kcal. I carboidrati dell'obiettivo sono a quota residua `(kcal − 4P − 9F) / 4`; la costante 990 resta in `CarbsG`. Piano 2026-12-29-sciaudone-peso-ideale |
+| D29 | Obiettivo collegato alla scheda | `NutritionalTargets.Source` (`Manual` o `Card`) e `SourceCardId` dicono da dove viene l'obiettivo. `POST users/me/nutritional-target/from-card` copia l'ultima scheda; alla prima scheda dell'utente, se non ha un obiettivo, questo si crea da solo nella stessa `SaveChanges`. Un obiettivo esistente non viene mai riscritto in automatico. Piano 2026-12-29-obiettivi-macro-profilo |
+| D30 | Diario: dashboard e analisi | Due endpoint di sola lettura (`diary/days`, `diary/analysis`) sommano gli snapshot delle voci; l'analisi confronta da 1 a 8 giorni e li scompone per pasto. Nel frontend la pagina Diario ha la stessa forma delle Simulazioni (griglia delle giornate + dettaglio con nutrienti) e usa barre di avanzamento verso l'obiettivo (`MacroProgress`). Piani 2026-12-15-diario-analisi, 2026-12-15-diario-come-simulazioni e 2026-12-29-obiettivi-macro-profilo |
 
 Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti di pacchetti, struttura delle cartelle, migrazione alle linee guida): non ricostruite una per una, Da verificare.
 
@@ -258,8 +261,8 @@ Regole che valgono:
 | `DeviceTokens` | `Id`, `UserId`, `Name`, `TokenHash` (32 byte), `CreatedAt`, `LastUsedAt`, `RevokedAt` | `UQ_DeviceTokens_TokenHash`; indice su `UserId`; cancellazione a cascata con l'utente; al massimo 10 token attivi per utente |
 | `FoodIssues` | `Id`, `FoodId`, `Code`, `NutrientId`, `Severity`, `Source`, `BatchId`, `ResolvedAt` | unico filtrato su `(FoodId, Code, NutrientId)` per i problemi aperti |
 | `Supermarkets` | `Id`, `Name` | `UQ_Supermarkets_Name` con collation `CI_AI` |
-| `NutritionalTargets` | `UserId`, kcal e macro | `UQ_NutritionalTargets_UserId` (un valore per utente) |
-| `UserProfileEntries`, `SciaudoneCards` | misurazioni dell'utente e scheda calcolata | `UQ_SciaudoneCards_ProfileEntryId` |
+| `NutritionalTargets` | `UserId`, kcal e macro, `Source` (`Manual`/`Card`), `SourceCardId` | `UQ_NutritionalTargets_UserId` (un valore per utente); FK `SourceCardId` senza `SET NULL` (più percorsi di cascata verso `AspNetUsers`, errore 1785) |
+| `UserProfileEntries`, `SciaudoneCards` | misurazioni dell'utente e scheda calcolata (`IdealWeightKg`, `WeightKg` facoltativo, `CarbsResidualG`, `FormulaVersion`) | `UQ_SciaudoneCards_ProfileEntryId` |
 | Cataloghi: `Brands`, `Categories`, `Nutrients`, `UnitsOfMeasures`, `UnitConversions`, `FoodCategory`, `FoodSupermarket` | chiavi e relazioni dei cataloghi | `UQ` su coppia di unità in `UnitConversions` |
 | `NutrientExtractionCache` | hash immagine, provider, risultato, `CreatedAt` | pulita da `CacheCleanupService` |
 | Viste | `vw_DiaryDailyTotals`, `Foods_Dashboard`, `Recipes_Dashboard` | `vw_DiaryDailyTotals` somma gli snapshot di `DiaryEntryNutrients` (voci non cancellate); le griglie sono calcolate al volo |
@@ -327,9 +330,11 @@ Note su stati e cancellazione:
 | Dal frontend la riconciliazione delle voci provvisorie propone solo alimenti | Una voce provvisoria che è in realtà una ricetta non si riconcilia dalla web app | Fase 2; per ora si registra la voce con la ricetta |
 | Gli errori `400` del diario sono mostrati col testo generico | L'utente non vede il motivo preciso del rifiuto | Fase 2: mostrare il `detail` dell'errore |
 | Le misure di una ricetta sono in grammi fissi anche se cambia il peso finale | Dopo una modifica del peso cotto "1 fetta = 120 g" può non corrispondere più | Aggiornare le misure a mano; avviso previsto in fase 2 |
+| Il calcolo sul peso ideale non corregge le schede storiche | Le schede con `FormulaVersion` 1 e 2 restano calcolate sul peso attuale; solo le misurazioni nuove usano la versione 3 | Registrare una nuova misurazione per avere la scheda sul peso ideale |
+| Una misurazione senza peso ideale o altezza non genera la scheda | La pagina profilo non mostra scheda né obiettivo per quella misurazione | Compilare entrambi i campi nella misurazione |
 | Le misure non sono sincronizzate su Android | L'app non mostra né usa le misure; vede le voci con i grammi risolti | Fase 2 (app Android) |
 | Nessun tool MCP per aggiungere misure a una ricetta | Le misure di una ricetta si creano solo dalla web app | Aggiungerle dalla pagina della ricetta |
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.5 — 2026-12-10 21:55 — claude-sonnet-5-5 — decisioni T8-T10 del warroom, limiti noti sulle misure, snapshot alla riconciliazione e alla cancellazione della sorgente*
+*Revisione v1.6 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: decisioni D28-D30 (scheda sul peso ideale, obiettivo dalla scheda, analisi del diario), tabelle NutritionalTargets e SciaudoneCards, 22 gruppi di endpoint*

@@ -48,11 +48,11 @@ Tutte le route richiedono il login, tranne `/login`. Le route sono in `src/route
 |-------|--------|---------|
 | `/login` | Accesso | Pubblica |
 | `/` | Reindirizza a `/foods` | Utente autenticato |
-| `/diary` | Diario | Utente autenticato |
+| `/diary`, `/diary/analysis` | Diario (giornate e dettaglio con barre degli obiettivi), analisi e confronto delle giornate | Utente autenticato |
 | `/foods`, `/recipes`, `/recipes/compare` | Alimenti, ricette, confronto ricette | Utente autenticato |
 | `/daily-simulations` | Simulazioni di giornata | Utente autenticato |
 | `/nutrients`, `/units`, `/brands`, `/supermarkets`, `/categories` | Cataloghi | Utente autenticato |
-| `/profile` | Profilo utente | Utente autenticato |
+| `/profile` | Profilo in due tab: Alimentazione (Misurazione → Scheda Sciaudone → Obiettivo) e Profilo e dispositivi | Utente autenticato |
 | `/food-issues` | Problemi sugli alimenti | Solo `Admin` |
 | `/section-configs` | Sezioni della simulazione | Solo `Admin` |
 | `/admin/users` | Gestione utenti | Solo `Admin` |
@@ -75,4 +75,4 @@ Il `Dockerfile` costruisce con `node:24-alpine` e serve i file statici con nginx
 
 ---
 
-*Revisione v1.0 — 2026-12-02 03:46 — claude-sonnet-5-5*
+*Revisione v1.1 — 2026-12-29 18:48 — claude-opus-5-5*
