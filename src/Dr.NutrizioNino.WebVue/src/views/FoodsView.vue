@@ -25,6 +25,7 @@ const {
   filter,
   hasSearched,
   searchFoods,
+  clearFoodsFilter,
   loadLookups,
   startCreateFood,
   cloneFood,
@@ -145,6 +146,7 @@ onMounted(async () => {
           @compare="handleCompare"
           @clone="handleCloneFood"
           @search="searchFoods"
+          @clear="clearFoodsFilter"
         />
 
         <foodDetail

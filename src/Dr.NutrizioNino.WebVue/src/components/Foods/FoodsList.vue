@@ -51,6 +51,13 @@
         >
           Filtra
         </n-button>
+        <n-button
+          secondary
+          :disabled="!canClear"
+          @click="onClear"
+        >
+          Pulisci
+        </n-button>
       </n-space>
       <n-button
         type="info"
@@ -106,6 +113,7 @@ const emit = defineEmits<{
   compare: [foods: FoodDashboardDto[]]
   clone: [id: string]
   search: []
+  clear: []
 }>()
 
 // Il filtro vive nel composable: la lista si smonta durante creazione e modifica
@@ -123,6 +131,14 @@ const canSearch = computed(() => hasFoodDashboardCriteria(filter.value))
 const emptyText = computed(() =>
   props.hasSearched ? 'Nessun alimento corrisponde ai filtri.' : 'Imposta almeno un filtro e premi Filtra.'
 )
+
+// Pulisci serve se c'è qualcosa da azzerare: un criterio o una griglia caricata
+const canClear = computed(() => canSearch.value || props.foods.length > 0)
+
+function onClear() {
+  checkedRowKeys.value = []
+  emit('clear')
+}
 
 function onSearch() {
   if (!canSearch.value) return

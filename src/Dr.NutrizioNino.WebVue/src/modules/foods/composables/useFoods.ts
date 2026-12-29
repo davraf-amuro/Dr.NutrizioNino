@@ -67,6 +67,13 @@ export const useFoods = () => {
     }
   }
 
+  /** Azzera i filtri e svuota la griglia: senza filtro la griglia non si carica. */
+  const clearFoodsFilter = () => {
+    filter.value = emptyFoodDashboardFilter()
+    dashboard.value = []
+    hasSearched.value = false
+  }
+
   const loadLookups = async (force = false) => {
     const hasValidCache = !force && brandsCache && unitsCache && supermarketsCache && categoriesCache && nutrientsCache && Date.now() - lookupsCacheAt < cacheTtlMs
     if (hasValidCache && brandsCache && unitsCache && supermarketsCache && categoriesCache && nutrientsCache) {
@@ -233,6 +240,7 @@ export const useFoods = () => {
     filter,
     hasSearched,
     searchFoods,
+    clearFoodsFilter,
     loadLookups,
     startCreateFood,
     cloneFood,
