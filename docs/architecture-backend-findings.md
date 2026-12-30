@@ -1,5 +1,7 @@
 # Backend Architecture Findings
 
+> **Documento storico**: analisi dell'aprile 2026 con verifica al 2026-12-02 (e note puntuali successive). Non descrive lo stato attuale: vedi [architettura.md](architettura.md).
+
 ## Executive Summary
 
 Il backend adotta Minimal API con separazione `Endpoints → Services → Repository → DbContext`.
@@ -141,7 +143,7 @@ Il documento sopra è un'analisi storica ferma al 2026-04-06 e viene conservato 
 | B03 | CORS con `PUT`/`DELETE`, senza `AllowCredentials` | Parzialmente difforme | I metodi consentiti sono `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, ma la policy chiama ancora `.AllowCredentials()` (origini da `AllowedOrigins`). Il rilievo "non richiede più AllowCredentials" non è più vero: serve verificare se è necessario con il JWT in header |
 | B04 | CRUD completo, duplicati, FK protection | Risolto | Controlli di duplicato e `409` in uso presenti per marche, supermercati, categorie, nutrienti, unità. Per le unità non esiste `is-in-use` dedicato |
 | B05 | `CancellationToken` mancante nei repository | Risolto | In `Infrastructure/DrRepository*.cs` tutti i 111 metodi `public ... Async` rilevati accettano `CancellationToken` (verifica a scansione del sorgente). Nei servizi applicativi non verificato metodo per metodo |
-| B06 | `EnableSensitiveDataLogging` | Parzialmente risolto | In `Program.cs` è attivo solo con `IsDevelopment()`. Resta una chiamata in `DrNutrizioNinoContext.OnConfiguring`, eseguita solo se il contesto non è configurato e c'è un `ILoggerFactory`: se si possa raggiungere in produzione è **Da verificare**. `HttpContextLogger` filtra gli header `authorization`, `cookie`, `set-cookie`, `internal-authorization` |
+| B06 | `EnableSensitiveDataLogging` | Parzialmente risolto | In `Program.cs` è attivo solo con `IsDevelopment()`. Resta una chiamata in `DrNutrizioNinoContext.OnConfiguring`, eseguita solo se il contesto non è configurato e c'è un `ILoggerFactory`: se si possa raggiungere in produzione è **Da verificare**. `HttpContextLogger` filtra gli header `authorization`, `cookie`, `set-cookie`, `internal-authorization`. **Aggiornamento 2026-12-30: chiuso**, `OnConfiguring` imposta solo il logger factory. |
 | B08 | Copertura integration test minima | Ancora aperto (migliorato) | Il progetto `test/Dr.NutrizioNino.Api.IntegrationTest` ha 7 file di test: autorizzazione delle scritture sui cataloghi (`401`), servizio e diario, validatori (diario, segnalazioni, ricette), calcolo bozza alimento. Mancano ancora i casi `404` e `409` per gli endpoint CRUD, `Auth`, `Admin` e le scritture di `Brands` |
 | B09 | Baseline metriche P95 | Ancora aperto | Nessuna misura o strumentazione trovata nel codice o nei documenti oltre al presente rilievo |
 
@@ -170,7 +172,7 @@ Il documento sopra è un'analisi storica ferma al 2026-04-06 e viene conservato 
 | Voce originale | Stato |
 |----------------|-------|
 | Metodi `async` repository senza `CancellationToken` | Risolto nel repository (vedi B05) |
-| `EnableSensitiveDataLogging` in `Program.cs` | Risolto in `Program.cs` (solo sviluppo); fallback in `OnConfiguring` da verificare (vedi B06) |
+| `EnableSensitiveDataLogging` in `Program.cs` | Risolto in `Program.cs` (solo sviluppo); fallback in `OnConfiguring` da verificare (vedi B06). **Aggiornamento 2026-12-30: chiuso**, `OnConfiguring` imposta solo il logger factory. |
 | Test di integrazione con copertura insufficiente | Ancora aperto, in miglioramento (vedi B08) |
 
 ### Rilievi nuovi emersi dal confronto
@@ -181,4 +183,4 @@ Il documento sopra è un'analisi storica ferma al 2026-04-06 e viene conservato 
 - Cambio ruolo e creazione utente non sono atomici (vedi `endpoint-admin.md`).
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — avviso di documento storico, B06 chiuso*

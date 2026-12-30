@@ -113,7 +113,7 @@ function isTokenValid(token: string): boolean {
 }
 ```
 
-Se il token è scaduto, viene rimosso dal localStorage senza fare una chiamata API.
+Se il token è assente o scaduto, l'utente risulta non autenticato senza chiamate API; il token scaduto resta nel localStorage fino al login successivo.
 
 ---
 
@@ -186,6 +186,11 @@ Qualsiasi utente con token valido (`User` o `Admin`).
 | Scritture dei cataloghi | `RequireAuthorization()` | Creazione, modifica ed eliminazione di alimenti, ricette, marche, categorie, supermercati, unità di misura e nutrienti |
 | `api/v1/diary/*` | `RequireAuthorization()` | Diario: ogni utente vede solo le proprie voci |
 | `api/v1/users/me/*`, `api/v1/daily-simulations/*` | `RequireAuthorization()` | Profilo, fabbisogno, preferenze e simulazioni dell'utente |
+| `api/v1/device-tokens` | `RequireAuthorization()` | Dispositivi dell'utente |
+| `api/v1/foods/{id}/measures`, `api/v1/recipes/{id}/measures`, `api/v1/measures/{id}` | `RequireAuthorization()` | Misure casalinghe, anche in lettura |
+| `GET /api/v1/sections`, `GET /api/v1/sections/active` | `RequireAuthorization()` | Sezioni della giornata |
+| `POST /api/v1/foods/extract-nutrients`, `GET /api/v1/vision/providers` | `RequireAuthorization()` | Estrazione dei nutrienti da foto e provider disponibili |
+| `POST /api/v1/nutrients/aliases` | `RequireAuthorization()` | Alias dei nutrienti |
 
 Le letture dei cataloghi e delle ricette possono essere anonime: il dettaglio per endpoint è nei file `docs/endpoint-*.md`.
 
@@ -214,6 +219,8 @@ opt.AddPolicy(AuthPolicies.AdminOnly, p => p.RequireRole("Admin"));
 |---|---|
 | `POST /api/v1/auth/login` | `AllowAnonymous()` |
 | `POST /api/v1/auth/logout` | `AllowAnonymous()` |
+| `GET /api/v1/status` | `AllowAnonymous()` |
+| `POST /api/v1/status/retry-database` | `AllowAnonymous()` |
 
 ### Comportamento su 401 e 403
 
@@ -249,11 +256,11 @@ Le operazioni protette dichiarano anche la risposta `401`; quelle `AdminOnly` an
 
 Il file `appsettings.local.json` non viene committato. Con `docker compose` le stesse chiavi stanno nel `.env` (non committato) con il separatore `__`, per esempio `Jwt__Secret`; il modello è `.env.example`.
 
-### Frontend — `.env.development`
+### Frontend — file `.env`
 
 | Variabile | Default | Descrizione |
 |---|---|---|
-| `VITE_API_BASE_URL` | `http://localhost:5083/api/v1` | URL base API |
+| `VITE_API_BASE_URL` | `/api/v1` in `.env.development` | URL base API; in sviluppo il proxy di Vite inoltra `/api` a `https://localhost:7048`. `.env.example` propone `http://localhost:5083/api/v1` |
 
 In produzione (`.env.production`, container `fe`) vale `/api/v1`: nginx inoltra `/api/` al container `api`, quindi il browser parla con una sola origine.
 
@@ -326,12 +333,12 @@ L'endpoint `/mcp` non usa il JWT degli utenti ma lo schema `McpApiKey`, con l'om
 | Header | `X-Api-Key`, confronto a tempo costante (digest SHA-256) |
 | Configurazione | `Mcp:ApiKey` (`Mcp__ApiKey` nel `.env`, almeno 32 caratteri) e `Mcp:OwnerId` (`Mcp__OwnerId`, Id `AspNetUsers`) |
 | Chiave mancante | `/mcp` rifiuta ogni richiesta; sotto i 32 caratteri l'avvio fallisce |
-| Identità | claim `NameIdentifier` = `Mcp:OwnerId`: alimenti e marche creati via MCP appartengono a quell'utente |
-| Rete | in Docker la porta è pubblicata solo su `127.0.0.1:5070`: raggiungibile solo dal PC di sviluppo |
+| Identità | claim `NameIdentifier` = `Mcp:OwnerId`: alimenti, marche e ricette creati via MCP appartengono a quell'utente |
+| Rete | in Docker la porta `5070` è pubblicata solo su `127.0.0.1`, ma la stessa API risponde anche sulla porta `5076` in LAN (app Android): `/mcp` è quindi raggiungibile dalla rete di casa, protetto dalla chiave `X-Api-Key` in HTTP e dal firewall limitato al profilo Privato |
 | Limite | rate limiting `mcp`: 60 richieste al minuto, oltre `429` |
 
 Dettagli dei tool: [endpoint-mcp.md](endpoint-mcp.md).
 
 ---
 
-*Revisione v1.2 — 2026-12-06 21:00 — claude-sonnet-5-5 — costante `AuthPolicies.AdminOnly`*
+*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — token scaduto, endpoint pubblici e JWT, `VITE_API_BASE_URL`, esposizione di `/mcp`*

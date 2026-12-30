@@ -79,13 +79,25 @@ Esempio: uomo, 85 kg, ideale 80, 179 cm, 40 anni, `moderato`, −20% → dispend
 
 Sono stime generiche, non una prescrizione.
 
+#### Forma delle risposte
+
+`ProfileEntryResponse`: `{ id, recordedAt, weightKg?, idealWeightKg?, heightCm?, sex?, job? }`.
+
+`EnergyCardDto` (campo `card` di `EnergyCardStateDto`):
+
+```
+{ id, computedAt, weightKg, idealWeightKg, ageYears, activityCode, activityFactor,
+  pace, deficitPct, bmrKcal, tdeeKcal, kcal, carbsG, proteinG, fiberG, fatG,
+  forecast: { earliest, latest } | null, warnings: string[] }
+```
+
 ### Pesata rapida (`POST weight`)
 
 Crea una misurazione con il peso indicato e copia peso ideale, altezza, sesso e attività dall'ultima. La scheda Sciaudone si genera come per ogni misurazione. La scheda energetica si ricalcola solo se ne esiste già una: la prima richiede una misurazione completa, in cui l'utente conferma il livello di attività. Un obiettivo già presente non cambia mai.
 
 ### Scheda Sciaudone
 
-Al `POST`, nella stessa transazione della misurazione, `SciaudoneCardService` accoda anche la scheda **solo se** sono presenti sia `idealWeightKg` sia `heightCm`; altrimenti salva solo la misurazione e non genera la scheda (lo registra nel log). Il peso attuale non serve al calcolo: se c'è viene copiato nella scheda. Nel form Misurazione la pagina /profile avvisa prima del salvataggio quando mancano peso ideale o altezza.
+Al `POST`, nella stessa transazione della misurazione, `SciaudoneCardService` accoda anche la scheda **solo se** sono presenti sia `idealWeightKg` sia `heightCm`; altrimenti salva solo la misurazione e non genera la scheda (lo registra nel log). Il peso attuale non serve al calcolo: se c'è viene copiato nella scheda. Se la scheda non esiste, il pannello Sciaudone della pagina /profile invita a registrare una misurazione con peso ideale e altezza.
 
 Dalla `formulaVersion` 3 (decisione dell'utente del 2026-12-29, che modifica il brief originale) **tutte le voci si calcolano sul peso ideale**. Formule (`SciaudoneFormula`):
 
@@ -167,4 +179,4 @@ flowchart LR
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/UserProfile.http`.
 
 ---
-*Revisione v1.5 — 2026-12-30 12:07 — claude-opus-5-6*
+*Revisione v1.6 — 2026-12-30 15:42 — claude-sonnet-5-6 — avviso del form rimosso, forme delle risposte*

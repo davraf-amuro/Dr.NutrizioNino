@@ -42,9 +42,12 @@ Tutte le rotte rispondono `401` con chiave mancante, errata o servizio non confi
 { "id": "guid (generato dal telefono, obbligatorio)",
   "eatenAt": "2026-12-01T13:05:00+01:00",
   "foodId": "guid | null",
-  "foodName": "string, max 100 | null (obbligatorio se foodId è null)",
+  "foodName": "string, max 100 | null (obbligatorio se mancano foodId e recipeId)",
   "grams": 80,
-  "sectionId": "guid | null" }
+  "sectionId": "guid | null",
+  "recipeId": "guid | null",
+  "measureId": "guid | null",
+  "measureQuantity": "number | null" }
 ```
 
 Validazione (`ServiceDiaryEntryRequestValidator`, prima di ogni accesso ai dati; errore → `400` `ValidationProblem` con errori per campo):
@@ -53,14 +56,19 @@ Validazione (`ServiceDiaryEntryRequestValidator`, prima di ogni accesso ai dati;
 |-------|--------|
 | `id` | obbligatorio e non vuoto (`id is required.`) |
 | `eatenAt` | obbligatorio, con offset, non oltre ora + 1 giorno |
-| `grams` | maggiore di 0 anche dopo l'arrotondamento a 1 decimale, al massimo 5000 |
+| `grams` | obbligatorio solo senza `measureId`: maggiore di 0 anche dopo l'arrotondamento a 1 decimale, al massimo 5000. Con una misura è ignorato e i grammi li calcola il server |
 | `foodId` | se presente, non vuoto |
-| `foodName` | obbligatorio se manca `foodId`; dopo il trim al massimo 100 caratteri |
+| `foodName` | obbligatorio se mancano sia `foodId` sia `recipeId`; dopo il trim al massimo 100 caratteri |
 | `sectionId` | se presente, non vuoto |
+| `recipeId` | se presente, non vuoto; alternativo a `foodId` |
+| `measureId` | se presente, non vuoto; richiede `measureQuantity` e `foodId` o `recipeId` |
+| `measureQuantity` | richiede `measureId`; maggiore di 0 anche dopo l'arrotondamento a 2 decimali, al massimo 100 |
 
 Regole:
 
-- Con `foodId` il nome viene dal DB; un `foodId` inesistente (o non visibile all'owner) dà `400` `Voce di diario non valida`. Senza `foodId` la voce è **provvisoria**: `foodName` è il testo libero e compare in `GET diary/unresolved`.
+- Con `foodId` il nome viene dal DB; un `foodId` inesistente (o non visibile all'owner) dà `400` `Voce di diario non valida`. Senza `foodId` e senza `recipeId` la voce è **provvisoria**: `foodName` è il testo libero e compare in `GET diary/unresolved`.
+- Con `recipeId` la voce è di ricetta: il nome viene dal DB; una ricetta inesistente (o non visibile all'owner) dà `400` (`Recipe <id> not found.`); se la ricetta è obsoleta viene ricalcolata prima della registrazione.
+- Con `measureId` i grammi sono `measureQuantity` × grammi della misura. La misura deve appartenere all'alimento o alla ricetta indicati e il risultato deve essere maggiore di 0 e al massimo 5000, altrimenti `400`.
 - `sectionId` inesistente dà `400`. Se manca, la sezione si deduce con `SectionClock`: si prende l'ora locale di `eatenAt` (con il suo offset) e vince la sezione attiva con lo `StartTime` più alto non oltre quell'ora. Se l'ora precede la prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario la voce resta senza sezione. Esempio con Colazione 05:00, Pranzo 12:00, Cena 19:00: un pasto alle 13:05 va in Pranzo, uno alle 03:00 in Cena.
 - Idempotenza sull'`id`: la stessa richiesta ripetuta non crea duplicati (`200`, `created: false`). Se l'id appartiene a un altro utente: `409` `Voce di diario non valida`, `Entry id already in use.`
 - I grammi si salvano arrotondati a 1 decimale. `Source = photodrop`, `UserId = Service:OwnerId`.
@@ -74,12 +82,12 @@ flowchart LR
     B -- sì --> V{Validator}
     V -- no --> D[400 ValidationProblem]
     V -- sì --> E[DiaryService]
-    E --> F{Alimento e sezione<br/>esistono}
-    F -- no --> G[400 ProblemDetails]
-    F -- sì --> H{id già presente}
+    E --> H{id già presente}
     H -- altro utente --> I[409]
     H -- stesso utente --> J[200 created=false]
-    H -- nuovo --> K[(DrNutrizioNinoContext)]
+    H -- nuovo --> F{Sorgente, misura<br/>e sezione valide}
+    F -- no --> G[400 ProblemDetails]
+    F -- sì --> K[(DrNutrizioNinoContext)]
     K --> L[201 created=true]
 ```
 
@@ -88,4 +96,4 @@ flowchart LR
 `ServiceAndDiaryAuthorizationTest` (`401` senza chiave, con chiave errata, con la chiave MCP o un header `Authorization`), `DiaryValidatorsTest`, `SectionClockTest` (deduzione della sezione dall'orario).
 
 ---
-*Revisione v1.2 — 2026-12-05 19:25 — claude-sonnet-5-5 — regola di deduzione della sezione allineata a SectionClock (orari di inizio)*
+*Revisione v1.3 — 2026-12-30 15:43 — claude-sonnet-5-6 — `recipeId`, `measureId` e `measureQuantity` nel corpo, obbligatorietà di `grams` e `foodName`, idempotenza prima dei controlli sulla sorgente*

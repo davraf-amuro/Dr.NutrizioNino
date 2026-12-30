@@ -17,7 +17,7 @@ flowchart LR
     fe -->|"/api/ (JWT)"| api
     android["App Android<br/>Dr.NutrizioNino"] -->|"api/v1/sync (X-Device-Key)<br/>porta LAN 5076"| api
     photodrop["App dr-photodrop<br/>(repository separato)"] -->|"api/v1/service (X-Service-Key)"| api
-    claude["Claude Code<br/>skill dr-inbox-alimenti"] -->|"/mcp (X-Api-Key)<br/>127.0.0.1:5070"| api
+    claude["Claude Code<br/>skill dr-inbox-alimenti"] -->|"/mcp (X-Api-Key)<br/>127.0.0.1:5070<br/>(risponde anche su 5076)"| api
     api["api<br/>Dr.NutrizioNino.Api"] --> models["Dr.NutrizioNino.Models<br/>(DTO condivisi)"]
     api --> sql[("SQL Server 2025<br/>DrNutrizioNino")]
     api -->|"estrazione da immagine"| llm["Provider LLM<br/>Ollama, Claude, Azure"]
@@ -35,10 +35,10 @@ flowchart LR
 | `nginx-proxy` | Proxy esterno al repository sulla rete Docker `spectre-net`: inoltra `nutrizionino.spectre.local` al container `fe` |
 | SQL Server 2025 | Database `DrNutrizioNino` sull'host Windows; schema evoluto con script in `schema-migrations/` |
 | Provider LLM | Ollama (locale), Claude, Azure OpenAI: estraggono i nutrienti da un'immagine, scelti dall'utente |
-| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (324 casi da 183 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; quelli con `Category=Unit` (14 file) girano senza database, anche in CI; gli altri richiedono un SQL Server raggiungibile |
+| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (356 casi da 200 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; quelli con `Category=Unit` (15 file) girano senza database, anche in CI; gli altri richiedono un SQL Server raggiungibile |
 | Browser | Client dell'utente: raggiunge il frontend tramite `nginx-proxy` |
 
-Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
+Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Alcuni servizi (profilo, schede, obiettivo, avvio del database, conversioni di unità) usano direttamente `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
 
 ## 3. Decisioni
 
@@ -63,13 +63,13 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D15 | Problemi sugli alimenti | Tabella `FoodIssues`, salvata dal server in `create_food` e `update_food` e dal tool `report_food_issue`; visibile solo nella pagina Problemi per gli amministratori, mai sul telefono. Piano 2026-12-01-alimenti-foto-e-diario |
 | D16 | Sicurezza delle scritture | Le scritture dei cataloghi richiedono autenticazione; l'accesso di servizio usa una chiave dedicata con permessi minimi. Piano 2026-12-01-alimenti-foto-e-diario |
 | D17 | Conferma degli alimenti nella skill | Conferma cumulativa per lotto, con un solo "ok", poi rilettura dal DB. Piano 2026-12-01-alimenti-foto-e-diario, decisione 1 |
-| D18 | Server MCP: esposizione | Nessuna esposizione pubblica: porta `127.0.0.1:5070`, nessuna rotta in nginx-proxy. Il server MCP è una superficie dell'API, non un repository dedicato (deroga motivata nel piano). Piano 2026-11-26-mcp-alimenti-da-etichetta |
+| D18 | Server MCP: esposizione | Nessuna esposizione pubblica: porta `127.0.0.1:5070`, nessuna rotta in nginx-proxy. Il server MCP è una superficie dell'API, non un repository dedicato (deroga motivata nel piano). Piano 2026-11-26-mcp-alimenti-da-etichetta. **Oggi l'accesso solo locale non è rispettato sulla porta 5076** (vedi sezione 11) |
 | D19 | Ricette: modifica e clonazione | Modifica completa sempre consentita al proprietario, con avviso sull'uso nelle simulazioni; pulsante Clona. Piano 2026-12-02-ricette-modifica-clona |
 | D20 | Dish → Recipe | Rotta `api/v1/dishes` rinominata `api/v1/recipes` senza alias; schema rinominato con `sp_rename`. Piano 2026-08-15-dish-to-recipe-rename |
 | D21 | Confronto ricette | Da 2 a 3 ricette, sola lettura, solo valori assoluti; il limite sta nel validatore. Piano 2026-08-16-confronto-ricette |
 | D22 | Scheda Sciaudone | Tabella storicizzata `SciaudoneCards`, una riga per misurazione, formule applicate alla lettera. **Dalla `FormulaVersion` 3 (D28) si calcola sul peso ideale.** Piano 2026-08-16-scheda-sciaudone |
 | D23 | Fabbisogno personale | Un valore per utente, **dalla D32 storicizzato per giorno**, indicatore neutro senza semaforo, nessuna percentuale se non impostato. Oggi si chiama anche *obiettivo giornaliero* e può essere collegato alla scheda (D29). Piano 2026-07-21-fabbisogno-personale |
-| D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 24 ore e 1 minuto). Piano 2026-06-20-cache-cleanup-service |
+| D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 1439 minuti, cioè 23 ore e 59 minuti, chiave `Vision:Cache:TtlMinutes`). Piano 2026-06-20-cache-cleanup-service |
 | D25 | Avvio senza database | Un database irraggiungibile non impedisce l'avvio dell'API: stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`. Piano 2026-06-30-db-startup-resilience |
 | D26 | Peso cotto delle ricette | Salvato in grammi in `Recipes.CookedWeightGrams`, non come percentuale di resa; `WeightGrams` resta il peso effettivo letto da tutti. Ricalcolo e clone lo conservano, i nutrienti totali non cambiano. Piano 2026-12-06-peso-cotto-ricette |
 | D27 | Diario: ricette, misure e snapshot | Il diario accetta alimenti e ricette (entità separate, nessun "Item" unificato) con quantità in grammi o in misura casalinga per alimento/ricetta; i nutrienti sono fotografati alla registrazione in `DiaryEntryNutrients` e i totali sommano gli snapshot, per uno storico stabile. Il calcolo sta in un servizio C# (`ItemNutrientCalculator`), non in una vista. Le misure si chiamano "misura" per non confonderle con le unità di misura globali. Android e sincronizzazione delle misure: fase 2. Piano 2026-12-10-misure-ricette-diario |
@@ -140,7 +140,7 @@ Regole che valgono:
 - **Il server decide l'identità.** L'utente è quello del token (`X-Device-Key`, confronto per hash SHA-256 sul DB): un `userId` nel body non esiste. Così il telefono non può scrivere il diario di un altro.
 - **Il push precede il pull.** Le modifiche locali partono per prime, così il pull non le sovrascrive; una voce ancora "da inviare" non viene mai sovrascritta dal pull.
 - **Il push è idempotente.** Diario e ricette hanno l'`Id` generato dal telefono: un tentativo ripetuto dà `unchanged`. Una voce con `modifiedAt` più vecchio della versione del server resta `unchanged` e il telefono rifà il pull del diario.
-- **Le app vecchie non perdono le ricette del diario.** Il pull espone la voce di ricetta con `foodName` giusto e `foodId` nullo (l'app vecchia la vede provvisoria); se la rimanda corretta senza `foodId` né `recipeId`, il server conserva il `RecipeId`. I campi nuovi (`recipeId`, `measureLabel`, `measureQuantity`, `kcal`, e in push `measureId`) sono opzionali e i nutrienti non si accettano mai dal telefono.
+- **Le app vecchie, compresa la 1.3.0 attuale, non perdono le ricette del diario.** Il pull espone la voce di ricetta con `foodName` giusto e `foodId` nullo (l'app vecchia la vede provvisoria); se la rimanda corretta senza `foodId` né `recipeId`, il server conserva il `RecipeId`. I campi nuovi (`recipeId`, `measureLabel`, `measureQuantity`, `kcal`, e in push `measureId`) sono opzionali e i nutrienti non si accettano mai dal telefono.
 - **Le ricette del telefono sono sempre nuove.** Un `Id` già esistente non viene mai sovrascritto; peso e nutrienti li ricalcola il server; un nome già usato o un alimento inesistente danno `rejected`.
 - **Il cursore keyset evita le pagine che scalano.** Con `Skip` una riga modificata fra due pagine spostava le altre; il cursore `(updatedAt, id)` dell'ultima riga resta valido. `page` è ignorato quando c'è `cursor`.
 - **`serverTime` ha un margine di 5 secondi.** `UpdatedAt` è assegnato al `SaveChanges`, non al commit: senza margine una scrittura lenta potrebbe sfuggire al `since` successivo. La sovrapposizione è innocua perché i merge sono idempotenti.
@@ -172,7 +172,7 @@ Regole che valgono:
 
 - **La scrittura richiede la conferma.** `create_food` ricalcola il token sulla bozza e rifiuta se è cambiata: nessun alimento nasce senza che l'utente abbia visto il riepilogo.
 - **I valori incerti si segnalano, non si indovinano.** Gli avvisi di coerenza (macro oltre 100 per 100 g, kcal che non tornano con i coefficienti UE di proteine, carboidrati, grassi, fibre, polioli e alcol, sale e sodio) finiscono in `FoodIssues` e nella pagina Problemi del backoffice, mai sul telefono.
-- **L'accesso è locale.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri), la porta è pubblicata solo su `127.0.0.1:5070` e il rate limit `mcp` è di 60 richieste al minuto.
+- **L'accesso è protetto da chiave.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri) e il rate limit `mcp` è di 60 richieste al minuto. Claude Code usa `127.0.0.1:5070`, ma `/mcp` risponde anche sulla porta `5076` dalla rete di casa: `docker-compose.yml` pubblica su entrambe la stessa porta interna `8080` e `Program.cs` non filtra porta né host. Lì lo proteggono la chiave, che viaggia in HTTP, e la regola del firewall limitata al profilo Privato. Nessuna rotta in nginx-proxy (dedotto dalla configurazione, non provato a runtime).
 - **Il proprietario viene dalla configurazione.** Alimenti, marche e ricette creati via MCP appartengono a `Mcp:OwnerId`.
 - **Le ricette si compongono da alimenti già presenti.** `find_similar_recipes` evita i doppioni, `create_recipe` calcola peso e nutrienti con lo stesso `RecipeService` del REST (nessun token di conferma: nessun valore letto da un'etichetta) e accetta il peso cotto facoltativo; `get_recipe` rilegge il risultato.
 
@@ -243,7 +243,8 @@ flowchart TD
 
 Regole che valgono:
 
-- **Il database non impedisce l'avvio.** Il processo resta vivo e diagnosticabile; il container `api` ha un healthcheck su `GET /api/v1/status`.
+- **Il database non impedisce l'avvio.** Il processo resta vivo e diagnosticabile; il container `api` ha un healthcheck su `GET /api/v1/status`, che controlla solo il codice HTTP 200: il container risulta sano anche a database giù.
+- **Il 503 non indica solo un database irraggiungibile.** `DatabaseExceptionHandler` traduce in 503 ogni `SqlException`, anche un errore sui dati (dedotto dal codice, non provato).
 - **Il retry vale anche a runtime.** Le transazioni manuali stanno dentro `Database.CreateExecutionStrategy().ExecuteAsync(...)`, altrimenti EF solleva un'eccezione.
 
 ## 9. Modello dati
@@ -305,12 +306,12 @@ Note su stati e cancellazione:
 
 ## 10. Cosa il sistema non fa
 
-- **Non è esposto su Internet.** L'accesso è nella rete locale (porta 5076 per il telefono, solo profilo di rete Privato) e sul PC (`127.0.0.1:5070` per MCP).
+- **Non è esposto su Internet.** L'accesso è nella rete locale (porta 5076 per il telefono, solo profilo di rete Privato) e sul PC (`127.0.0.1:5070` per MCP, che però risponde anche sulla 5076, vedi sezione 11).
 - **Non usa HTTPS verso il telefono.** Scelta dichiarata del piano per la LAN domestica; HTTPS, mDNS e VPN sono fuori perimetro.
 - **Non pubblica l'app Android su store.** L'APK si installa a mano.
 - **Non permette di modificare gli alimenti dal telefono.** Gli alimenti sono in sola lettura; si caricano dalle foto (skill e MCP) o dal web.
 - **Non annida le ricette.** Una ricetta si compone solo di alimenti; i semilavorati (ricette dentro ricette) sono previsti nella fase 2.
-- **Non sincronizza le misure con il telefono.** L'app Android riceve grammi, etichetta e quantità delle voci, ma non le misure: il selettore con le misure sul telefono è fase 2.
+- **Non sincronizza le misure con il telefono.** Il server invia grammi, etichetta e quantità della misura, ma l'app Android 1.3.0 legge solo i grammi; il selettore con le misure sul telefono è fase 2.
 - **Non mostra il diario di un altro utente.** Il telefono scarica solo il diario dell'utente del token.
 - **Non mostra i problemi sugli alimenti sul telefono.** Stanno solo nella pagina Problemi del backoffice (`Admin`).
 - **Non revoca un JWT già emesso né emette refresh token.** La sessione web scade dopo 8 ore (vedi [authentication.md](authentication.md)); i token dei dispositivi invece si revocano subito.
@@ -325,6 +326,8 @@ Note su stati e cancellazione:
 | Orologio del telefono sfasato | "Vince l'ultima modifica" può dare un esito inatteso | L'app usa il massimo fra l'ora del telefono e l'ultima versione nota della voce; resta il limite sul confronto con altri client |
 | HTTP in chiaro in LAN | Il token del dispositivo viaggia senza cifratura nella rete domestica | Rischio accettato nel piano; revoca immediata del token dalla pagina profilo |
 | JWT non revocabile e senza refresh | Un token rubato vale fino a 8 ore; poi serve un nuovo login | Da verificare: nessun rimedio previsto nel codice |
+| `/mcp` risponde anche sulla porta 5076 dalla rete di casa | La chiave `X-Api-Key`, in HTTP, e il firewall sul profilo Privato sono le sole protezioni (dedotto dalla configurazione, non provato a runtime) | Da decidere: filtrare `/mcp` per porta o host, oppure pubblicare per il telefono una porta interna distinta |
+| Sul telefono le voci di diario di una ricetta sono provvisorie | Una voce di ricetta registrata dal web compare come "voce provvisoria" e non entra nel totale kcal (dedotto dal codice, non provato) | Fase 2 (app Android) |
 | Nessun rate limit su `sync/*` e su `/login` | Un client in LAN o un attaccante può fare molte richieste | Da verificare: non previsto |
 | I test di integrazione non girano in CI | Una regressione che tocca il database non è intercettata dalla pipeline | Eseguire `dotnet test` in locale prima della push; per la CI servirebbe un SQL Server di servizio |
 | Dopo `docker compose up --build` la porta 80 dell'host può arrivare al container sbagliato (Docker Desktop) | Il sito mostra un altro servizio | `docker restart nginx-proxy` |
@@ -340,4 +343,4 @@ Note su stati e cancellazione:
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.7 — 2026-12-30 11:54 — claude-opus-5-6 — decisioni D31-D32 (scheda energetica, obiettivo storicizzato con fibre e range), tabella EnergyCards*
+*Revisione v1.8 — 2026-12-30 15:42 — claude-sonnet-5-6 — esposizione di /mcp, healthcheck e 503, TTL cache Vision, app Android e voci di ricetta, conteggio test*

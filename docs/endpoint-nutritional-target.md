@@ -80,6 +80,7 @@ Il corpo passa da `SetNutritionalTargetDtoValidator` prima di qualsiasi scrittur
 
 - I valori nulli passano il controllo.
 - È un upsert che **sostituisce** tutti e cinque i campi: un campo omesso (nullo) cancella il valore salvato. Aggiorna anche `UpdatedAt` (UTC).
+- Il `PUT` salva con l'obiettivo, in `IdealWeightKg`, il peso ideale dell'ultima misurazione: è la base del range delle proteine.
 - Il `PUT` imposta sempre `source` = `Manual` e azzera `sourceCardId` e `sourceEnergyCardId`: un obiettivo modificato a mano non risulta più legato alla scheda.
 
 ### Obiettivo dalla scheda energetica (`POST from-energy-card`)
@@ -141,4 +142,4 @@ flowchart LR
 - Schema precedente: colonne `Source` e `SourceCardId` introdotte da `schema-migrations/2026-12-29_target-source-formula-version.sql`; la FK verso `SciaudoneCards` è in `NO ACTION` (con `SET NULL` SQL Server segnala l'errore 1785, cascate multiple da `AspNetUsers`).
 
 ---
-*Revisione v1.4 — 2026-12-30 12:07 — claude-opus-5-6*
+*Revisione v1.5 — 2026-12-30 15:42 — claude-sonnet-5-6 — peso ideale salvato dal `PUT`*

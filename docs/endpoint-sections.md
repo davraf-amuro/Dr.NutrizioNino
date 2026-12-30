@@ -36,7 +36,7 @@ L'eliminazione è logica (soft-delete): `IsActive` passa a `false`, la sezione e
 
 ### Regole
 
-- **Nome.** In creazione e aggiornamento un nome vuoto o fatto di soli spazi dà `400` (`Nome non valido`, `Il nome è obbligatorio.`); il nome viene troncato dagli spazi ai bordi. Non c'è un controllo di lunghezza né di unicità nel codice: Da verificare i limiti del database.
+- **Nome.** In creazione e aggiornamento un nome vuoto o fatto di soli spazi dà `400` (`Nome non valido`, `Il nome è obbligatorio.`); il nome viene troncato dagli spazi ai bordi. Non c'è un controllo di lunghezza né di unicità del nome nel codice. La colonna accetta al massimo 100 caratteri: oltre, la risposta è `503` `Base Dati non pronta` (dedotto dal codice, non provato); il database non impone l'unicità del nome.
 - **Orario di inizio (`StartTime`).** Campo facoltativo (`null` = la sezione non viene mai dedotta). Se un'altra sezione **attiva** ha già lo stesso orario, `POST` e `PUT {id}` rispondono `400` `Orario non valido` (`Un'altra sezione attiva ha già questo orario di inizio.`). Lo stesso `400` esce se la collisione avviene fra il controllo e il salvataggio (due richieste concorrenti): la blocca l'indice univoco filtrato `UX_DailySimulationSections_StartTime` (colonna `StartTime`, solo righe con `StartTime` non nullo e `IsActive = 1`). Una sezione disattivata libera l'orario.
 - **Deduzione della sezione (`Services/SectionClock.cs`).** Usata dal diario (e dal telefono, `SectionPicker`) quando manca `sectionId`. Fra le sezioni attive con orario vince quella con `StartTime` più alto non oltre l'ora locale del pasto (`eatenAt` con il suo offset). Se l'ora precede la prima sezione vale l'ultima (giro di mezzanotte). Senza sezioni attive con orario non si deduce nulla. Esempio con i valori attuali nel DB (solo indicativi): Colazione 05:00, Spuntino 10:00, Pranzo 12:00, Merenda 16:00, Cena 19:00, Pasto notturno 22:30; le 13:05 danno Pranzo, le 03:00 danno Pasto notturno.
 - **Ordine.** La nuova sezione prende `displayOrder` = massimo esistente + 1 (1 se non ce ne sono).
@@ -76,4 +76,4 @@ flowchart LR
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.2 — 2026-12-05 19:36 — claude-sonnet-5-5 — StartTime, 400 su orario duplicato (indice univoco filtrato), regola SectionClock*
+*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — lunghezza e unicità del nome*

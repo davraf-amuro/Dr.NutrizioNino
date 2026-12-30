@@ -7,7 +7,7 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.4.0`
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.5.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -49,18 +49,23 @@ Intervalli dichiarati in `package.json`.
 
 | Cartella | Contenuto |
 |----------|-----------|
-| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Diary, DiaryAnalysis, FoodIssues, Foods, Measures, Nutrients, Recipes, Supermarkets, Units, UserProfile, icons |
+| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Dashboard, Diary, DiaryAnalysis, FoodIssues, Foods, Measures, Nutrients, Recipes, Supermarkets, Units, UserProfile, layout, shared, icons |
 | `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature (admin, auth, brands, categories, dailySimulations, deviceTokens, diary, foodIssues, foods, measures, nutrients, nutritionalTarget, recipes, sectionConfigs, supermarkets, units, userPreferences, userProfile) |
 | `src/modules/<feature>/composables/` | Stato e logica riusabile della feature |
 | `src/Interfaces/<dominio>/` | Tipi TypeScript allineati ai DTO del backend |
 | `src/core/http/` | `apiClient` Axios, interceptor, `ApiError`, `tokenStorage` |
-| `src/core/composables/` | Composable trasversali (`useAsyncState`, `useListDetail`, `useRecipeCalculator`, `useTableSearch`) |
+| `src/core/composables/` | Composable trasversali (`useAsyncState`, `useListDetail`, `useMediaQuery`, `useRecipeCalculator`, `useTableSearch`) |
+| `src/core/theme/` | Tema di Naive UI e dei grafici, colori dei macronutrienti; i token di design stanno in `src/assets/styles/tokens.css` |
 | `src/core/utils/` | Helper generici |
 | `src/views/` | Pagine associate alle route |
 | `src/router/` | Definizione route e navigation guard |
 | `nginx/` | Template di configurazione nginx del container `fe` |
 
 Il router ha 18 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
+
+**Dashboard e navigazione.** `/dashboard` è la pagina iniziale (`DashboardView.vue`, `components/Dashboard/`, `modules/dashboard/`). Il menu laterale è comprimibile e diventa a cassetto su smartphone (`components/layout/`); sugli schermi stretti le tabelle che usano `components/shared/ResponsiveTable.vue` diventano card.
+
+**Griglie di alimenti e ricette.** Sono paginate nel backend, 15 righe per pagina, con filtri (`GET foods/dashboard/page`, `recipes/dashboard/page`).
 
 **Diario.** `/diary` mostra la griglia delle giornate (`DiaryDaysList.vue`) e, scelto un giorno, il dettaglio con i nutrienti (`DiaryDayDetail.vue`), come la pagina Simulazioni. Le barre di avanzamento (`components/Diary/MacroProgress.vue`, `components/shared/ProgressBar.vue`) mostrano, nell'ordine, kcal, carboidrati, proteine, fibre e grassi, con le tacche del range corretto calcolato dal backend; «sotto» compare solo per i giorni conclusi. Il form di inserimento (`DiaryEntryForm.vue`, `ItemPicker.vue`) accetta alimenti e ricette, in grammi o in una misura casalinga. `/diary/analysis` (`DiaryAnalysisView.vue`, `components/DiaryAnalysis/`) confronta da 1 a 8 giorni e mostra l'analisi per pasto. Le misure di alimenti e ricette si gestiscono da `components/Measures/MeasuresEditor.vue` (modulo `modules/measures/`).
 
@@ -91,4 +96,4 @@ Il router ha 18 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pa
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.5 — 2026-12-30 14:36 — claude-opus-5-6 — profilo in tre tab, scheda energetica, barre con range, dashboard*
+*Revisione v1.6 — 2026-12-30 15:42 — claude-sonnet-5-6 — tag v1.5.0, cartelle mancanti, dashboard, menu, griglie paginate*

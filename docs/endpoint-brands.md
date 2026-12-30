@@ -51,7 +51,7 @@ Gli errori sono `ProblemDetails` (`application/problem+json`).
 
 - **Scritture da utente:** `POST`, `PUT`, `DELETE` e `clone` richiedono un JWT valido (`RequireAuthorization()` con schema predefinito JWT Bearer). Senza token la risposta è `401`, prima di raggiungere l'handler.
 - **`X-Service-Key` (app dr-photodrop):** la chiave di servizio vale **solo** sugli endpoint `service/*` (policy `ServiceOnly`), non su questo gruppo: una chiamata a `/api/v1/brands` con la sola `X-Service-Key` non è autenticata. Vedi `endpoint-service.md`.
-- **MCP `nutrizionino`:** il server MCP (`/mcp`, header `X-Api-Key`, raggiungibile solo da `127.0.0.1`) non passa da queste route e scrive tramite i servizi applicativi. `quick_add_brand` restituisce la marca con quel nome (confronto senza maiuscole, dopo `Trim`) oppure la crea, con risultato `{ id, name, created }`; nome 1-50 caratteri. Vedi `endpoint-mcp.md`.
+- **MCP `nutrizionino`:** il server MCP (`/mcp`, header `X-Api-Key`, raggiungibile da questo PC sulla porta 5070 e dalla rete di casa sulla 5076) non passa da queste route e scrive tramite i servizi applicativi. `quick_add_brand` restituisce la marca con quel nome (confronto senza maiuscole, dopo `Trim`) oppure la crea, con risultato `{ id, name, created }`; nome 1-50 caratteri. Vedi `endpoint-mcp.md`.
 
 ## 5. Flusso endpoint
 
@@ -90,4 +90,4 @@ flowchart LR
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:43 — claude-sonnet-5-6 — `/mcp` raggiungibile anche dalla rete di casa*

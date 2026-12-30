@@ -17,12 +17,14 @@ Il gruppo `Recipes` gestisce le ricette, cioè alimenti composti da più ingredi
 | `UpdateRecipeRequestValidator` | Validatore esplicito del body di `PUT {id}`; contiene le regole comuni a creazione e modifica |
 | `CreateRecipeDtoValidator` | Validatore esplicito del body di `POST`, con le stesse regole |
 | `CompareRecipesRequestValidator` | Validatore esplicito del body di `POST compare` |
+| `RecipeDashboardFilterValidator`, `DashboardPageValidator` | Validatori espliciti del filtro per nome e della paginazione della dashboard |
 | `RecipeService` | Logica applicativa: dashboard, dettaglio, creazione, modifica, clonazione, confronto, ricalcolo, riscalamento |
 | `DrRepository` (`DrRepository.Recipe.cs`) | Accesso dati EF Core; modifica e creazione in transazione |
 | `Recipe`, `RecipeIngredient`, `RecipeNutrient`, `RecipeDashboardInfo` | Entità e proiezioni EF Core |
 | `RecipeDetailDto`, `UpdateRecipeRequest`, `CreateRecipeDto`, `RescaleRecipeRequest`, `CompareRecipesRequest` | DTO di richiesta e risposta |
+| `RecipeDashboardFilter`, `DashboardPage`, `PagedResult` | Modelli del filtro, della pagina richiesta e della risposta paginata |
 
-I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità × nutrienti dell'alimento ÷ 100) e memorizzati, arrotondati a 2 decimali. Quando un ingrediente cambia, la ricetta diventa *stale*: `recalculate-stale` ricalcola in blocco tutte le ricette in questo stato.
+I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità × nutrienti dell'alimento ÷ 100) e memorizzati, arrotondati a 2 decimali. Quando un ingrediente cambia, la ricetta diventa *stale*: `recalculate-stale` ricalcola in blocco tutte le ricette in questo stato. Una ricetta obsoleta viene ricalcolata anche quando è registrata o corretta nel diario, compreso il push della sincronizzazione.
 
 **Peso effettivo e peso cotto.** `cookedWeightGrams` è il peso finale dopo la cottura, facoltativo (colonna `Recipes.CookedWeightGrams`, `NULL` = non indicato). `weightGrams` è il peso effettivo: il peso cotto se presente, altrimenti la somma degli ingredienti (unica eccezione: dopo `PATCH {id}/quantity` è il peso della porzione, fino al ricalcolo). Il peso cotto non cambia i nutrienti totali, solo i valori per 100 g; può superare il crudo (pasta e riso assorbono acqua).
 
@@ -37,14 +39,14 @@ I valori nutrizionali di una ricetta sono calcolati dagli ingredienti (quantità
 
 **Misure casalinghe e diario.** Una ricetta può avere misure proprie ("fetta = 120 g"), gestite con `GET/POST recipes/{id}/measures` e `PUT/DELETE measures/{id}` (vedi `endpoint-measures.md`); `RecipeDetailDto` non le contiene. Una ricetta si registra nel diario in grammi o in misura (vedi `endpoint-diary.md`): i grammi sono "come mangiati" e i nutrienti della voce sono calcolati sul peso effettivo, cioè sul peso cotto se presente. Il diario fotografa i nutrienti alla registrazione, quindi modificare la ricetta **non cambia** i giorni già registrati. Le misure hanno grammi fissi, scelti dall'utente: se il peso finale della ricetta cambia molto, vanno riviste a mano (un avviso automatico è previsto nella fase 2).
 
-**Ricette e simulazioni.** Le simulazioni di giornata (`daily-simulations`) hanno una copia propria di nome e nutrienti della ricetta (`SourceName` e `DailySimulationEntryNutrient`): modificare una ricetta con `PUT {id}` **non cambia** le simulazioni già create. Il dettaglio riporta `usageCount`, il numero di simulazioni distinte che contengono la ricetta, usato dalla UI per avvisare prima della modifica. Attenzione: cambiare la quantità di una voce di simulazione (`PUT daily-simulations/{id}/entries/{entryId}`) ricalcola i nutrienti dalla ricetta *attuale* (vedi `endpoint-daily-simulations.md`).
+**Ricette e simulazioni.** Le simulazioni di giornata (`daily-simulations`) hanno una copia propria di nome e nutrienti della ricetta (`SourceName` e `DailySimulationEntryNutrient`): modificare una ricetta con `PUT {id}` **non cambia** le simulazioni già create. Il dettaglio riporta `usageCount`, il numero di simulazioni distinte che contengono la ricetta, usato dalla UI per avvisare prima della modifica. Anche cambiare la quantità di una voce di simulazione (`PUT daily-simulations/{id}/entries/{entryId}`) scala la copia in proporzione, senza rileggere la ricetta (vedi `endpoint-daily-simulations.md`).
 
 ## 3. Descrizione endpoint
 
 | Metodo | URL | Auth | Descrizione | Parametri | Risposta |
 |--------|-----|------|-------------|-----------|----------|
 | GET | `/api/v1/recipes/dashboard` | anonima | Elenco dashboard ordinato per nome; con token valorizza `isOwner` | `name` (query, opzionale, match parziale senza distinzione di maiuscole, massimo 50 caratteri); senza nome restituisce tutte le ricette | `200` lista dashboard (anche vuota) · `400` nome troppo lungo |
-| GET | `/api/v1/recipes/dashboard/page` | anonima | Una pagina della dashboard (griglia della pagina Ricette), ordinata per nome e poi per id | Query: `page` (da 1, default 1), `pageSize` (1–100, default 15), `name` opzionale | `200` `{ items, totalCount, page, pageSize }` · `400` pagina o nome non validi |
+| GET | `/api/v1/recipes/dashboard/page` | anonima | Una pagina della dashboard (griglia della pagina Ricette), ordinata per nome e poi per id | Query: `page` (da 1 a 1000000, default 1), `pageSize` (1–100, default 15), `name` opzionale | `200` `{ items, totalCount, page, pageSize }` · `400` pagina o nome non validi |
 | GET | `/api/v1/recipes/{id}` | anonima | Dettaglio con ingredienti, nutrienti e `usageCount` | `id` (route, Guid) | `200` `RecipeDetailDto` · `404` |
 | POST | `/api/v1/recipes/compare` | JWT | Confronta da 2 a 3 ricette riportando i nutrienti alla quantità indicata (sola lettura) | body `{ items: [{ recipeId, quantityGrams }] }` | `200` `RecipeComparisonDto` · `400` · `401` · `404` |
 | POST | `/api/v1/recipes` | JWT | Crea una ricetta; il proprietario è il chiamante | body `CreateRecipeDto` | `200` `RecipeDetailDto` · `400` · `401` · `409` |
@@ -77,7 +79,7 @@ Ordine dei controlli e risposte:
 |:---:|-----------|----------|
 | 1 | body non valido | `400` ValidationProblem |
 | 2 | ricetta inesistente | `404` `Data Not Found` |
-| 3 | la ricetta ha un proprietario diverso dal chiamante | `403` senza corpo (ricette senza proprietario: modificabili da chiunque sia autenticato) |
+| 3 | la ricetta ha un proprietario diverso dal chiamante | `403` con `ProblemDetails`, dedotto dal codice, non provato (ricette senza proprietario: modificabili da chiunque sia autenticato) |
 | 4 | un'altra ricetta ha già lo stesso nome (senza distinguere le maiuscole, dopo il trim) | `409` `Nome duplicato` |
 | 5 | almeno un `foodId` non esiste | `422` `Modifica non eseguita`, dettaglio `N alimento/i non trovato/i.` |
 | 6 | ok | `200` `RecipeDetailDto` aggiornato |
@@ -109,10 +111,12 @@ Body `CreateRecipeDto`: `{ name, ingredients: [{ foodId, quantityGrams }], cooke
 
 Il validatore (`CompareRecipesRequestValidator`) risponde `400` `ValidationProblem` se: gli elementi non sono da 2 a 3, un `recipeId` è vuoto, le ricette non sono tutte diverse, una `quantityGrams` non è maggiore di 0 o supera 10000. Se anche una sola ricetta non esiste: `404` `Una o più ricette da confrontare non esistono.` I nutrienti sono riportati alla quantità richiesta (`quantità × nutriente ÷ peso base`, arrotondato a 2 decimali); se il peso base è 0 l'elenco dei nutrienti è vuoto. Nessuna modifica ai dati salvati.
 
+Risposta (`RecipeComparisonDto`): `{ items: [{ recipeId, name, baseWeightGrams, quantityGrams, isNutritionStale, nutrients: [{ nutrientId, name, positionOrder, unitOfMeasureId, quantity }] }] }`.
+
 ### Ricalcolo e riscalamento
 
 - `POST {id}/recalculate`: `404` se la ricetta non esiste; `422` `Ricalcolo non eseguito` se non ha ingredienti. Azzera `IsNutritionStale`.
-- `PATCH {id}/quantity`: `weightGrams` deve essere maggiore di 0 (`400` `Peso non valido`). Con `recalculate = false` (default) applica un riscalamento proporzionale senza leggere gli alimenti; con `true` fa il ricalcolo completo (stessi errori di `recalculate`: `422` senza ingredienti). `404` se la ricetta non esiste.
+- `PATCH {id}/quantity`: `weightGrams` deve essere maggiore di 0 (`400` `Peso non valido`). Con `recalculate = false` (default) applica un riscalamento proporzionale senza leggere gli alimenti; con `true` fa il ricalcolo completo: `weightGrams` deve comunque essere maggiore di 0 ma viene ignorato (il peso è quello cotto o, se assente, la somma degli ingredienti) e senza ingredienti la risposta è `422` `Aggiornamento peso non eseguito`. `404` se la ricetta non esiste o, senza ricalcolo, se il suo peso attuale è 0.
 - `recalculate`, `recalculate-stale` e `PATCH quantity` richiedono il token ma **non** controllano il proprietario.
 
 ## 4. Flusso endpoint
@@ -188,4 +192,4 @@ flowchart LR
 Per i casi d'uso del confronto fare riferimento a `src/Dr.NutrizioNino.Api/Recipes.http`. Il validatore della modifica è coperto da `UpdateRecipeValidatorTest`; i `401` di `recalculate`, `recalculate-stale` e `PATCH quantity` da `CatalogWriteAuthorizationTest`.
 
 ---
-*Revisione v1.7 — 2026-12-29 — claude-opus-5-5 — `dashboard/page` paginato (15 per pagina) per la griglia; filtro `name` di `dashboard`, ordinamento per nome*
+*Revisione v1.8 — 2026-12-30 15:43 — claude-sonnet-5-6 — quantità di una voce di simulazione scalata sulla copia, `403` con `ProblemDetails`, ricalcolo del peso, risposta di `compare`, ricalcolo dal diario, limite di `page`, componenti*

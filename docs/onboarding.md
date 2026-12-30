@@ -50,7 +50,7 @@ Il submodule è `tools/dr-mcp-dbschema` (server MCP per leggere lo schema del da
 
 **Passo 2 — schema del database**
 
-Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-30_energy-cards` e `2026-12-30_target-history-fiber`.
+Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di data (vedi sezione 6). L'ordine alfabetico non basta: i file `AAAA-MM-GG_HHMM_<tabella>.sql` sono registrazioni di singoli comandi (*audit record*), in parte già contenuti negli script descrittivi, e non vanno rieseguiti alla cieca (`2026-04-02_1902_Foods.sql` è solo diagnostico). Inoltre `2026-12-05_section-start-time.sql` va eseguito prima di `2026-12-05_section-start-time-unique.sql`, che crea l'indice sulla colonna aggiunta dal primo. Gli script evolvono uno schema esistente e non creano le tabelle di base (`Foods`, `Nutrients`, `Brands`, `UnitsOfMeasures`, `Foods_Nutrients` tra le altre): un database nuovo non si ottiene dai soli script. Gli ultimi sono `2026-12-30_energy-cards` e `2026-12-30_target-history-fiber`.
 
 **Passo 3 — configurazione locale del backend**
 
@@ -101,11 +101,11 @@ docker compose up -d --build
 | Container | `api` (`dr-nutrizionino-api`) e `fe` (`dr-nutrizionino-fe`, nginx) |
 | Rete | `spectre-net`, esterna: deve esistere prima dell'avvio |
 | Accesso browser | `http://nutrizionino.spectre.local`, tramite nginx-proxy sulla rete `spectre-net`; il container `fe` inoltra `/api/` all'`api` |
-| Porte pubblicate | `127.0.0.1:5070` → `8080` dell'`api`, solo da questo PC, per il server MCP (`http://localhost:5070/mcp`); `5076` → `8080` in LAN per l'app Android, con una regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato (comando nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md)) |
+| Porte pubblicate | `127.0.0.1:5070` → `8080` dell'`api`, usata da questo PC per il server MCP (`http://localhost:5070/mcp`); `5076` → `8080` in LAN per l'app Android, con una regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato (comando nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md)). La porta interna è la stessa: `/mcp` risponde anche sulla 5076 dalla rete di casa, protetto dalla chiave `X-Api-Key` in HTTP |
 | Ambiente | sempre `Production` nel container: niente Scalar né OpenAPI |
 | SQL Server | sull'host, raggiunto come `host.docker.internal` (login SQL, non Integrated Security) |
 | Segreti | nel `.env`, non committato; modello in `.env.example` |
-| Healthcheck API | `GET /api/v1/status` |
+| Healthcheck API | `GET /api/v1/status`; controlla solo il codice 200, quindi il container risulta sano anche a database giù |
 
 Dopo `docker compose up --build` può capitare che la porta 80 dell'host arrivi al container sbagliato (Docker Desktop): rimedio `docker restart nginx-proxy`.
 
@@ -153,7 +153,7 @@ Dr.NutrizioNino/
 | `Infrastructure/Models/Configurations/` | `IEntityTypeConfiguration` per ogni entità: il mapping vive qui, non nel `DbContext` |
 | `Infrastructure/Extensions/` | Metodi di proiezione entità → DTO |
 | `Middleware/` | `HttpContextLogger`, `DatabaseExceptionHandler` |
-| `Transformers/` | Transformer OpenAPI (`AddDocumentInformations`, `AddHeaders`, `AddGenericsInformations`) |
+| `Transformers/` | Transformer OpenAPI (`AddDocumentInformations`, `AddHeaders`, `AddSecurity`, `AddGenericsInformations`) |
 | `Helpers/` | `ClaimsPrincipalExtensions.GetUserId()`, costanti, mapper, `EnergyFormula` e `SciaudoneFormula` (formule, soglie e `FormulaVersion` corrente), `TargetRangeCalculator` (range delle barre), `WeightForecast` (previsione), `UserDay` (giorno Europe/Rome) |
 
 **Frontend — `src/Dr.NutrizioNino.WebVue/src/`**
@@ -195,9 +195,9 @@ Fonte: `.github/copilot-instructions.md` e i file in `.github/instructions/`.
 | Metadata OpenAPI completi su ogni endpoint: `WithSummary`, `WithDescription`, `WithName`, `Produces<T>` per ogni risultato | `minimal-api-architecture.instructions.md` |
 | Handler iniettano il Service, mai direttamente il livello dati | `minimal-api-architecture.instructions.md` |
 | Ogni body validato con un validatore esplicito | `input-validation.instructions.md` |
-| Primary constructor e `async`/`await` su ogni I/O | `copilot-instructions.md` |
+| Primary constructor e `async`/`await` su ogni I/O | `dotnet-project-type.instructions.md`, `copilot-instructions.md` |
 | Logging strutturato con placeholder, mai interpolazione di stringa nei log | `copilot-instructions.md`, `logging.instructions.md` |
-| Naming: namespace `snake_case`, classi `PascalCase`, variabili `camelCase` | `copilot-instructions.md` |
+| Naming: namespace `snake_case`, classi `PascalCase`, variabili `camelCase` (il codice esistente usa però namespace `PascalCase`) | `dotnet-project-type.instructions.md` |
 | Un tipo per file, record inclusi | `code-organization.instructions.md` |
 | Nessun valore letterale hardcoded: centralizzare in costanti o configurazione | `no-hardcoded-values.instructions.md` |
 | Credenziali mai in file committati; `appsettings.local.json` e `.env` sono in `.gitignore` | `sensitive-data.instructions.md` |
@@ -205,7 +205,7 @@ Fonte: `.github/copilot-instructions.md` e i file in `.github/instructions/`.
 | Task con ≥ 2 operazioni: piano su disco in `.ai/plans/<YYYY-MM-DD>-<slug>/` prima di agire | `plan-tracking.instructions.md` |
 | Richiesta dell'utente in `briefs/`: piano sempre, anche per una sola operazione | `plan-tracking.instructions.md` |
 | Ogni documento in `docs/` chiude con `*Revisione vN — YYYY-MM-DD HH:MM — modello*` | `doc-versioning.instructions.md` |
-| Ogni regola condivisa deve funzionare sia con Claude Code sia con GitHub Copilot | `CLAUDE.md` |
+| Ogni regola deve funzionare con Claude Code; GitHub Copilot e Codex sono secondari, best-effort, con il limite dichiarato | `CLAUDE.md` |
 
 **Regole di dominio da non rompere.**
 
@@ -238,7 +238,7 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 
 **Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario), `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette), `2026-12-10_portion-measures-diary-snapshot.sql` (misure casalinghe e snapshot dei nutrienti del diario), `2026-12-29_sciaudone-weight-nullable.sql` (peso attuale facoltativo nelle schede), `2026-12-29_target-source-formula-version.sql` (`Source` e `SourceCardId` dell'obiettivo, `CarbsResidualG` e `FormulaVersion` della scheda), `2026-12-30_energy-cards.sql` (tabella `EnergyCards` e `SourceEnergyCardId` dell'obiettivo) e `2026-12-30_target-history-fiber.sql` (storico dell'obiettivo con `ValidFrom`, `FiberTarget` e `IdealWeightKg`). `docs/migrations/` contiene due script storici.
 
-**Rilasci.** Ultimo tag: `v1.4.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
+**Rilasci.** Ultimo tag: `v1.5.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
 
 ## 7. Dati sensibili e configurazione locale
 
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.8 — 2026-12-30 14:36 — claude-opus-5-6 — scheda energetica, migrazioni del 2026-12-30, conteggio dei test, route*
+*Revisione v2.9 — 2026-12-30 15:42 — claude-sonnet-5-6 — ordine degli script, database nuovo, /mcp, healthcheck, convenzioni, tag v1.5.0*

@@ -54,7 +54,7 @@ Ordine di un giro: push diario, push ricette, pull lookups, pull alimenti, pull 
 ## Limiti
 
 - Rete in chiaro (HTTP, LAN domestica): `network_security_config` permette il cleartext in generale, perché Android non consente di limitarlo a sottoreti private arbitrarie. L'app parla solo con l'indirizzo impostato.
-- Le ricette non entrano nel diario (lo schema del PC collega le voci solo agli alimenti).
+- L'app non registra ricette nel diario (il PC sì). Le voci di ricetta registrate dal web compaiono come "voce provvisoria" e non entrano nel totale kcal (dedotto dal codice, non provato).
 - Gli alimenti sono sola lettura; la scheda mostra i nutrienti nell'ordine del catalogo.
 - Se l'orologio del telefono è sfasato, "l'ultima modifica vince" può dare un esito inatteso.
 - Dipendenze deprecate segnalate dal compilatore (`ListItem`, `PasswordVisualTransformation`, `EncryptedSharedPreferences`): funzionano, da aggiornare in futuro.

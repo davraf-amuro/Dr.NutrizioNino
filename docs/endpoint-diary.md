@@ -144,7 +144,7 @@ Eseguite per prime, prima di leggere i dati; errore → `400` `ValidationProblem
 | `foodId` | se presente, non vuoto | se presente, non vuoto |
 | `recipeId` | se presente, non vuoto; mai insieme a `foodId` | stessa regola |
 | `foodName` | obbligatorio se mancano sia `foodId` sia `recipeId`; dopo il trim al massimo 100 caratteri | da 1 a 100 caratteri dopo il trim |
-| `measureId` | se presente, non vuoto, con `measureQuantity` e con una sorgente (`foodId` o `recipeId`) | se presente, non vuoto, con una quantità (nel corpo o già sulla voce) |
+| `measureId` | se presente, non vuoto, con `measureQuantity` e con una sorgente (`foodId` o `recipeId`) | se presente, non vuoto e con `measureQuantity` nel corpo |
 | `measureQuantity` | maggiore di 0 anche dopo l'arrotondamento a 2 decimali, al massimo 100; richiede `measureId` | stessa regola; da sola cambia la quantità della misura già sulla voce |
 | `sectionId` | se presente, non vuoto | se presente, non vuoto |
 
@@ -193,4 +193,4 @@ flowchart LR
 `DiaryValidatorsTest` (validatori), `ServiceAndDiaryAuthorizationTest` (`401` senza token e con la chiave di servizio), `ItemNutrientCalculatorTest` (formula, unitario). Con database, `DiarySnapshotDatabaseTest`: snapshot da alimento e da ricetta con peso cotto, misura con grammi calcolati dal server, misura di un'altra sorgente rifiutata, storico stabile dopo la modifica dell'alimento, voce provvisoria senza snapshot fino alla riconciliazione, app vecchia su una voce di ricetta, selettore `diary/items`. Analisi: `DiaryAnalysisValidatorsTest` (limiti di intervallo e numero di date) e, con database, `DiaryAnalysisDatabaseTest` (somme e ordine dei giorni, coerenza con `diary/totals`, voci di altri utenti e cancellate escluse, somma dei pasti = totale del giorno, giorni vuoti e con sole voci provvisorie). Dettaglio del giorno: `DiaryDayDetailDatabaseTest` (valori per voce uguali agli snapshot e nutrienti in ordine di scheda, voce provvisoria senza valori, voci di altri utenti, cancellate e di altri giorni escluse, giorno vuoto).
 
 ---
-*Revisione v1.9 — 2026-12-30 11:54 — claude-opus-5-6 — obiettivo per giorno, fibre e range nelle risposte*
+*Revisione v1.10 — 2026-12-30 15:42 — claude-sonnet-5-6 — `measureId` in `PUT` richiede `measureQuantity`*

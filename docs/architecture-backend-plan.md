@@ -1,5 +1,7 @@
 # Backend Architecture — Piano interventi
 
+> **Documento storico**: analisi dell'aprile 2026 con verifica al 2026-12-02 (e note puntuali successive). Non descrive lo stato attuale: vedi [architettura.md](architettura.md).
+
 ## Obiettivi
 
 - Uniformare `CancellationToken` su tutti i metodi repository I/O.
@@ -74,7 +76,7 @@ Il backlog sopra è storico (2026-04-04) e viene conservato com'è. Stato di ogn
 | B10 | `DatabaseExceptionHandler` (503) | Risolto | Registrato in `Program.cs` |
 | B11 | Rimozione `Calorie` da tabelle | Da verificare lo schema | I DTO delle liste espongono `Calorie` calcolata dalle view |
 | B05 | `CancellationToken` nei repository | Risolto | 111 metodi `public ... Async` di `DrRepository*.cs` su 111 lo accettano; i servizi non sono stati verificati uno a uno |
-| B06 | `EnableSensitiveDataLogging` solo in sviluppo | Parzialmente risolto | `Program.cs` lo limita a `IsDevelopment()`; resta il fallback in `DrNutrizioNinoContext.OnConfiguring`, raggiungibilità in produzione **Da verificare** |
+| B06 | `EnableSensitiveDataLogging` solo in sviluppo | Parzialmente risolto | `Program.cs` lo limita a `IsDevelopment()`; resta il fallback in `DrNutrizioNinoContext.OnConfiguring`, raggiungibilità in produzione **Da verificare**. **Aggiornamento 2026-12-30: chiuso**, `OnConfiguring` imposta solo il logger factory. |
 | B07 | Metadata OpenAPI uniformi | Risolto per i gruppi esaminati | I gruppi letti per questa verifica (marche, supermercati, categorie, nutrienti, unità, auth, admin, profilo, fabbisogno, stato) usano `Produces`, `WithName`, `WithSummary`; i gruppi aggiunti dopo il 2026-04 non sono stati controllati tutti: **Da verificare** |
 | B08 | Integration test happy-path + 404 + 409 | Ancora aperto | Esistono test di autorizzazione delle scritture sui cataloghi, servizio/diario, validatori e calcolo bozza alimento; mancano `404`/`409` per i CRUD |
 | B09 | Baseline latenza P95 | Ancora aperto | Nessuna misura trovata |
@@ -88,15 +90,15 @@ Il backlog sopra è storico (2026-04-04) e viene conservato com'è. Stato di ogn
 | Errori runtime da metodi non implementati | Nessuno noto (non misurato) |
 | Middleware allineato alle route reali | Non più applicabile |
 | Metodi repository con `CancellationToken` | Rispettato nel repository (111 su 111) |
-| `EnableSensitiveDataLogging` disabilitato in prod | Rispettato in `Program.cs`; fallback in `OnConfiguring` Da verificare |
+| `EnableSensitiveDataLogging` disabilitato in prod | Rispettato in `Program.cs`; fallback in `OnConfiguring` Da verificare. **Aggiornamento 2026-12-30: chiuso**, `OnConfiguring` imposta solo il logger factory. |
 | Copertura integration test endpoint core | Non rispettato (mancano `404` e `409`) |
 
 ### Priorità residue
 
 1. **B08**: casi `404` e `409` per Foods, Nutrients, Categories, Supermarkets, Units; `401`/`403` per `Auth` e `Admin`; `401` per le scritture di `Brands`.
-2. **B06**: chiarire il fallback in `OnConfiguring`.
+2. **B06**: chiarire il fallback in `OnConfiguring`. **Aggiornamento 2026-12-30: chiuso**, `OnConfiguring` imposta solo il logger factory.
 3. **B09**: baseline P95 e numero di query per richiesta.
 4. Nuovi punti emersi: valutare `AllowCredentials()` nel CORS e l'esposizione di `lastError` nell'endpoint di stato anonimo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — avviso di documento storico, B06 chiuso*

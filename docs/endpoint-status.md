@@ -16,7 +16,7 @@ Il gruppo `Status` espone lo stato di raggiungibilità del database e permette d
 | `HealthMapping` | Mapping degli endpoint di stato |
 | `DatabaseStartupService` | Singleton: verifica connessione, seed dei ruoli, memorizza ultimo errore e istante del controllo |
 | `DatabaseStatusResponse` | DTO di risposta: `DatabaseReady`, `LastError`, `LastCheckedUtc` (definito in `HealthMapping.cs`) |
-| `DatabaseExceptionHandler` | Traduce gli errori di connessione al database in `503 ProblemDetails` "Base Dati non pronta" sugli altri endpoint |
+| `DatabaseExceptionHandler` | Traduce in `503 ProblemDetails` "Base Dati non pronta" gli errori SQL Server sugli altri endpoint: non solo quelli di connessione, anche ogni `SqlException` annidata (per esempio la violazione di un vincolo) |
 
 Entrambi gli endpoint sono dichiarati `AllowAnonymous()`: l'autenticazione dipende dal database, quindi devono restare raggiungibili proprio quando il database è giù.
 
@@ -33,7 +33,7 @@ Entrambi gli endpoint sono dichiarati `AllowAnonymous()`: l'autenticazione dipen
 - `POST retry-database` esegue `TryInitializeAsync`: connessione più seed dei ruoli `User` e `Admin`. In caso di fallimento il `detail` del `503` contiene il messaggio generico `Il database non è raggiungibile.`.
 - **Esposizione dell'errore**: `lastError` e il `detail` del `503` riportano sempre il messaggio generico `Il database non è raggiungibile.`, mai il testo dell'eccezione (che può contenere nomi di server o database). L'eccezione completa è solo nel log strutturato (`ExceptionType`, stack trace).
 - **Nessun limite di frequenza** sull'endpoint di retry: il rate limiter definisce solo le policy `vision`, `aliases`, `food-search`, `mcp`.
-- Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Il criterio di esito dello script (solo risposta HTTP o anche `databaseReady`) è **Da verificare**.
+- Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Lo script controlla solo il codice HTTP `200`, non `databaseReady`: il container risulta sano anche con il database non raggiungibile.
 
 ## 4. Flusso endpoint
 
@@ -61,4 +61,4 @@ Allo startup `Program.cs` invoca `TryInitializeAsync`: in caso di esito negativo
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/Health.http`.
 
 ---
-*Revisione v1.2 — 2026-12-10 — claude-sonnet-5-5 — `lastError` generico, eccezione solo nel log*
+*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — 503 per gli errori SQL, criterio dell'healthcheck*

@@ -26,14 +26,14 @@ L'utente è risolto con `UserManager.GetUserAsync(principal)`. Se l'utente non e
 | Metodo | URL | Body | Risposta |
 |--------|-----|------|----------|
 | GET | `/api/v1/users/me/chart-preferences` | — | `200` `{ visibleNutrients: string[] }` · `401` |
-| PUT | `/api/v1/users/me/chart-preferences` | `{ visibleNutrients: string[] }` | `204` · `401` |
+| PUT | `/api/v1/users/me/chart-preferences` | `{ visibleNutrients: string[] }` | `204` · `400` · `401` |
 
 **Autenticazione:** richiesta su tutto il gruppo (`RequireAuthorization()` sul `MapGroup`, JWT). Le chiavi `X-Service-Key` e `X-Api-Key` non danno accesso.
 
 ### Comportamento reale
 
 - **Valore predefinito**: se l'utente non ha mai salvato una preferenza (o il JSON salvato è nullo), il `GET` restituisce `Energia`, `Grassi`, `Carboidrati`, `Fibre`, `Proteine`.
-- **Valori accettati**: i nomi sono salvati così come arrivano, senza verificare che esistano nel catalogo dei nutrienti né limiti di numero o lunghezza. Il `PUT` con `visibleNutrients` nullo o non deserializzabile è un `400` del binding; con valore `null` esplicito l'esito è **Da verificare**.
+- **Valori accettati**: i nomi sono salvati così come arrivano, senza verificare che esistano nel catalogo dei nutrienti né limiti di numero o lunghezza. Con `visibleNutrients` assente o `null` il `PUT` risponde `204` e il `GET` torna ai predefiniti (dedotto dal codice, non provato); corpo assente o JSON non valido danno `400` del binding.
 - **Esito di `UpdateAsync`**: il risultato di `userManager.UpdateAsync` non è controllato: un errore di Identity non cambierebbe la risposta `204`.
 
 ## 4. Flusso endpoint
@@ -55,4 +55,4 @@ flowchart LR
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/UserPreferences.http`.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — `visibleNutrients` assente o nullo*

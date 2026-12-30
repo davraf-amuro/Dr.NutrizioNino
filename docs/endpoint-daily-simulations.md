@@ -46,14 +46,14 @@ Tutte le rotte rispondono anche `401` senza token valido.
 
 ### Regole e codici di errore
 
-- **Ownership.** Ogni rotta con `{id}` legge il proprietario: simulazione inesistente → `404` (`Simulazione non trovata.`), di un altro utente → `403` senza corpo. `GET` elenco, `POST` e `compare` usano l'id utente del token e rispondono `403` se manca.
+- **Ownership.** Ogni rotta con `{id}` legge il proprietario: simulazione inesistente → `404` (`Simulazione non trovata.`), di un altro utente → `403` con corpo `ProblemDetails` (dedotto dal codice, non provato). `GET` elenco, `POST` e `compare` usano l'id utente del token e rispondono `403` se manca.
 - **`sourceType`:** `0` = alimento, `1` = ricetta. Nel dettaglio e nell'elenco delle voci il campo è restituito come numero.
-- **Aggiunta voce.** `quantityGrams` deve essere maggiore di 0 (`400` `Quantità non valida`). Alimento o ricetta inesistente → `404` `Sorgente non trovata` (`Alimento non trovato.` / `Ricetta non trovata.`). Il codice non verifica che `sectionId` esista né che `sourceType` sia 0 o 1: Da verificare il comportamento con valori non validi (un valore diverso da 0 è trattato come ricetta).
+- **Aggiunta voce.** `quantityGrams` deve essere maggiore di 0 (`400` `Quantità non valida`). Alimento o ricetta inesistente → `404` `Sorgente non trovata` (`Alimento non trovato.` / `Ricetta non trovata.`). Il codice non verifica che `sectionId` esista né che `sourceType` sia 0 o 1: un valore di `sourceType` diverso da 0 è trattato come ricetta; una sezione inesistente viola la chiave esterna e la risposta è `503` `Base Dati non pronta` (dedotto dal codice, non provato).
 - **Modifica quantità.** `quantityGrams` maggiore di 0 (`400`). Voce non trovata (o di un'altra simulazione) → `404` `Voce non trovata.`. I nutrienti della copia sono scalati in proporzione alla quantità precedente, senza consultare la sorgente (nessun errore se è stata eliminata). Se la quantità precedente della voce è ≤ 0 → `422` `Ricalcolo non eseguito`, `Quantità attuale della voce non valida: impossibile ricalcolare.` La voce resta com'era.
-- **Rinomina e creazione.** Il nome viene troncato dagli spazi ai bordi; non c'è un controllo esplicito di lunghezza o di nome vuoto nel codice: Da verificare i limiti applicati dal database.
+- **Rinomina e creazione.** Il nome viene troncato dagli spazi ai bordi; non c'è un controllo esplicito di lunghezza o di nome vuoto nel codice. La colonna accetta al massimo 100 caratteri: oltre, la risposta è `503` `Base Dati non pronta` (dedotto dal codice, non provato).
 - **Clone.** Copia voci e nutrienti così come sono (nessun ricalcolo dalle sorgenti) in una transazione; la copia appartiene al chiamante.
-- **Confronto.** Considera solo le simulazioni dell'utente: se una delle due non esiste o non è sua la risposta è `404` (`Una o entrambe le simulazioni non trovate.`), non `403`. Per ogni nutriente restituisce `sim1Quantity` e `sim2Quantity` (nulli se assenti in quella simulazione) e l'unità.
-- **Dettaglio.** Le voci sono raggruppate per sezione (ordine di `DisplayOrder`), con la sezione eliminata mostrata come `Sezione eliminata`. Non include totali aggregati: il dettaglio riporta i nutrienti per voce.
+- **Confronto.** Considera solo le simulazioni dell'utente: se una delle due non esiste o non è sua la risposta è `404` (`Una o entrambe le simulazioni non trovate.`), non `403`. I due id devono essere diversi: con `id1` uguale a `id2` la risposta è lo stesso `404`. Per ogni nutriente restituisce `sim1Quantity` e `sim2Quantity` (nulli se assenti in quella simulazione) e l'unità.
+- **Dettaglio.** Le voci sono raggruppate per sezione (ordine di `DisplayOrder`), e una sezione disattivata (soft-delete) continua a comparire con il suo nome. Non include totali aggregati: il dettaglio riporta i nutrienti per voce.
 
 ## 4. Flusso endpoint
 
@@ -94,4 +94,4 @@ flowchart LR
 Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.3 — 2026-12-10 — claude-sonnet-5-5 — modifica quantità: scala la copia, non rilegge la sorgente*
+*Revisione v1.4 — 2026-12-30 15:42 — claude-sonnet-5-6 — sezione disattivata, confronto, sezione inesistente e lunghezza del nome*

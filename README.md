@@ -16,7 +16,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
 | `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first, versione 1.3.0 ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (324 casi da 183 metodi: 146 `Fact` e 37 `Theory`, una riga di dati = un caso); quelli con `Category=Unit` (14 file) girano in CI, gli altri richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (356 casi da 200 metodi: 157 `Fact` e 43 `Theory`, una riga di dati = un caso); quelli con `Category=Unit` (15 file) girano in CI, gli altri richiedono un SQL Server raggiungibile |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
@@ -44,7 +44,7 @@ Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master
 
 Gli altri test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-Ultimo tag: `v1.4.0`.
+Ultimo tag: `v1.5.0`.
 
 ## Documentazione
 
@@ -87,7 +87,9 @@ Ultimo tag: `v1.4.0`.
 | [docs/endpoint-vision.md](docs/endpoint-vision.md) | Elenco dei provider LLM disponibili |
 | [docs/endpoint-status.md](docs/endpoint-status.md) | Stato del database e retry della connessione |
 
-### Analisi architetturale
+### Analisi architetturale (storiche)
+
+Sono fotografie datate, non lo stato attuale: per quello vedi [docs/architettura.md](docs/architettura.md).
 
 | File | Contenuto |
 |------|-----------|
@@ -100,4 +102,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.6 — 2026-12-30 14:36 — claude-opus-5-6 — scheda energetica, storico dell'obiettivo, progressi e fibre*
+*Revisione v2.7 — 2026-12-30 15:42 — claude-sonnet-5-6 — conteggio test, tag v1.5.0, analisi architetturali indicate come storiche*
