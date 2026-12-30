@@ -6,7 +6,6 @@ import {
   type DiaryAnalysisDto,
   type DiaryDaySummaryDto
 } from '@/Interfaces/diary/DiaryAnalysisDto'
-import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
 import { getDiaryAnalysis, getDiaryDays } from '@/modules/diary/api/diaryAnalysis.api'
 import {
   DAYS_PER_WEEK_SHORTCUT,
@@ -23,7 +22,6 @@ export const useDiaryAnalysis = () => {
   const to = ref(todayKey())
   const from = ref(shiftDayKey(to.value, -(DEFAULT_RANGE_DAYS - 1)))
   const summaries = ref<DiaryDaySummaryDto[]>([])
-  const target = ref<DiaryTargetDto | null>(null)
   const selected = ref<string[]>([])
   const analysis = ref<DiaryAnalysisDto | null>(null)
   const limitMessage = ref<string | null>(null)
@@ -41,7 +39,6 @@ export const useDiaryAnalysis = () => {
     // Risposta scartata se nel frattempo l'intervallo è cambiato
     if (!result || requestedFrom !== from.value || requestedTo !== to.value) return
     summaries.value = result.days
-    target.value = result.target
     const available = new Set(result.days.map((d) => d.day))
     selected.value = selected.value.filter((d) => available.has(d))
   }
@@ -99,7 +96,6 @@ export const useDiaryAnalysis = () => {
     from,
     to,
     summaries: sortedSummaries,
-    target,
     selected,
     analysis,
     limitMessage,

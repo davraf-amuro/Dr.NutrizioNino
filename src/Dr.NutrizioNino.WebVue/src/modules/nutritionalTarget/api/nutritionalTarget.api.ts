@@ -32,3 +32,9 @@ export const applyMyNutritionalTargetFromCard = async (): Promise<NutritionalTar
     throw error
   }
 }
+
+// Copia nell'obiettivo di oggi l'ultima scheda energetica: i valori li legge il server
+export const applyMyNutritionalTargetFromEnergyCard = async (): Promise<NutritionalTargetDto> => {
+  const response = await apiClient.post<NutritionalTargetDto>('/users/me/nutritional-target/from-energy-card')
+  return response.data
+}

@@ -24,7 +24,9 @@
         <MacroProgress
           label="Kcal"
           :value="row.kcal"
-          :target="target?.kcal"
+          :target="row.target?.kcal"
+          :range="row.target?.ranges.kcal"
+          :in-progress="row.day >= today"
           :unit="KCAL_UNIT"
           macro="energy"
         />
@@ -35,9 +37,11 @@
             :key="m.key"
             :label="m.label"
             :value="row[m.key]"
-            :target="target?.[m.key]"
-            :unit="GRAM_UNIT"
-            :macro="m.key"
+            :target="row.target?.[m.key]"
+            :range="row.target?.ranges[m.key]"
+            :in-progress="row.day >= today"
+            :unit="m.unit"
+            :macro="m.macro"
             compact
           />
         </div>
@@ -59,14 +63,16 @@
 import { computed, ref } from 'vue'
 import { NButton, NSelect, NTag } from 'naive-ui'
 import type { DiaryDaySummaryDto } from '@/Interfaces/diary/DiaryAnalysisDto'
-import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
+import { todayKey } from '@/core/utils/dayKey'
 import MacroProgress from '@/components/Diary/MacroProgress.vue'
 import { DAY_MACROS } from '@/components/Diary/dayMacros'
 import SectionHeader from '@/components/shared/SectionHeader.vue'
-import { GRAM_UNIT, KCAL_UNIT, longDayLabel } from '@/modules/diary/diaryAnalysis'
+import { KCAL_UNIT, longDayLabel } from '@/modules/diary/diaryAnalysis'
 
-const props = defineProps<{ days: DiaryDaySummaryDto[]; target: DiaryTargetDto | null }>()
+const props = defineProps<{ days: DiaryDaySummaryDto[] }>()
 const emit = defineEmits<{ open: [day: string] }>()
+
+const today = todayKey()
 
 type SortKey = 'day-desc' | 'day-asc' | 'kcal-desc' | 'kcal-asc'
 

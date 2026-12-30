@@ -18,7 +18,7 @@ const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const route = useRoute()
 const router = useRouter()
 const message = useMessage()
-const { from, to, sortedDays, target, isLoading, errorMessage, loadDays, setRange } = useDiaryDays()
+const { from, to, sortedDays, isLoading, errorMessage, loadDays, setRange } = useDiaryDays()
 
 // Link da altre pagine (es. Dashboard): /diary?day=YYYY-MM-DD apre la giornata; date inesistenti ignorate
 const dayFromQuery = (): string | null => {
@@ -113,12 +113,12 @@ onMounted(async () => {
       <LoadingState v-if="isLoading" />
 
       <template v-if="latestDay">
-        <DaySummaryCard title="Ultima giornata registrata" :summary="latestDay" :target="target">
+        <DaySummaryCard title="Ultima giornata registrata" :summary="latestDay">
           <template #actions>
             <n-button secondary @click="openDay(latestDay.day)">Apri giornata</n-button>
           </template>
         </DaySummaryCard>
-        <DiaryDaysList :days="sortedDays" :target="target" @open="openDay" />
+        <DiaryDaysList :days="sortedDays" @open="openDay" />
       </template>
       <EmptyState
         v-else-if="!isLoading && !errorMessage"

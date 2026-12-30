@@ -22,6 +22,7 @@ const TOKEN_VARIABLES = {
   energy: '--c-nutri-energy',
   carbs: '--c-nutri-carbs',
   protein: '--c-nutri-protein',
+  fiber: '--c-nutri-fiber',
   fat: '--c-nutri-fat',
   series1: '--c-nutri-series-1',
   series2: '--c-nutri-series-2',

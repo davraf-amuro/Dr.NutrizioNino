@@ -10,11 +10,12 @@ import { computed } from 'vue'
 import { macroCssColor, type MacroKey } from '@/core/theme/macros'
 import { NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
 
-// Solo energia e macronutrienti hanno un colore; gli altri nutrienti mostrano il solo nome
+// Solo energia, macronutrienti e fibre hanno un colore; gli altri nutrienti mostrano il solo nome
 const MACRO_BY_NAME: Record<string, MacroKey> = {
   [NUTRIENT_NAMES.energy]: 'energy',
   [NUTRIENT_NAMES.carbs]: 'carbs',
   [NUTRIENT_NAMES.protein]: 'protein',
+  [NUTRIENT_NAMES.fiber]: 'fiber',
   [NUTRIENT_NAMES.fat]: 'fat'
 }
 

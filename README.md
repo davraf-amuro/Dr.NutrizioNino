@@ -1,6 +1,6 @@
 # Dr.NutrizioNino
 
-Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette (con peso cotto facoltativo), li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero: alimenti e ricette in grammi o in misure casalinghe ("2 cucchiai"), totali del giorno con barre di avanzamento verso l'obiettivo, analisi per pasto e confronto fra giorni. Dalle misurazioni antropometriche (peso ideale, altezza) calcola la scheda Sciaudone e, da questa, l'obiettivo giornaliero.
+Diario alimentare web. Censisce alimenti con i relativi nutrienti, li compone in ricette (con peso cotto facoltativo), li organizza in simulazioni di giornata confrontabili con il fabbisogno nutrizionale personale e tiene il diario di ciò che si mangia davvero: alimenti e ricette in grammi o in misure casalinghe ("2 cucchiai"), totali del giorno con barre di avanzamento verso l'obiettivo, analisi per pasto e confronto fra giorni. Dalle misurazioni, dall'età e dal livello di attività calcola la scheda energetica (dispendio stimato meno il deficit scelto), da cui si prende l'obiettivo giornaliero, e prevede in quanto tempo si arriva al peso ideale. La scheda Sciaudone resta come confronto.
 
 I nutrienti entrano in tre modi: a mano, dalla foto di un'etichetta tramite un provider LLM a scelta (estrazione Vision) oppure dal telefono, con l'app dr-photodrop, la skill `dr-inbox-alimenti` e il server MCP `nutrizionino`. Un'app Android offline-first (`src/Dr.NutrizioNino.Android`) tiene il diario e crea ricette sul telefono e si sincronizza con il PC quando il telefono è nella Wi-Fi di casa.
 
@@ -72,9 +72,9 @@ Ultimo tag: `v1.4.0`.
 | [docs/endpoint-categories.md](docs/endpoint-categories.md) | Categorie merceologiche: CRUD, verifica utilizzo |
 | [docs/endpoint-auth.md](docs/endpoint-auth.md) | Login, logout, dati dell'utente autenticato |
 | [docs/endpoint-admin.md](docs/endpoint-admin.md) | Gestione utenti riservata agli amministratori |
-| [docs/endpoint-user-profile.md](docs/endpoint-user-profile.md) | Storico misurazioni antropometriche e scheda Sciaudone calcolata sul peso ideale |
+| [docs/endpoint-user-profile.md](docs/endpoint-user-profile.md) | Storico misurazioni, pesata rapida, scheda energetica con ritmo e previsione, scheda Sciaudone di confronto |
 | [docs/endpoint-users.md](docs/endpoint-users.md) | Preferenze di visualizzazione dei grafici |
-| [docs/endpoint-nutritional-target.md](docs/endpoint-nutritional-target.md) | Obiettivo nutrizionale giornaliero: manuale o copiato dalla scheda (`from-card`) |
+| [docs/endpoint-nutritional-target.md](docs/endpoint-nutritional-target.md) | Obiettivo nutrizionale giornaliero con data di validità, fibre e range: manuale o copiato da una scheda |
 | [docs/endpoint-daily-simulations.md](docs/endpoint-daily-simulations.md) | Simulazioni di giornata: CRUD, voci, confronto |
 | [docs/endpoint-sections.md](docs/endpoint-sections.md) | Sezioni della giornata alimentare |
 | [docs/endpoint-diary.md](docs/endpoint-diary.md) | Diario alimentare: voci di alimenti e ricette, snapshot dei nutrienti, totali, dashboard dei giorni, analisi per pasto, voci provvisorie da riconciliare |
@@ -100,4 +100,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.5 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: tag, diario con misure e analisi, scheda Sciaudone sul peso ideale, test unit in CI, endpoint-measures*
+*Revisione v2.6 — 2026-12-30 14:36 — claude-opus-5-6 — scheda energetica, storico dell'obiettivo, progressi e fibre*

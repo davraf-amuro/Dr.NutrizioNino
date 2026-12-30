@@ -20,6 +20,8 @@
           label="Kcal"
           :value="summary.kcal"
           :target="kcalTarget"
+          :range="target?.ranges.kcal"
+          :in-progress="inProgress"
           :unit="KCAL_UNIT"
           macro="energy"
         />
@@ -32,8 +34,10 @@
           :label="m.label"
           :value="summary[m.key]"
           :target="target?.[m.key]"
-          :unit="GRAM_UNIT"
-          :macro="m.key"
+          :range="target?.ranges[m.key]"
+          :in-progress="inProgress"
+          :unit="m.unit"
+          :macro="m.macro"
         />
       </div>
     </div>
@@ -53,16 +57,19 @@ import MacroProgress from '@/components/Diary/MacroProgress.vue'
 import { DAY_MACROS } from '@/components/Diary/dayMacros'
 import SectionHeader from '@/components/shared/SectionHeader.vue'
 import type { DiaryDaySummaryDto } from '@/Interfaces/diary/DiaryAnalysisDto'
-import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
-import { GRAM_UNIT, KCAL_UNIT, longDayLabel } from '@/modules/diary/diaryAnalysis'
+import { todayKey } from '@/core/utils/dayKey'
+import { KCAL_UNIT, longDayLabel } from '@/modules/diary/diaryAnalysis'
 
 const props = defineProps<{
   title: string
   summary: DiaryDaySummaryDto
-  target: DiaryTargetDto | null
 }>()
 
-const kcalTarget = computed(() => props.target?.kcal || null)
+// Obiettivo valido nel giorno mostrato, non quello di oggi
+const target = computed(() => props.summary.target)
+const inProgress = computed(() => props.summary.day >= todayKey())
+
+const kcalTarget = computed(() => target.value?.kcal || null)
 
 // Residue = obiettivo - consumate; un superamento è scritto per esteso, non come numero negativo
 const balanceText = computed(() => {

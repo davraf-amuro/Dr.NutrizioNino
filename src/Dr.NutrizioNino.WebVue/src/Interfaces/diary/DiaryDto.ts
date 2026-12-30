@@ -1,3 +1,4 @@
+import type { TargetRangesDto } from '@/Interfaces/nutritionalTarget/NutritionalTargetDto'
 import type { DiaryAnalysisNutrientDto } from '@/Interfaces/diary/DiaryAnalysisDto'
 
 export interface DiaryEntryDto {
@@ -26,7 +27,9 @@ export interface DiaryTargetDto {
   kcal: number | null
   carbs: number | null
   protein: number | null
+  fiber: number | null
   fat: number | null
+  ranges: TargetRangesDto
 }
 
 export interface DiaryTotalsDto {

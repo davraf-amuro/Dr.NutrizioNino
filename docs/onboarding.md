@@ -50,7 +50,7 @@ Il submodule è `tools/dr-mcp-dbschema` (server MCP per leggere lo schema del da
 
 **Passo 2 — schema del database**
 
-Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-04_android-sync`, `2026-12-05_section-start-time`, `2026-12-05_section-start-time-unique` e `2026-12-06_recipe-cooked-weight`.
+Gli script in `schema-migrations/` si applicano a mano con `sqlcmd`, in ordine di nome file (vedi sezione 6). Un database nuovo richiede tutti gli script, compresi gli ultimi: `2026-12-30_energy-cards` e `2026-12-30_target-history-fiber`.
 
 **Passo 3 — configurazione locale del backend**
 
@@ -141,7 +141,7 @@ Dr.NutrizioNino/
 | Cartella | Cosa contiene |
 |----------|---------------|
 | `Endpoints/` | Un file per gruppo di route, ognuno con un extension method `Map*Endpoints` invocato da `Program.cs`. È qui che si aggiunge un endpoint |
-| `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService`, `SectionClock`, la regola unica della sezione del pasto, `ItemNutrientCalculator` per i nutrienti delle voci di diario, `PortionMeasureService` per le misure e `SciaudoneCardService`). Gli handler iniettano il Service, mai il livello dati |
+| `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService`, `SectionClock`, la regola unica della sezione del pasto, `ItemNutrientCalculator` per i nutrienti delle voci di diario, `PortionMeasureService` per le misure, `EnergyCardService` per la scheda energetica e `SciaudoneCardService`). Gli handler iniettano il Service, mai il livello dati |
 | `Services/Vision/` | `IVisionProvider` e le tre implementazioni (Ollama, Claude, Azure) più la factory |
 | `Validators/` | `IValidator<T>` e un validatore esplicito per ogni body o query che lo richiede (diario e analisi del diario, misure, obiettivo, problemi, ricette, bozza alimento, estrazione Vision, profilo) |
 | `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool: alimenti, anagrafiche, problemi e, per le ricette, `find_similar_recipes`, `get_recipe`, `create_recipe`), autenticazione `X-Api-Key`, opzioni |
@@ -154,7 +154,7 @@ Dr.NutrizioNino/
 | `Infrastructure/Extensions/` | Metodi di proiezione entità → DTO |
 | `Middleware/` | `HttpContextLogger`, `DatabaseExceptionHandler` |
 | `Transformers/` | Transformer OpenAPI (`AddDocumentInformations`, `AddHeaders`, `AddGenericsInformations`) |
-| `Helpers/` | `ClaimsPrincipalExtensions.GetUserId()`, costanti, mapper, `SciaudoneFormula` (formule, soglie e `FormulaVersion` corrente) |
+| `Helpers/` | `ClaimsPrincipalExtensions.GetUserId()`, costanti, mapper, `EnergyFormula` e `SciaudoneFormula` (formule, soglie e `FormulaVersion` corrente), `TargetRangeCalculator` (range delle barre), `WeightForecast` (previsione), `UserDay` (giorno Europe/Rome) |
 
 **Frontend — `src/Dr.NutrizioNino.WebVue/src/`**
 
@@ -166,7 +166,7 @@ Dr.NutrizioNino/
 | `Interfaces/<dominio>/` | Tipi TypeScript allineati ai DTO backend |
 | `core/http/` | `apiClient` Axios, interceptor JWT, `ApiError`, `tokenStorage` |
 | `core/composables/`, `core/utils/` | Composable e helper trasversali |
-| `views/` e `router/` | Pagine e route con navigation guard (17 route; `/diary/analysis` è la pagina di analisi del diario; `/profile` ha due tab: Alimentazione e Profilo e dispositivi) |
+| `views/` e `router/` | Pagine e route con navigation guard (18 route; `/dashboard` è la pagina iniziale; `/diary/analysis` è la pagina di analisi del diario; `/profile` ha tre tab: Alimentazione, Progressi e Profilo e dispositivi) |
 
 **App Android — `src/Dr.NutrizioNino.Android/app/src/main/java/it/davraf/nutrizionino/`**
 
@@ -181,7 +181,7 @@ Dr.NutrizioNino/
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 324 casi da 183 metodi xUnit (146 `Fact`, 37 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, estrazione Vision), bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 356 casi da 200 metodi xUnit (157 `Fact`, 43 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, data di nascita, pesata, ritmo, estrazione Vision), scheda energetica, range e previsione, bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
 | `src/Dr.NutrizioNino.Android/app/src/test/` | 50 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
@@ -236,7 +236,7 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 
 **CI.** `.github/workflows/ci.yml` gira su push e pull request verso `master` e `dev`. Job Backend (.NET 11): `dotnet restore`, `dotnet format --verify-no-changes`, build in Release, `dotnet test --filter Category=Unit` (validatori e calcoli senza database). Job Frontend: `npm ci`, ESLint, `type-check`, `build-only`. Gli altri test di integrazione non girano in CI perché manca un SQL Server raggiungibile. L'app Android non ha un job in CI. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario), `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette), `2026-12-10_portion-measures-diary-snapshot.sql` (misure casalinghe e snapshot dei nutrienti del diario), `2026-12-29_sciaudone-weight-nullable.sql` (peso attuale facoltativo nelle schede) e `2026-12-29_target-source-formula-version.sql` (`Source` e `SourceCardId` dell'obiettivo, `CarbsResidualG` e `FormulaVersion` della scheda). `docs/migrations/` contiene due script storici.
+**Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario), `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette), `2026-12-10_portion-measures-diary-snapshot.sql` (misure casalinghe e snapshot dei nutrienti del diario), `2026-12-29_sciaudone-weight-nullable.sql` (peso attuale facoltativo nelle schede), `2026-12-29_target-source-formula-version.sql` (`Source` e `SourceCardId` dell'obiettivo, `CarbsResidualG` e `FormulaVersion` della scheda), `2026-12-30_energy-cards.sql` (tabella `EnergyCards` e `SourceEnergyCardId` dell'obiettivo) e `2026-12-30_target-history-fiber.sql` (storico dell'obiettivo con `ValidFrom`, `FiberTarget` e `IdealWeightKg`). `docs/migrations/` contiene due script storici.
 
 **Rilasci.** Ultimo tag: `v1.4.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
 
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.7 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: tag, CI con test unit, migrazioni del diario e della scheda, test e struttura del codice*
+*Revisione v2.8 — 2026-12-30 14:36 — claude-opus-5-6 — scheda energetica, migrazioni del 2026-12-30, conteggio dei test, route*

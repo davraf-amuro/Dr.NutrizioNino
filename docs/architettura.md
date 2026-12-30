@@ -68,14 +68,16 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D20 | Dish → Recipe | Rotta `api/v1/dishes` rinominata `api/v1/recipes` senza alias; schema rinominato con `sp_rename`. Piano 2026-08-15-dish-to-recipe-rename |
 | D21 | Confronto ricette | Da 2 a 3 ricette, sola lettura, solo valori assoluti; il limite sta nel validatore. Piano 2026-08-16-confronto-ricette |
 | D22 | Scheda Sciaudone | Tabella storicizzata `SciaudoneCards`, una riga per misurazione, formule applicate alla lettera. **Dalla `FormulaVersion` 3 (D28) si calcola sul peso ideale.** Piano 2026-08-16-scheda-sciaudone |
-| D23 | Fabbisogno personale | Un solo valore corrente per utente (nessuna storicizzazione), indicatore neutro senza semaforo, nessuna percentuale se non impostato. Oggi si chiama anche *obiettivo giornaliero* e può essere collegato alla scheda (D29). Piano 2026-07-21-fabbisogno-personale |
+| D23 | Fabbisogno personale | Un valore per utente, **dalla D32 storicizzato per giorno**, indicatore neutro senza semaforo, nessuna percentuale se non impostato. Oggi si chiama anche *obiettivo giornaliero* e può essere collegato alla scheda (D29). Piano 2026-07-21-fabbisogno-personale |
 | D24 | Cache dell'estrazione Vision | Pulizia all'avvio e ogni 24 ore delle righe di `NutrientExtractionCache` scadute (TTL 24 ore e 1 minuto). Piano 2026-06-20-cache-cleanup-service |
 | D25 | Avvio senza database | Un database irraggiungibile non impedisce l'avvio dell'API: stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`. Piano 2026-06-30-db-startup-resilience |
 | D26 | Peso cotto delle ricette | Salvato in grammi in `Recipes.CookedWeightGrams`, non come percentuale di resa; `WeightGrams` resta il peso effettivo letto da tutti. Ricalcolo e clone lo conservano, i nutrienti totali non cambiano. Piano 2026-12-06-peso-cotto-ricette |
 | D27 | Diario: ricette, misure e snapshot | Il diario accetta alimenti e ricette (entità separate, nessun "Item" unificato) con quantità in grammi o in misura casalinga per alimento/ricetta; i nutrienti sono fotografati alla registrazione in `DiaryEntryNutrients` e i totali sommano gli snapshot, per uno storico stabile. Il calcolo sta in un servizio C# (`ItemNutrientCalculator`), non in una vista. Le misure si chiamano "misura" per non confonderle con le unità di misura globali. Android e sincronizzazione delle misure: fase 2. Piano 2026-12-10-misure-ricette-diario |
 | D28 | Scheda Sciaudone sul peso ideale | `FormulaVersion` 3: kcal, proteine, grassi e rapporti g/kg si calcolano sul **peso ideale**, non su quello attuale. Servono peso ideale e altezza: se mancano la scheda non viene generata (nessun errore). Il peso attuale è facoltativo e si copia solo se presente (`SciaudoneCards.WeightKg` nullable). Le schede storiche (versioni 1 e 2) non vengono ricalcolate e mantengono il loro peso di calcolo. Avviso non bloccante `KcalBelowMinimum` sotto 1200 kcal. I carboidrati dell'obiettivo sono a quota residua `(kcal − 4P − 9F) / 4`; la costante 990 resta in `CarbsG`. Piano 2026-12-29-sciaudone-peso-ideale |
-| D29 | Obiettivo collegato alla scheda | `NutritionalTargets.Source` (`Manual` o `Card`) e `SourceCardId` dicono da dove viene l'obiettivo. `POST users/me/nutritional-target/from-card` copia l'ultima scheda; alla prima scheda dell'utente, se non ha un obiettivo, questo si crea da solo nella stessa `SaveChanges`. Un obiettivo esistente non viene mai riscritto in automatico. Piano 2026-12-29-obiettivi-macro-profilo |
+| D29 | Obiettivo collegato alla scheda | `NutritionalTargets.Source` (`Manual` o `Card`) e `SourceCardId` dicono da dove viene l'obiettivo. `POST users/me/nutritional-target/from-card` copia l'ultima scheda; alla prima scheda dell'utente, se non ha un obiettivo, questo si crea da solo nella stessa `SaveChanges`. Un obiettivo esistente non viene mai riscritto in automatico. **Dalla D31 il primo obiettivo nasce dalla scheda energetica, non più da questa.** Piano 2026-12-29-obiettivi-macro-profilo |
 | D30 | Diario: dashboard e analisi | Due endpoint di sola lettura (`diary/days`, `diary/analysis`) sommano gli snapshot delle voci; l'analisi confronta da 1 a 8 giorni e li scompone per pasto. Nel frontend la pagina Diario ha la stessa forma delle Simulazioni (griglia delle giornate + dettaglio con nutrienti) e usa barre di avanzamento verso l'obiettivo (`MacroProgress`). Piani 2026-12-15-diario-analisi, 2026-12-15-diario-come-simulazioni e 2026-12-29-obiettivi-macro-profilo |
+| D31 | Scheda energetica predefinita | Tabella `EnergyCards`: Mifflin-St Jeor sul peso attuale × livello di attività (allenamenti compresi) − deficit scelto (10, 20 o 25%), con previsione a intervallo verso il peso ideale. Serve la data di nascita (18–100 anni). La scheda Sciaudone resta come confronto e il suo storico non cambia. La pesata rapida (`POST users/me/profile/weight`) non modifica l'obiettivo. Piano 2026-12-30-scheda-energetica-progressi |
+| D32 | Obiettivo storicizzato, fibre e range | `NutritionalTargets.ValidFrom`: ogni giorno del diario si confronta con l'obiettivo valido allora. Le fibre entrano nell'obiettivo. Il backend calcola il range corretto di ogni voce (`TargetRangeCalculator`); le barre lo mostrano con tacche su una scala 0–150%, senza semaforo, nell'ordine Kcal, Carboidrati, Proteine, Fibre, Grassi. Piano 2026-12-30-scheda-energetica-progressi |
 
 Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti di pacchetti, struttura delle cartelle, migrazione alle linee guida): non ricostruite una per una, Da verificare.
 
@@ -261,8 +263,9 @@ Regole che valgono:
 | `DeviceTokens` | `Id`, `UserId`, `Name`, `TokenHash` (32 byte), `CreatedAt`, `LastUsedAt`, `RevokedAt` | `UQ_DeviceTokens_TokenHash`; indice su `UserId`; cancellazione a cascata con l'utente; al massimo 10 token attivi per utente |
 | `FoodIssues` | `Id`, `FoodId`, `Code`, `NutrientId`, `Severity`, `Source`, `BatchId`, `ResolvedAt` | unico filtrato su `(FoodId, Code, NutrientId)` per i problemi aperti |
 | `Supermarkets` | `Id`, `Name` | `UQ_Supermarkets_Name` con collation `CI_AI` |
-| `NutritionalTargets` | `UserId`, kcal e macro, `Source` (`Manual`/`Card`), `SourceCardId` | `UQ_NutritionalTargets_UserId` (un valore per utente); FK `SourceCardId` senza `SET NULL` (più percorsi di cascata verso `AspNetUsers`, errore 1785) |
+| `NutritionalTargets` | `UserId`, `ValidFrom`, kcal, macro e fibre, `IdealWeightKg`, `Source` (`Manual`/`Card`/`Energy`), `SourceCardId`, `SourceEnergyCardId` | unico su `(UserId, ValidFrom)`; FK `SourceCardId` senza `SET NULL` (più percorsi di cascata verso `AspNetUsers`, errore 1785) |
 | `UserProfileEntries`, `SciaudoneCards` | misurazioni dell'utente e scheda calcolata (`IdealWeightKg`, `WeightKg` facoltativo, `CarbsResidualG`, `FormulaVersion`) | `UQ_SciaudoneCards_ProfileEntryId` |
+| `EnergyCards` | dati di partenza e risultati congelati della scheda energetica, `Pace`, `DeficitPct`, `FormulaVersion` | nessun unico su `ProfileEntryId`: un cambio di ritmo crea un'altra scheda sulla stessa misurazione |
 | Cataloghi: `Brands`, `Categories`, `Nutrients`, `UnitsOfMeasures`, `UnitConversions`, `FoodCategory`, `FoodSupermarket` | chiavi e relazioni dei cataloghi | `UQ` su coppia di unità in `UnitConversions` |
 | `NutrientExtractionCache` | hash immagine, provider, risultato, `CreatedAt` | pulita da `CacheCleanupService` |
 | Viste | `vw_DiaryDailyTotals`, `Foods_Dashboard`, `Recipes_Dashboard` | `vw_DiaryDailyTotals` somma gli snapshot di `DiaryEntryNutrients` (voci non cancellate); le griglie sono calcolate al volo |
@@ -272,7 +275,7 @@ erDiagram
     ApplicationUser ||--o{ FoodDiaryEntry : "UserId"
     ApplicationUser ||--o{ DeviceToken : "UserId"
     ApplicationUser ||--o{ DailySimulation : "UserId"
-    ApplicationUser ||--o| NutritionalTarget : "UserId"
+    ApplicationUser ||--o{ NutritionalTarget : "UserId"
     Brand ||--o{ Food : "BrandId"
     UnitOfMeasure ||--o{ Food : "UnitOfMeasureId"
     Food ||--o{ FoodNutrient : "FoodId"
@@ -331,10 +334,10 @@ Note su stati e cancellazione:
 | Gli errori `400` del diario sono mostrati col testo generico | L'utente non vede il motivo preciso del rifiuto | Fase 2: mostrare il `detail` dell'errore |
 | Le misure di una ricetta sono in grammi fissi anche se cambia il peso finale | Dopo una modifica del peso cotto "1 fetta = 120 g" può non corrispondere più | Aggiornare le misure a mano; avviso previsto in fase 2 |
 | Il calcolo sul peso ideale non corregge le schede storiche | Le schede con `FormulaVersion` 1 e 2 restano calcolate sul peso attuale; solo le misurazioni nuove usano la versione 3 | Registrare una nuova misurazione per avere la scheda sul peso ideale |
-| Una misurazione senza peso ideale o altezza non genera la scheda | La pagina profilo non mostra scheda né obiettivo per quella misurazione | Compilare entrambi i campi nella misurazione |
+| Senza misurazione completa o data di nascita la scheda energetica non si calcola | La pagina profilo elenca i dati mancanti | Completare la misurazione e la data di nascita |
 | Le misure non sono sincronizzate su Android | L'app non mostra né usa le misure; vede le voci con i grammi risolti | Fase 2 (app Android) |
 | Nessun tool MCP per aggiungere misure a una ricetta | Le misure di una ricetta si creano solo dalla web app | Aggiungerle dalla pagina della ricetta |
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.6 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: decisioni D28-D30 (scheda sul peso ideale, obiettivo dalla scheda, analisi del diario), tabelle NutritionalTargets e SciaudoneCards, 22 gruppi di endpoint*
+*Revisione v1.7 — 2026-12-30 11:54 — claude-opus-5-6 — decisioni D31-D32 (scheda energetica, obiettivo storicizzato con fibre e range), tabella EnergyCards*

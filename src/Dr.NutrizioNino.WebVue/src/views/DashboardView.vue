@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NCard } from 'naive-ui'
 import RecentDaysCard from '@/components/Dashboard/RecentDaysCard.vue'
+import WeightCard from '@/components/Dashboard/WeightCard.vue'
 import WeeklyKcalChart from '@/components/Dashboard/WeeklyKcalChart.vue'
 import DaySummaryCard from '@/components/Diary/DaySummaryCard.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
@@ -55,7 +56,7 @@ onMounted(loadDays)
     <LoadingState v-else-if="isLoading" />
 
     <template v-else>
-      <DaySummaryCard v-if="todaySummary" title="Oggi" :summary="todaySummary" :target="target" />
+      <DaySummaryCard v-if="todaySummary" title="Oggi" :summary="todaySummary" />
       <n-card v-else size="medium">
         <EmptyState
           title="Oggi non hai ancora registrato nulla."
@@ -93,6 +94,7 @@ onMounted(loadDays)
 
       <div class="columns">
         <WeeklyKcalChart v-if="weekRecorded" :days="week" :kcal-target="kcalTarget" />
+        <WeightCard />
         <RecentDaysCard v-if="recentDays.length" :days="recentDays" />
         <n-card size="medium">
           <SectionHeader title="Ricette" subtitle="Consulta, crea o confronta le tue ricette" />

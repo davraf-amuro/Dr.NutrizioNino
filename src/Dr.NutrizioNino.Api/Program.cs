@@ -176,6 +176,7 @@ try
     builder.Services.AddScoped<AdminUserService>();
     builder.Services.AddScoped<UserProfileService>();
     builder.Services.AddScoped<SciaudoneCardService>();
+    builder.Services.AddScoped<EnergyCardService>();
     builder.Services.AddScoped<DailySimulationService>();
     builder.Services.AddScoped<DailySimulationSectionService>();
     builder.Services.AddScoped<NutritionalTargetService>();
@@ -189,6 +190,9 @@ try
     // Validatori degli input esterni
     builder.Services.AddScoped<IValidator<CompareRecipesRequest>, CompareRecipesRequestValidator>();
     builder.Services.AddScoped<IValidator<AddProfileEntryRequest>, AddProfileEntryRequestValidator>();
+    builder.Services.AddScoped<IValidator<UpdateBirthdateRequest>, UpdateBirthdateRequestValidator>();
+    builder.Services.AddScoped<IValidator<AddWeightRequest>, AddWeightRequestValidator>();
+    builder.Services.AddScoped<IValidator<SetEnergyPaceRequest>, SetEnergyPaceRequestValidator>();
     builder.Services.AddScoped<IValidator<SetNutritionalTargetDto>, SetNutritionalTargetDtoValidator>();
     builder.Services.AddScoped<IValidator<FoodDashboardFilter>, FoodDashboardFilterValidator>();
     builder.Services.AddScoped<IValidator<RecipeDashboardFilter>, RecipeDashboardFilterValidator>();

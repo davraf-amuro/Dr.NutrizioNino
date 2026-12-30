@@ -60,17 +60,16 @@
       </n-table>
     </div>
 
-    <n-card v-if="tallies.length" size="small" title="Rispetto all'obiettivo impostato">
+    <n-card v-if="tallies.length" size="small" title="Rispetto al range dell'obiettivo">
       <ul class="cmp__tallies">
         <li v-for="t in tallies" :key="t.name">
           <n-text strong>{{ t.name }}</n-text>: {{ t.tally.within }} dentro, {{ t.tally.below }} sotto,
-          {{ t.tally.above }} sopra (su {{ t.tally.evaluated }} giorni; fascia di tolleranza
-          ±{{ TARGET_BAND * 100 }}%)
+          {{ t.tally.above }} sopra (su {{ t.tally.evaluated }} giorni)
         </li>
       </ul>
     </n-card>
     <n-text v-else depth="3">
-      Obiettivo non impostato: il confronto con l'obiettivo non è disponibile.
+      {{ noTallyText }}
     </n-text>
 
     <n-card size="small" title="Andamento per giorno">
@@ -104,14 +103,14 @@ import {
 } from 'chart.js'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { Bar } from 'vue-chartjs'
-import { chartAxisColors } from '@/core/theme/chartTheme'
+import { ALL_BARS, DAY_MACROS, ENERGY_BAR } from '@/components/Diary/dayMacros'
+import { chartAxisColors, dailyTargetLines } from '@/core/theme/chartTheme'
 import { macroColor } from '@/core/theme/macros'
+import { todayKey } from '@/core/utils/dayKey'
 import type { DiaryAnalysisDto } from '@/Interfaces/diary/DiaryAnalysisDto'
 import {
-  NUTRIENT_NAMES,
-  TARGET_BAND,
   buildComparisonDays,
-  classifyAgainstTarget,
+  classifyAgainstRange,
   daysForStats,
   formatNumber,
   nutrientIdByName,
@@ -136,51 +135,49 @@ const emptyDays = computed(() => days.value.filter((d) => d.empty))
 const incompleteDays = computed(() => days.value.filter((d) => d.incomplete))
 const statDays = computed(() => daysForStats(days.value, excludeIncomplete.value))
 const chartDays = computed(() => days.value.filter((d) => !d.empty))
+const concludedDays = computed(() => chartDays.value.filter((d) => d.day < todayKey()))
 
 const statsOf = (nutrientId: string) => statsForNutrient(statDays.value, nutrientId)
 
-const targetOf = (name: string): number | null => {
-  const key = targetKeyForName(name)
-  return key ? (props.analysis.target?.[key] ?? null) : null
-}
-
 const cellStatus = (name: string, d: ComparisonDay): TargetStatus | null => {
   const id = nutrientIdByName(props.analysis.nutrients, name)
-  return id ? classifyAgainstTarget(d.values[id] ?? 0, targetOf(name)) : null
+  const key = targetKeyForName(name)
+  if (!id || !key) return null
+  const status = classifyAgainstRange(d.values[id] ?? 0, d.target?.ranges[key])
+  // Oggi è ancora in corso: essere sotto è normale
+  return status === 'below' && d.day >= todayKey() ? null : status
 }
 
 const shortStatus = (status: TargetStatus): string =>
   ({ within: 'dentro', below: 'sotto', above: 'sopra' })[status]
 
 const tallies = computed(() =>
-  [NUTRIENT_NAMES.energy, NUTRIENT_NAMES.protein, NUTRIENT_NAMES.carbs, NUTRIENT_NAMES.fat].flatMap(
-    (name) => {
-      const id = nutrientIdByName(props.analysis.nutrients, name)
-      if (!id) return []
-      const tally = tallyAgainstTarget(chartDays.value, id, targetOf(name))
-      return tally ? [{ name, tally }] : []
-    }
-  )
+  ALL_BARS.flatMap(({ name, key }) => {
+    const id = nutrientIdByName(props.analysis.nutrients, name)
+    if (!id) return []
+    const tally = tallyAgainstTarget(concludedDays.value, id, key)
+    return tally ? [{ name, tally }] : []
+  })
 )
 
-const MACRO_SERIES = [
-  { name: NUTRIENT_NAMES.protein, label: 'Proteine (g)', macro: 'protein' },
-  { name: NUTRIENT_NAMES.carbs, label: 'Carboidrati (g)', macro: 'carbs' },
-  { name: NUTRIENT_NAMES.fat, label: 'Grassi (g)', macro: 'fat' }
-] as const
+const noTallyText = computed(() =>
+  chartDays.value.some((d) => d.target)
+    ? "Nessuno dei giorni conclusi ha un obiettivo o voci con cui fare il confronto."
+    : "Obiettivo non impostato: il confronto con l'obiettivo non è disponibile."
+)
 
 const chartData = computed(() => {
   const labels = chartDays.value.map((d) => shortDayLabel(d.day))
   const series =
     metric.value === 'kcal'
-      ? [{ name: NUTRIENT_NAMES.energy, label: 'Energia (kcal)', macro: 'energy' } as const]
-      : MACRO_SERIES
+      ? [ENERGY_BAR]
+      : DAY_MACROS
   return {
     labels,
     datasets: series.map((s) => {
       const id = nutrientIdByName(props.analysis.nutrients, s.name)
       return {
-        label: s.label,
+        label: `${s.label} (${s.unit})`,
         backgroundColor: macroColor(s.macro),
         borderRadius: 4,
         data: chartDays.value.map((d) => (id ? (d.values[id] ?? 0) : 0))
@@ -189,22 +186,12 @@ const chartData = computed(() => {
   }
 })
 
-// Linea dell'obiettivo kcal sull'intero grafico (solo nella vista Energia)
-const annotations = computed(() => {
-  const kcalTarget = props.analysis.target?.kcal
-  if (metric.value !== 'kcal' || !kcalTarget) return {}
-  return {
-    target: {
-      type: 'line' as const,
-      yMin: kcalTarget,
-      yMax: kcalTarget,
-      borderColor: chartAxisColors.value.target,
-      borderWidth: 2,
-      borderDash: [4, 3],
-      label: { display: true, content: 'Obiettivo impostato', position: 'end' as const }
-    }
-  }
-})
+// Obiettivo kcal di ciascun giorno (solo nella vista Energia)
+const annotations = computed(() =>
+  metric.value === 'kcal'
+    ? dailyTargetLines(chartDays.value.map((d) => d.target?.kcal ?? null), chartAxisColors.value.target)
+    : {}
+)
 
 const chartOptions = computed(() => ({
   responsive: true,
@@ -230,7 +217,7 @@ const chartOptions = computed(() => ({
 
 const chartAriaLabel = computed(
   () =>
-    `Grafico a barre per giorno, ${metric.value === 'kcal' ? 'energia in kcal' : 'proteine, carboidrati e grassi in grammi'}: ` +
+    `Grafico a barre per giorno, ${metric.value === 'kcal' ? 'energia in kcal' : 'carboidrati, proteine, fibre e grassi in grammi'}: ` +
     chartDays.value.map((d) => shortDayLabel(d.day)).join(', ')
 )
 </script>

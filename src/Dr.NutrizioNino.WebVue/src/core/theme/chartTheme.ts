@@ -24,3 +24,34 @@ export const chartAxisColors = computed(() => ({
   grid: themeTokens.value.panelLine,
   target: themeTokens.value.ink
 }))
+
+const TARGET_LINE_WIDTH = 2
+const TARGET_LINE_DASH = [6, 4]
+const HALF_CATEGORY = 0.5
+
+/**
+ * Obiettivo di ciascun giorno come tratto orizzontale sulla sua categoria (chartjs-plugin-annotation):
+ * con un obiettivo costante i tratti formano una linea unica.
+ */
+export const dailyTargetLines = (targets: (number | null)[], color: string) =>
+  Object.fromEntries(
+    targets.flatMap((value, index) =>
+      value
+        ? [
+            [
+              `target-${index}`,
+              {
+                type: 'line' as const,
+                xMin: index - HALF_CATEGORY,
+                xMax: index + HALF_CATEGORY,
+                yMin: value,
+                yMax: value,
+                borderColor: color,
+                borderWidth: TARGET_LINE_WIDTH,
+                borderDash: TARGET_LINE_DASH
+              }
+            ]
+          ]
+        : []
+    )
+  )
