@@ -7,13 +7,13 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.5.0`
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.6.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
 
 ## Stack Tecnologico
-- **Linguaggio Principale:** TypeScript ~5.9
+- **Linguaggio Principale:** TypeScript ~6.0
 - **Framework:** Vue 3.5
 - **Build tool:** Vite 8
 - **UI kit:** Naive UI 2.45
@@ -30,20 +30,20 @@ Intervalli dichiarati in `package.json`.
 
 | Pacchetto | Versione | Scopo |
 |-----------|----------|-------|
-| vue | ^3.5.46 | Framework UI |
-| vue-router | ^5.5.3 | Routing e navigation guard |
-| axios | ^1.21.1 | Client HTTP con interceptor JWT |
-| chart.js | ^4.6.2 | Grafici nutrienti |
+| vue | ^3.5.48 | Framework UI |
+| vue-router | ^5.7.7 | Routing e navigation guard |
+| axios | ^1.23.0 | Client HTTP con interceptor JWT |
+| chart.js | ^4.6.4 | Grafici nutrienti |
 | vue-chartjs | ^5.3.7 | Wrapper Vue per Chart.js |
 | chartjs-plugin-annotation | ^3.1.0 | Soglie e annotazioni sui grafici |
 | vue-draggable-plus | ^0.6.1 | Riordino drag & drop (nutrienti, sezioni) |
 | naive-ui | ^2.45.3 | Componenti UI (dichiarato tra le `devDependencies`) |
-| vite | ^8.4.0 | Dev server e build |
-| @vitejs/plugin-vue | ^6.0.11 | Plugin Vue per Vite |
-| typescript | ~5.9.3 | Tipizzazione statica |
-| vue-tsc | ^3.3.14 | Type-check dei componenti `.vue` |
-| eslint | ^10.15.0 | Lint |
-| prettier | ^3.10.1 | Formattazione |
+| vite | ^8.4.6 | Dev server e build |
+| @vitejs/plugin-vue | ^6.1.2 | Plugin Vue per Vite |
+| typescript | ~6.0.3 | Tipizzazione statica; la 7 non è ancora supportata da `typescript-eslint` |
+| vue-tsc | ^3.4.5 | Type-check dei componenti `.vue` |
+| eslint | ^10.17.0 | Lint |
+| prettier | ^3.10.3 | Formattazione |
 
 ## Struttura del codice
 
@@ -96,4 +96,4 @@ Il router ha 18 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pa
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.6 — 2026-12-30 15:42 — claude-sonnet-5-6 — tag v1.5.0, cartelle mancanti, dashboard, menu, griglie paginate*
+*Revisione v1.7 — 2026-12-30 16:56 — claude-opus-5-6 — pacchetti aggiornati*

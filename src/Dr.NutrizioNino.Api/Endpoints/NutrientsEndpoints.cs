@@ -82,9 +82,16 @@ public static class NutrientsEndpoints
             .Produces<NutrientInfo>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
-        group.MapPut("{id}", async (NutrientService service, Guid id, Nutrient nutrient, CancellationToken ct) =>
+        group.MapPut("{id}", async (NutrientService service, Guid id, NutrientDto nutrient, CancellationToken ct) =>
         {
-            var result = await service.UpdateNutrientAsync(nutrient, ct);
+            var result = await service.UpdateNutrientAsync(new Nutrient
+            {
+                Id = nutrient.Id,
+                Name = nutrient.Name,
+                PositionOrder = nutrient.PositionOrder,
+                DefaultUnitOfMeasureId = nutrient.DefaultUnitOfMeasureId,
+                DefaultQuantity = nutrient.DefaultQuantity,
+            }, ct);
             return result switch
             {
                 NutrientOperationResult.Success => Results.Ok(),
@@ -105,10 +112,11 @@ public static class NutrientsEndpoints
             .AddEndpointFilter(async (context, next) =>
             {
                 var routeId = context.GetArgument<Guid>(1);
-                var nutrient = context.GetArgument<Nutrient>(2);
+                var nutrient = context.GetArgument<NutrientDto>(2);
                 if (nutrient.Id == Guid.Empty)
                 {
-                    nutrient.Id = routeId;
+                    nutrient = nutrient with { Id = routeId };
+                    context.Arguments[2] = nutrient;
                 }
 
                 if (nutrient.Id != routeId)

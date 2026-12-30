@@ -82,7 +82,7 @@ public static class BrandsEndpoints
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict)
             .RequireAuthorization();
 
-        group.MapPut("{id}", async (BrandService service, Guid id, Brand brand, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapPut("{id}", async (BrandService service, Guid id, BrandDto brand, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var ownerId = await service.GetOwnerIdAsync(id, ct);
             var callerId = user.GetUserId();
@@ -101,7 +101,7 @@ public static class BrandsEndpoints
                 });
             }
 
-            var updated = await service.UpdateBrandAsync(brand, ct);
+            var updated = await service.UpdateBrandAsync(new Brand { Id = brand.Id, Name = brand.Name }, ct);
             return updated
                 ? Results.Ok()
                 : TypedResults.Problem(new ProblemDetails
@@ -114,10 +114,11 @@ public static class BrandsEndpoints
             .AddEndpointFilter(async (context, next) =>
             {
                 var routeId = context.GetArgument<Guid>(1);
-                var brand = context.GetArgument<Brand>(2);
+                var brand = context.GetArgument<BrandDto>(2);
                 if (brand.Id == Guid.Empty)
                 {
-                    brand.Id = routeId;
+                    brand = brand with { Id = routeId };
+                    context.Arguments[2] = brand;
                 }
 
                 if (brand.Id != routeId)

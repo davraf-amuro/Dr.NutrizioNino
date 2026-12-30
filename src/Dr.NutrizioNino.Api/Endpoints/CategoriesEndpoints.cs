@@ -75,7 +75,7 @@ public static class CategoriesEndpoints
             .Produces<CategoryDto>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
-        group.MapPut("{id}", async (CategoryService service, Guid id, Category category, CancellationToken ct) =>
+        group.MapPut("{id}", async (CategoryService service, Guid id, CategoryDto category, CancellationToken ct) =>
         {
             if (await service.IsCategoryNameTakenAsync(category.Name, excludeId: category.Id, ct: ct))
             {
@@ -87,7 +87,7 @@ public static class CategoriesEndpoints
                 });
             }
 
-            var updated = await service.UpdateCategoryAsync(category, ct);
+            var updated = await service.UpdateCategoryAsync(new Category { Id = category.Id, Name = category.Name }, ct);
             return updated
                 ? Results.Ok()
                 : TypedResults.Problem(new ProblemDetails
@@ -100,10 +100,11 @@ public static class CategoriesEndpoints
             .AddEndpointFilter(async (context, next) =>
             {
                 var routeId = context.GetArgument<Guid>(1);
-                var category = context.GetArgument<Category>(2);
+                var category = context.GetArgument<CategoryDto>(2);
                 if (category.Id == Guid.Empty)
                 {
-                    category.Id = routeId;
+                    category = category with { Id = routeId };
+                    context.Arguments[2] = category;
                 }
 
                 if (category.Id != routeId)

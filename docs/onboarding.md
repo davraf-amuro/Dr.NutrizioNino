@@ -13,22 +13,22 @@ Backend Minimal API .NET 11, frontend SPA Vue 3, database SQL Server 2025, API e
 | .NET | 11 (`net11.0`) | Standard di progetto; SDK `11.0.100` in `global.json`, `rollForward: latestMajor` |
 | C# | 15 | Default del compilatore su `net11.0`: `LangVersion` non è impostata in `Directory.Build.props`, che attiva `Nullable` e `ImplicitUsings` |
 | ASP.NET Core Minimal API | 11 | Nessun Controller: gli endpoint sono extension method in `Endpoints/` |
-| EF Core | 11.0.0 (`SqlServer`) | Accesso dati; registrato come `AddDbContextFactory` |
-| ASP.NET Core Identity | 11.0.0 | Utenti e ruoli; `ApplicationUser` con chiave `Guid` |
-| JWT Bearer | 11.0.0 | Autenticazione stateless degli utenti |
+| EF Core | 11.0.1 (`SqlServer`) | Accesso dati; registrato come `AddDbContextFactory` |
+| ASP.NET Core Identity | 11.0.1 | Utenti e ruoli; `ApplicationUser` con chiave `Guid` |
+| JWT Bearer | 11.0.1 | Autenticazione stateless degli utenti |
 | Asp.Versioning | 10.2.x | Versionamento via URL segment (`api/v1/...`) |
-| Scalar | 3.4.1 | UI di documentazione API, esposta solo in Development |
-| Serilog | 11.0.0 | Logging strutturato su console e file |
-| TinyHelpers.AspNetCore | 4.2.19 | `ProblemDetails` di default e transformer OpenAPI |
-| ModelContextProtocol.AspNetCore | 2.4.0 | Server MCP su HTTP stateless, endpoint `/mcp` |
+| Scalar | 3.6.0 | UI di documentazione API, esposta solo in Development |
+| Serilog | 11.0.1 | Logging strutturato su console e file |
+| TinyHelpers.AspNetCore | 4.2.20 | `ProblemDetails` di default e transformer OpenAPI |
+| ModelContextProtocol.AspNetCore | 2.5.0 | Server MCP su HTTP stateless, endpoint `/mcp` |
 | SQL Server | 2025 | Database `DrNutrizioNino`, in locale sull'host Windows |
 | Vue | 3.5 | Frontend SPA, Composition API |
-| TypeScript | ~5.9 | Tipizzazione allineata ai DTO backend |
+| TypeScript | ~6.0 | Tipizzazione allineata ai DTO backend |
 | Vite | 8 | Dev server e build frontend |
 | Naive UI | 2.45 | Libreria componenti |
 | Chart.js + vue-chartjs | 4.6 / 5.3 | Grafici nutrienti, con `chartjs-plugin-annotation` per le soglie |
-| Axios | 1.21 | Client HTTP con interceptor JWT |
-| Kotlin + Jetpack Compose | 2.4.21 / BOM 2026.11.01 | App Android 1.3.0 in `src/Dr.NutrizioNino.Android`; Room 2.8.5 e WorkManager 2.12.0 per database locale e sincronizzazione (dettagli nella [card](card-Dr.NutrizioNino.Android.md)) |
+| Axios | 1.23 | Client HTTP con interceptor JWT |
+| Kotlin + Jetpack Compose | 2.5.0 / BOM 2026.12.00 | App Android 1.3.0 in `src/Dr.NutrizioNino.Android`; Room 2.8.5 e WorkManager 2.12.0 per database locale e sincronizzazione (dettagli nella [card](card-Dr.NutrizioNino.Android.md)) |
 | xUnit | 2.9.3 | Test in `test/Dr.NutrizioNino.Api.IntegrationTest` |
 | Docker | — | Due container: `api` (immagine aspnet) e `fe` (nginx), da `docker-compose.yml` |
 
@@ -181,7 +181,7 @@ Dr.NutrizioNino/
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 365 casi da 203 metodi xUnit (158 `Fact`, 45 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, data di nascita, pesata, ritmo, estrazione Vision), scheda energetica, range e previsione, bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 366 casi da 204 metodi xUnit (159 `Fact`, 45 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, data di nascita, pesata, ritmo, estrazione Vision), scheda energetica, range e previsione, bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
 | `src/Dr.NutrizioNino.Android/app/src/test/` | 50 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
@@ -238,7 +238,7 @@ La copertura dei validatori sui singoli endpoint (alcuni controlli restano inlin
 
 **Evoluzione dello schema database.** Il progetto non usa le migration EF Core. Gli script SQL stanno in `schema-migrations/` (nome `AAAA-MM-GG_descrizione.sql`) e si applicano con `sqlcmd` sul database prima di avviare il codice che li richiede. Gli ultimi: `2026-12-01_food-issues-and-diary.sql` (tabelle `FoodIssues` e `FoodDiaryEntries`, vista `vw_DiaryDailyTotals`), `2026-12-02_recipe-usage-index.sql` (indice sull'uso delle ricette), `2026-12-04_android-sync.sql` (`UpdatedAt` e `IsDeleted` su alimenti, ricette e diario, tabella `DeviceTokens`), `2026-12-05_section-start-time.sql` (orario di inizio delle sezioni), `2026-12-05_section-start-time-unique.sql` (indice univoco filtrato su quell'orario), `2026-12-06_recipe-cooked-weight.sql` (peso cotto delle ricette), `2026-12-10_portion-measures-diary-snapshot.sql` (misure casalinghe e snapshot dei nutrienti del diario), `2026-12-29_sciaudone-weight-nullable.sql` (peso attuale facoltativo nelle schede), `2026-12-29_target-source-formula-version.sql` (`Source` e `SourceCardId` dell'obiettivo, `CarbsResidualG` e `FormulaVersion` della scheda), `2026-12-30_energy-cards.sql` (tabella `EnergyCards` e `SourceEnergyCardId` dell'obiettivo) e `2026-12-30_target-history-fiber.sql` (storico dell'obiettivo con `ValidFrom`, `FiberTarget` e `IdealWeightKg`). `docs/migrations/` contiene due script storici.
 
-**Rilasci.** Ultimo tag: `v1.5.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
+**Rilasci.** Ultimo tag: `v1.6.0`. L'app Android ha versione propria (`versionName` 1.3.0, `versionCode` 2 in `app/build.gradle.kts`): si compila e si installa a mano, non è pubblicata su store.
 
 ## 7. Dati sensibili e configurazione locale
 
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.10 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, healthcheck corretto, conteggio test*
+*Revisione v2.11 — 2026-12-30 16:56 — claude-opus-5-6 — pacchetti aggiornati*

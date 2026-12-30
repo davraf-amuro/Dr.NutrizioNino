@@ -21,7 +21,7 @@ Il gruppo è mappato da due file sulla stessa route base. `NutrientsEndpoints.cs
 | `DrRepository` (`Infrastructure/DrRepository.Nutrients.cs`, `DrRepository.NutrientAlias.cs`) | Accesso dati EF Core |
 | `Nutrient`, `Nutrient.UnitOfMeasure`, `NutrientAlias` | Entità EF Core |
 | `NutrientExtensions` | Proiezione entità → DTO |
-| `NutrientInfo`, `CreateNutrientDto`, `NutrientReorderItem` | DTO (`NutrientInfo`: `Id`, `Name`, `PositionOrder`, `DefaultUnitOfMeasureId`, `DefaultQuantity`) |
+| `NutrientInfo`, `NutrientDto`, `CreateNutrientDto`, `NutrientReorderItem` | DTO (`NutrientInfo` e `NutrientDto`: `Id`, `Name`, `PositionOrder`, `DefaultUnitOfMeasureId`, `DefaultQuantity`) |
 
 `Nutrients.Name` è `NOT NULL` con lunghezza massima 50.
 
@@ -32,7 +32,7 @@ Il gruppo è mappato da due file sulla stessa route base. `NutrientsEndpoints.cs
 | GET | `/api/v1/nutrients` | anonimo | — | `200` `IList<NutrientInfo>` (ordinati per `PositionOrder` con 0 in fondo, poi per nome) · `404` se vuoto |
 | GET | `/api/v1/nutrients/{id}` | anonimo | — | `200` `NutrientInfo` · `404` |
 | POST | `/api/v1/nutrients` | JWT | `CreateNutrientDto { name, defaultUnitOfMeasureId, defaultQuantity }` | `200` `NutrientInfo` · `400` unità mancante o inesistente · `401` · `409` nome già presente |
-| PUT | `/api/v1/nutrients/{id}` | JWT | `Nutrient { id, name, ... }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome già presente |
+| PUT | `/api/v1/nutrients/{id}` | JWT | `NutrientDto { id, name, positionOrder, defaultUnitOfMeasureId, defaultQuantity }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome già presente |
 | PUT | `/api/v1/nutrients/reorder` | JWT, ruolo Admin | `IList<NutrientReorderItem { id, positionOrder }>` | `200` · `400` · `401` · `403` |
 | DELETE | `/api/v1/nutrients/{id}` | JWT | — | `200` · `401` · `404` · `409` nutriente in uso |
 | POST | `/api/v1/nutrients/aliases` | JWT | `{ aiName, nutrientId }` | `201` `Guid` dell'alias (anche se già esistente) · `400` · `401` · `404` · `429` |
@@ -96,4 +96,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.2 — 2026-12-05 19:55 — claude-sonnet-5-5 — limite di frequenza dichiarato come globale, non per utente*
+*Revisione v1.3 — 2026-12-30 16:56 — claude-opus-5-6 — `PUT`: il corpo è un DTO, stessi campi*

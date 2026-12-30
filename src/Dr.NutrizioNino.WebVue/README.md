@@ -1,6 +1,6 @@
 # Dr.NutrizioNino.WebVue
 
-Frontend SPA di Dr.NutrizioNino: Vue 3 (Composition API), TypeScript ~5.9, Vite 8 e Naive UI. Parla con l'API `Dr.NutrizioNino.Api` via HTTP con token JWT.
+Frontend SPA di Dr.NutrizioNino: Vue 3 (Composition API), TypeScript ~6.0, Vite 8 e Naive UI. Parla con l'API `Dr.NutrizioNino.Api` via HTTP con token JWT.
 
 Scheda di progetto: [`docs/card-Dr.NutrizioNino.WebVue.md`](../../docs/card-Dr.NutrizioNino.WebVue.md). Guida di ingresso: [`docs/onboarding.md`](../../docs/onboarding.md).
 
@@ -76,4 +76,4 @@ Il `Dockerfile` costruisce con `node:24-alpine` e serve i file statici con nginx
 
 ---
 
-*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — pagina iniziale /dashboard*
+*Revisione v1.4 — 2026-12-30 16:56 — claude-opus-5-6 — pacchetti aggiornati*

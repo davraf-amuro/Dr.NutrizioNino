@@ -16,7 +16,7 @@ Per installazione, avvio locale, struttura del codice e convenzioni: [`docs/onbo
 | `src/Dr.NutrizioNino.Models` | DTO condivisi |
 | `src/Dr.NutrizioNino.WebVue` | Frontend Vue 3 ([README del frontend](src/Dr.NutrizioNino.WebVue/README.md)) |
 | `src/Dr.NutrizioNino.Android` | App Android Kotlin/Compose offline-first, versione 1.3.0 ([README dell'app](src/Dr.NutrizioNino.Android/README.md)); progetto Gradle, fuori dalla solution .NET |
-| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (365 casi da 203 metodi: 158 `Fact` e 45 `Theory`, una riga di dati = un caso); quelli con `Category=Unit` (16 file) girano in CI, gli altri richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (366 casi da 204 metodi: 159 `Fact` e 45 `Theory`, una riga di dati = un caso); quelli con `Category=Unit` (16 file) girano in CI, gli altri richiedono un SQL Server raggiungibile |
 | `schema-migrations/` | Script SQL di evoluzione dello schema, applicati a mano con `sqlcmd` |
 | `briefs/` | Richieste dell'utente in Markdown, da cui nascono i piani |
 | `.ai/plans/` | Piani di lavoro |
@@ -44,7 +44,7 @@ Il workflow `.github/workflows/ci.yml` gira su push e pull request verso `master
 
 Gli altri test di integrazione e l'app Android non sono nel workflow: per i primi servirebbe un SQL Server raggiungibile. Altri workflow (CodeQL, pubblicazione NuGet): non presenti, in `.github/workflows/` c'è solo `ci.yml`.
 
-Ultimo tag: `v1.5.0`.
+Ultimo tag: `v1.6.0`.
 
 ## Documentazione
 
@@ -102,4 +102,4 @@ La cartella `docs/migrations/` contiene due script SQL storici (`001_separate_di
 
 ---
 
-*Revisione v2.8 — 2026-12-30 15:59 — claude-opus-5-6 — conteggio dei test*
+*Revisione v2.9 — 2026-12-30 16:56 — claude-opus-5-6 — conteggio dei test*
