@@ -29,7 +29,7 @@ Il gruppo `Categories` gestisce le categorie merceologiche associabili agli alim
 | GET | `/api/v1/categories` | anonimo | — | `200` `IList<CategoryDto>` · `404` se l'elenco è vuoto |
 | GET | `/api/v1/categories/{id}` | anonimo | — | `200` `CategoryDto` · `404` |
 | POST | `/api/v1/categories` | JWT | `CreateCategoryDto { name }` | `200` `CategoryDto` · `400` · `401` · `409` nome duplicato |
-| PUT | `/api/v1/categories/{id}` | JWT | `Category { id, name }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome duplicato |
+| PUT | `/api/v1/categories/{id}` | JWT | `CategoryDto { id, name }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome duplicato |
 | GET | `/api/v1/categories/{id}/is-in-use` | anonimo | — | `200` `bool` |
 | DELETE | `/api/v1/categories/{id}` | JWT | — | `200` · `401` · `404` · `409` in uso |
 
@@ -79,4 +79,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 16:56 — claude-opus-5-6 — `PUT`: il corpo è un DTO, stessi campi*

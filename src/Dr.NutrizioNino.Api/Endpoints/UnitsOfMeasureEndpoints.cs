@@ -80,9 +80,9 @@ public static class UnitsOfMeasureEndpoints
             .Produces<UnitOfMeasureDto>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
-        group.MapPut("{id}", async (UnitsOfMeasureService service, Guid id, UnitOfMeasure unitOfMeasure, CancellationToken ct) =>
+        group.MapPut("{id}", async (UnitsOfMeasureService service, Guid id, UnitOfMeasureDto unitOfMeasure, CancellationToken ct) =>
         {
-            var result = await service.UpdateUnitOfMeasureAsync(unitOfMeasure, ct);
+            var result = await service.UpdateUnitOfMeasureAsync(new UnitOfMeasure { Id = unitOfMeasure.Id, Name = unitOfMeasure.Name, Abbreviation = unitOfMeasure.Abbreviation }, ct);
             return result switch
             {
                 UomOperationResult.Success => Results.Ok(),
@@ -109,10 +109,11 @@ public static class UnitsOfMeasureEndpoints
             .AddEndpointFilter(async (context, next) =>
             {
                 var routeId = context.GetArgument<Guid>(1);
-                var unitOfMeasure = context.GetArgument<UnitOfMeasure>(2);
+                var unitOfMeasure = context.GetArgument<UnitOfMeasureDto>(2);
                 if (unitOfMeasure.Id == Guid.Empty)
                 {
-                    unitOfMeasure.Id = routeId;
+                    unitOfMeasure = unitOfMeasure with { Id = routeId };
+                    context.Arguments[2] = unitOfMeasure;
                 }
 
                 if (unitOfMeasure.Id != routeId)

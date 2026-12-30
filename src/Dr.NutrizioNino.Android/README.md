@@ -17,7 +17,7 @@ $env:JAVA_HOME = 'C:\Program Files\Android\openjdk\jdk-21.0.8'
 .\gradlew.bat assembleDebug testDebugUnitTest lint
 ```
 
-Versione dell'app: 1.3.0 (`versionCode` 2, `app/build.gradle.kts`). I test unitari sono 50 (regole di dominio e di sincronizzazione). L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Scheda tecnica dell'app: [`docs/card-Dr.NutrizioNino.Android.md`](../../docs/card-Dr.NutrizioNino.Android.md). Versioni: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.9.2 (wrapper), Compose BOM 2026.11.01, Room 2.8.5, WorkManager 2.12.0, OkHttp 5.5.1, Navigation Compose 2.10.2; minSdk 26, targetSdk 36; package `it.davraf.nutrizionino`. Lo schema Room è esportato in `app/schemas/` (versione 2: migrazione `MIGRATION_1_2` aggiunge `sections.startSeconds`).
+Versione dell'app: 1.3.0 (`versionCode` 2, `app/build.gradle.kts`). I test unitari sono 50 (regole di dominio e di sincronizzazione). L'APK è in `app/build/outputs/apk/debug/app-debug.apk`. Scheda tecnica dell'app: [`docs/card-Dr.NutrizioNino.Android.md`](../../docs/card-Dr.NutrizioNino.Android.md). Versioni: AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.16, Gradle 9.9.4 (wrapper), Compose BOM 2026.12.00, Room 2.8.5, WorkManager 2.12.0, OkHttp 5.5.1, Navigation Compose 2.10.2; minSdk 26, targetSdk 36; package `it.davraf.nutrizionino`. Lo schema Room è esportato in `app/schemas/` (versione 2: migrazione `MIGRATION_1_2` aggiunge `sections.startSeconds`).
 
 ## Installazione dell'APK
 

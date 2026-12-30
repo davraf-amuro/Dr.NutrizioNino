@@ -30,7 +30,7 @@ Colonne: `Name` `NOT NULL` max 50, `Abbreviation` `NOT NULL` max 5.
 | GET | `/api/v1/unitsOfMeasures` | anonimo | — | `200` `IList<UnitOfMeasureDto>` · `404` se l'elenco è vuoto |
 | GET | `/api/v1/unitsOfMeasures/{id}` | anonimo | — | `200` `UnitOfMeasureDto` · `404` |
 | POST | `/api/v1/unitsOfMeasures` | JWT | `CreateUnitOfMeasureDto { name, abbreviation }` | `200` `UnitOfMeasureDto` · `400` · `401` · `409` nome o abbreviazione già presenti |
-| PUT | `/api/v1/unitsOfMeasures/{id}` | JWT | `UnitOfMeasure { id, name, abbreviation }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` |
+| PUT | `/api/v1/unitsOfMeasures/{id}` | JWT | `UnitOfMeasureDto { id, name, abbreviation }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` |
 | DELETE | `/api/v1/unitsOfMeasures/{id}` | JWT | — | `200` · `401` · `404` · `409` unità in uso |
 
 Non esiste un endpoint `is-in-use` per le unità di misura. Gli errori sono `ProblemDetails`.
@@ -81,4 +81,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.3 — 2026-12-30 15:43 — claude-sonnet-5-6 — chi usa `UnitConversionService`, controllo di utilizzo nel diagramma della `DELETE`*
+*Revisione v1.4 — 2026-12-30 16:56 — claude-opus-5-6 — `PUT`: il corpo è un DTO, stessi campi*

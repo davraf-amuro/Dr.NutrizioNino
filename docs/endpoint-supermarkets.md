@@ -29,7 +29,7 @@ La colonna `Supermarkets.Name` è `NVARCHAR(50)` con collation `Latin1_General_C
 | GET | `/api/v1/supermarkets` | anonimo | — | `200` `IList<SupermarketDto>` (anche elenco vuoto: nessun `404`) |
 | GET | `/api/v1/supermarkets/{id}` | anonimo | — | `200` `SupermarketDto` · `404` |
 | POST | `/api/v1/supermarkets` | JWT | `CreateSupermarketDto { name }` | `200` `SupermarketDto` · `400` · `401` · `409` nome duplicato |
-| PUT | `/api/v1/supermarkets/{id}` | JWT | `Supermarket { id, name }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome duplicato |
+| PUT | `/api/v1/supermarkets/{id}` | JWT | `SupermarketDto { id, name }` | `200` · `400` id di route e body diversi · `401` · `404` · `409` nome duplicato |
 | GET | `/api/v1/supermarkets/{id}/is-in-use` | anonimo | — | `200` `bool` |
 | DELETE | `/api/v1/supermarkets/{id}` | JWT | — | `200` · `401` · `404` · `409` in uso |
 
@@ -79,4 +79,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 16:56 — claude-opus-5-6 — `PUT`: il corpo è un DTO, stessi campi*

@@ -10,7 +10,7 @@ Espone 22 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Minimal API (.NET 11)
 - **Pattern Architetturale:** Minimal API + Service + Repository + Scalar
-- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.5.0`
+- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.6.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -62,18 +62,19 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 | Asp.Versioning.Http | 10.2.3 | Versionamento API via URL segment |
 | Asp.Versioning.Mvc.ApiExplorer | 10.2.1 | Esposizione delle versioni a OpenAPI |
 | EfCore.SchemaCompare | 10.0.0 | Confronto modello EF ↔ schema database |
-| Microsoft.AspNetCore.Authentication.JwtBearer | 11.0.0 | Validazione token JWT |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 11.0.0 | Utenti, ruoli e password hashing |
-| Microsoft.AspNetCore.OpenApi | 11.0.0 | Generazione documento OpenAPI |
-| Microsoft.EntityFrameworkCore.Design | 11.0.0 | Tooling design-time EF Core |
-| Microsoft.EntityFrameworkCore.SqlServer | 11.0.0 | Provider SQL Server |
+| Microsoft.AspNetCore.Authentication.JwtBearer | 11.0.1 | Validazione token JWT |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 11.0.1 | Utenti, ruoli e password hashing |
+| Microsoft.AspNetCore.OpenApi | 11.0.1 | Generazione documento OpenAPI |
+| Microsoft.Bcl.Cryptography | 11.0.1 | Solo per sostituire la 10.0.2 transitiva, vulnerabile (GHSA-jhxf-6qff-p2jg) |
+| Microsoft.EntityFrameworkCore.Design | 11.0.1 | Tooling design-time EF Core |
+| Microsoft.EntityFrameworkCore.SqlServer | 11.0.1 | Provider SQL Server |
 | Microsoft.VisualStudio.Azure.Containers.Tools.Targets | 1.23.0 | Supporto build container da Visual Studio |
-| ModelContextProtocol.AspNetCore | 2.4.0 | Server MCP su HTTP stateless (`/mcp`) |
-| Scalar.AspNetCore | 3.4.1 | UI interattiva di documentazione API |
-| Serilog.AspNetCore | 11.0.0 | Logging strutturato |
-| Serilog.Sinks.Console | 6.1.1 | Sink console |
-| Serilog.Sinks.File | 7.0.0 | Sink file con rolling giornaliero |
-| Tinyhelpers.AspNetCore | 4.2.19 | ProblemDetails di default, transformer OpenAPI |
+| ModelContextProtocol.AspNetCore | 2.5.0 | Server MCP su HTTP stateless (`/mcp`) |
+| Scalar.AspNetCore | 3.6.0 | UI interattiva di documentazione API |
+| Serilog.AspNetCore | 11.0.1 | Logging strutturato |
+| Serilog.Sinks.Console | 6.1.2 | Sink console |
+| Serilog.Sinks.File | 8.0.0 | Sink file con rolling giornaliero |
+| Tinyhelpers.AspNetCore | 4.2.20 | ProblemDetails di default, transformer OpenAPI |
 
 ## Database
 | Connection String Key | Nome Database | Tipo | Server/Host | Username | Provider/ORM |
@@ -125,4 +126,4 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi; controlla solo il codice 200; il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato
 
 ---
-*Revisione v1.8 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, healthcheck corretto*
+*Revisione v1.9 — 2026-12-30 16:56 — claude-opus-5-6 — pacchetti aggiornati*

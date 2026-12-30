@@ -29,7 +29,7 @@ Le marche hanno un `OwnerId` opzionale. Se è valorizzato e diverso dal chiamant
 | GET | `/api/v1/brands` | anonimo | — | `200` `IList<BrandListItem>` (`IsOwner` vero solo se il chiamante è autenticato e proprietario) · `404` se l'elenco è vuoto |
 | GET | `/api/v1/brands/{id}` | anonimo | — | `200` `BrandDto` · `404` |
 | POST | `/api/v1/brands` | JWT | `CreateBrandDto { name }` | `200` `BrandListItem` (con `IsOwner = true`) · `400` · `401` · `409` nome duplicato |
-| PUT | `/api/v1/brands/{id}` | JWT | `Brand { id, name, ... }` | `200` · `400` id di route e body diversi · `401` · `403` · `404` · `409` nome duplicato |
+| PUT | `/api/v1/brands/{id}` | JWT | `BrandDto { id, name }` | `200` · `400` id di route e body diversi · `401` · `403` · `404` · `409` nome duplicato |
 | GET | `/api/v1/brands/{id}/is-in-use` | anonimo | — | `200` `bool` |
 | DELETE | `/api/v1/brands/{id}` | JWT | — | `200` · `401` · `403` · `404` · `409` marca in uso |
 | POST | `/api/v1/brands/{id}/clone` | JWT | — | `201` `BrandDto` (nome `<originale> (copia)`, proprietario = chiamante) · `401` · `404` |
@@ -90,4 +90,4 @@ flowchart LR
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/Dr.NutrizioNino.Api.http`.
 
 ---
-*Revisione v1.3 — 2026-12-30 15:59 — claude-opus-5-6 — `/mcp` raggiungibile solo da questo PC*
+*Revisione v1.4 — 2026-12-30 16:56 — claude-opus-5-6 — `PUT`: il corpo è un DTO, stessi campi*

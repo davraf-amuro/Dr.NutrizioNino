@@ -67,7 +67,7 @@ public static class SupermarketsEndpoints
             .Produces<SupermarketDto>(StatusCodes.Status200OK)
             .ProducesDefaultProblem(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
-        group.MapPut("{id}", async (SupermarketService service, Guid id, Supermarket supermarket, CancellationToken ct) =>
+        group.MapPut("{id}", async (SupermarketService service, Guid id, SupermarketDto supermarket, CancellationToken ct) =>
         {
             if (await service.IsSupermarketNameTakenAsync(supermarket.Name, excludeId: supermarket.Id, ct: ct))
             {
@@ -79,7 +79,7 @@ public static class SupermarketsEndpoints
                 });
             }
 
-            var updated = await service.UpdateSupermarketAsync(supermarket, ct);
+            var updated = await service.UpdateSupermarketAsync(new Supermarket { Id = supermarket.Id, Name = supermarket.Name }, ct);
             return updated
                 ? Results.Ok()
                 : TypedResults.Problem(new ProblemDetails
@@ -92,10 +92,11 @@ public static class SupermarketsEndpoints
             .AddEndpointFilter(async (context, next) =>
             {
                 var routeId = context.GetArgument<Guid>(1);
-                var supermarket = context.GetArgument<Supermarket>(2);
+                var supermarket = context.GetArgument<SupermarketDto>(2);
                 if (supermarket.Id == Guid.Empty)
                 {
-                    supermarket.Id = routeId;
+                    supermarket = supermarket with { Id = routeId };
+                    context.Arguments[2] = supermarket;
                 }
 
                 if (supermarket.Id != routeId)

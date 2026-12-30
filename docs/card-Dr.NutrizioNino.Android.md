@@ -15,9 +15,9 @@ App Android nativa e offline-first di Dr.NutrizioNino: consulta gli alimenti, ti
 - **Contatto Supporto:**
 
 ## Stack Tecnologico
-- **Linguaggio Principale:** Kotlin 2.4.21
-- **Framework:** Jetpack Compose (Material 3, BOM 2026.11.01), Navigation Compose
-- **Build tool:** Gradle 9.9.2 (wrapper), Android Gradle Plugin 9.5.3, KSP 2.3.14
+- **Linguaggio Principale:** Kotlin 2.5.0
+- **Framework:** Jetpack Compose (Material 3, BOM 2026.12.00), Navigation Compose
+- **Build tool:** Gradle 9.9.4 (wrapper), Android Gradle Plugin 9.5.3, KSP 2.3.16
 - **Livelli API:** `minSdk` 26, `targetSdk` 36, `compileSdk` 37.1
 - **Java:** JDK 21 per la build, bytecode Java 17
 
@@ -38,7 +38,7 @@ Versioni da `gradle/libs.versions.toml`.
 | kotlinx-coroutines-android | 1.11.0 | Concorrenza |
 | androidx.security:security-crypto | 1.1.0 | Token del dispositivo cifrato (chiave nell'Android Keystore) |
 | androidx.navigation:navigation-compose | 2.10.2 | Navigazione tra schermate |
-| androidx.activity:activity-compose | 1.13.0 | Entry point Compose |
+| androidx.activity:activity-compose | 1.13.1 | Entry point Compose |
 | androidx.lifecycle (viewmodel-compose, runtime-compose) | 2.11.1 | ViewModel e stato |
 | junit, okhttp mockwebserver, kotlinx-coroutines-test | 4.13.2 / 5.5.1 / 1.11.0 | Test unitari |
 
@@ -97,4 +97,4 @@ Requisiti e passi completi: [README dell'app](../src/Dr.NutrizioNino.Android/REA
 - **Ambiente Produzione:** non pubblicato — l'APK di debug si installa a mano sul telefono; nessuna pubblicazione su store
 
 ---
-*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — voci di ricetta nel diario del telefono*
+*Revisione v1.3 — 2026-12-30 16:56 — claude-opus-5-6 — pacchetti aggiornati*
