@@ -56,6 +56,7 @@ public partial class DrNutrizioNinoContext(
         modelBuilder.ApplyConfiguration(new UserProfileEntryConfiguration());
         modelBuilder.ApplyConfiguration(new NutritionalTargetConfiguration());
         modelBuilder.ApplyConfiguration(new SciaudoneCardConfiguration());
+        modelBuilder.ApplyConfiguration(new EnergyCardConfiguration());
         modelBuilder.ApplyConfiguration(new FoodIssueConfiguration());
         modelBuilder.ApplyConfiguration(new FoodDiaryEntryConfiguration());
         modelBuilder.ApplyConfiguration(new DiaryDailyTotalConfiguration());

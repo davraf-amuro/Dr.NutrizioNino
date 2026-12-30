@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Asp.Versioning.Builder;
 using Dr.NutrizioNino.Api.Helpers;
 using Dr.NutrizioNino.Api.Services;
+using Dr.NutrizioNino.Api.Validators;
 using Dr.NutrizioNino.Models.Dto.Auth;
 using Microsoft.AspNetCore.Mvc;
 using TinyHelpers.AspNetCore.Extensions;
@@ -63,8 +64,15 @@ public static class AuthEndpoints
         .ProducesDefaultProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization();
 
-        group.MapPatch("me/birthdate", async (AuthService service, ClaimsPrincipal user, [FromBody] UpdateBirthdateRequest request) =>
+        group.MapPatch("me/birthdate", async (AuthService service, IValidator<UpdateBirthdateRequest> validator, ClaimsPrincipal user, [FromBody] UpdateBirthdateRequest request) =>
         {
+            // Valido il body prima di qualsiasi scrittura
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
             var userId = user.GetUserId();
             if (userId is null)
             {
@@ -76,7 +84,8 @@ public static class AuthEndpoints
         })
         .WithName("UpdateMyBirthdate")
         .WithSummary("Update my date of birth")
-        .WithDescription("Sets the date of birth of the caller. 404 when the user no longer exists. Requires JWT Bearer.")
+        .ProducesValidationProblem()
+        .WithDescription("Sets the date of birth of the caller. 400 when the age is not between 18 and 100. 404 when the user no longer exists. Requires JWT Bearer.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesDefaultProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization();

@@ -15,7 +15,7 @@ Il gruppo `Units Of Measures` gestisce l'anagrafica delle unità di misura usate
 |------------|----------------|
 | `UnitsOfMeasureEndpoints` | Mapping e risposte `ProblemDetails`; traduce `UomOperationResult` in codici HTTP |
 | `UnitsOfMeasureService` | Logica applicativa: duplicati di nome e abbreviazione, uso, CRUD |
-| `UnitConversionService` | Conversioni tra unità, usata dal calcolo nutrizionale (singleton, non è esposta da questo gruppo) |
+| `UnitConversionService` | Conversioni tra unità, usata dall'estrazione dei nutrienti da foto e dalle bozze MCP (singleton, non è esposta da questo gruppo) |
 | `DrRepository` (`Infrastructure/DrRepository.UnitsOfMeasures.cs`) | Accesso dati EF Core |
 | `UnitOfMeasure`, `UnitConversion` | Entità EF Core |
 | `UnitOfMeasureExtensions` | Proiezione entità → DTO |
@@ -68,7 +68,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[DELETE /unitsOfMeasures/id] --> C{Unità referenziata<br/>da alimenti o nutrienti di alimento}
+    A[DELETE /unitsOfMeasures/id] --> C{Unità referenziata da alimenti,<br/>nutrienti di alimento o come<br/>unità predefinita di un nutriente}
     C -- sì --> D[409 ProblemDetails]
     C -- no --> E[UnitsOfMeasureService → DrRepository]
     E --> F[(DrNutrizioNinoContext)]
@@ -81,4 +81,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.2 — 2026-12-10 21:48 — claude-sonnet-5-5 — le misure casalinghe per alimento e ricetta rimandano a `endpoint-measures.md`*
+*Revisione v1.3 — 2026-12-30 15:43 — claude-sonnet-5-6 — chi usa `UnitConversionService`, controllo di utilizzo nel diagramma della `DELETE`*

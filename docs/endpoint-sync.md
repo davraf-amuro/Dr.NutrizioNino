@@ -68,6 +68,14 @@ Contenuto dei pull:
 | `recipes` | Tutte le ricette di qualsiasi proprietario, con ingredienti e nutrienti calcolati dal server sul peso della ricetta |
 | `diary` | Solo il diario dell'utente del token |
 
+Campi di ogni elemento (`?` = può essere `null`):
+
+| Pull | Campi |
+|------|-------|
+| `foods` | `id`, `name`, `quantity`, `unitOfMeasureId`, `brandId?`, `barcode?`, `ownerId?`, `nutrients` (`nutrientId`, `quantity`, `unitOfMeasureId`), `updatedAt`, `isDeleted` |
+| `recipes` | `id`, `name`, `weightGrams`, `unitOfMeasureId`, `ownerId?`, `isNutritionStale`, `ingredients` (`foodId`, `quantityGrams`), `nutrients` (come in `foods`), `updatedAt`, `isDeleted` |
+| `diary` | `id`, `eatenAt`, `sectionId?`, `foodId?`, `foodName`, `grams`, `updatedAt`, `isDeleted`, `recipeId?`, `measureLabel?`, `measureQuantity?`, `kcal?` |
+
 **Campi opzionali del diario (pull).** Ogni voce di `SyncDiaryEntryDto` ha, oltre ai campi di base, quattro campi nuovi che valgono `null` quando non applicabili (un'app che non li conosce li ignora: `ignoreUnknownKeys`):
 
 | Campo | Contenuto |
@@ -234,4 +242,4 @@ Gli elementi si applicano in serie, nell'ordine ricevuto: l'esito di ciascuno di
 Per i casi d'uso fare riferimento a `src/Dr.NutrizioNino.Api/Sync.http`. I test automatici sono in `test/` (cerca `Sync`).
 
 ---
-*Revisione v1.2 — 2026-12-10 21:55 — claude-sonnet-5-5 — misura non valida: ricaduta sui grammi inviati, validati con gli stessi limiti, altrimenti `rejected`; snapshot scalato se la sorgente è cancellata*
+*Revisione v1.3 — 2026-12-30 15:43 — claude-sonnet-5-6 — campi degli elementi dei tre pull*

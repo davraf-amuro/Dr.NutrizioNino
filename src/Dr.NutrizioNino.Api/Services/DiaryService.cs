@@ -1,3 +1,4 @@
+using Dr.NutrizioNino.Api.Helpers;
 using Dr.NutrizioNino.Api.Infrastructure;
 using Dr.NutrizioNino.Api.Models;
 using Dr.NutrizioNino.Api.Validators;
@@ -209,16 +210,17 @@ public class DiaryService(
         var rows = await repository.GetDiaryTotalsAsync(userId, day, ct).ConfigureAwait(false);
         var totals = rows.Select(r => r with { Total = Math.Round(r.Total, FoodDraftCalculator.StoredDecimals) }).ToList();
 
-        return new DiaryTotalsDto(day, totals, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+        return new DiaryTotalsDto(day, totals, await GetTargetAsync(userId, day, ct).ConfigureAwait(false));
     }
 
-    private async Task<DiaryTargetDto?> GetTargetAsync(Guid userId, CancellationToken ct)
-    {
-        var target = await targets.GetAsync(userId, ct).ConfigureAwait(false);
-        return target is null
-            ? null
-            : new DiaryTargetDto(target.KcalTarget, target.CarbsTarget, target.ProteinTarget, target.FatTarget);
-    }
+    private async Task<DiaryTargetDto?> GetTargetAsync(Guid userId, DateOnly day, CancellationToken ct) =>
+        (await GetTargetsAsync(userId, [day], ct).ConfigureAwait(false)).GetValueOrDefault(day);
+
+    /// <summary>Obiettivo valido in ciascun giorno: cambiarlo oggi non tocca il confronto dei giorni passati.</summary>
+    private async Task<Dictionary<DateOnly, DiaryTargetDto>> GetTargetsAsync(Guid userId, IReadOnlyCollection<DateOnly> days, CancellationToken ct) =>
+        (await targets.GetForDaysAsync(userId, days, ct).ConfigureAwait(false)).ToDictionary(
+            t => t.Key,
+            t => new DiaryTargetDto(t.Value.KcalTarget, t.Value.CarbsTarget, t.Value.ProteinTarget, t.Value.FiberTarget, t.Value.FatTarget, t.Value.Ranges));
 
     /// <summary>
     /// Dashboard delle giornate: solo i giorni con voci non cancellate dell'utente, dal più recente, con conteggi e nutrienti chiave
@@ -232,6 +234,9 @@ public class DiaryService(
         var sumsByDay = aggregate.Sums
             .GroupBy(s => s.Day)
             .ToDictionary(g => g.Key, g => g.GroupBy(s => s.NutrientName).ToDictionary(n => n.Key, n => n.Sum(s => s.Total)));
+
+        var today = UserDay.Today(timeProvider);
+        var targetsByDay = await GetTargetsAsync(userId, [today, .. aggregate.Counts.Select(c => c.Day).Distinct()], ct).ConfigureAwait(false);
 
         // Una riga per (giorno, sezione): i pasti sono le righe del giorno, la voce senza sezione ne vale una
         var days = aggregate.Counts
@@ -251,12 +256,13 @@ public class DiaryService(
                     Total(totals, FoodDraftCalculator.NutrientNames.Fat),
                     Total(totals, FoodDraftCalculator.NutrientNames.Fibre),
                     Total(totals, FoodDraftCalculator.NutrientNames.Sugars),
-                    Total(totals, FoodDraftCalculator.NutrientNames.Salt));
+                    Total(totals, FoodDraftCalculator.NutrientNames.Salt),
+                    targetsByDay.GetValueOrDefault(g.Key));
             })
             .ToList();
 
         logger.LogDebug("Diary day summaries: {From}..{To} -> {DayCount} days", query.From, query.To, days.Count);
-        return new DiaryDaysDto(days, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+        return new DiaryDaysDto(days, targetsByDay.GetValueOrDefault(today));
     }
 
     /// <summary>
@@ -284,6 +290,9 @@ public class DiaryService(
                 .ToList();
         }
 
+        var today = UserDay.Today(timeProvider);
+        var targetsByDay = await GetTargetsAsync(userId, [today, .. requested], ct).ConfigureAwait(false);
+
         var days = requested.Select(day =>
         {
             var counts = countsByDay[day].ToList();
@@ -303,11 +312,11 @@ public class DiaryService(
             var totals = counts.Count == 0
                 ? []
                 : Values(counts.SelectMany(c => sums[(day, c.SectionId)]));
-            return new DiaryAnalysisDayDto(day, counts.Sum(c => c.EntryCount), counts.Sum(c => c.UnresolvedCount), sections, totals);
+            return new DiaryAnalysisDayDto(day, counts.Sum(c => c.EntryCount), counts.Sum(c => c.UnresolvedCount), sections, totals, targetsByDay.GetValueOrDefault(day));
         }).ToList();
 
         logger.LogDebug("Diary analysis: {DayCount} days requested, {NutrientCount} nutrients", requested.Count, nutrients.Count);
-        return new DiaryAnalysisDto(nutrients, await GetTargetAsync(userId, ct).ConfigureAwait(false), days);
+        return new DiaryAnalysisDto(nutrients, targetsByDay.GetValueOrDefault(today), days);
     }
 
     /// <summary>
@@ -325,7 +334,7 @@ public class DiaryService(
             .ToList();
 
         logger.LogDebug("Diary day detail: {Day} -> {EntryCount} entries, {NutrientCount} nutrients", day, entries.Count, nutrients.Count);
-        return new DiaryDayDetailDto(day, entries, nutrients, values, await GetTargetAsync(userId, ct).ConfigureAwait(false));
+        return new DiaryDayDetailDto(day, entries, nutrients, values, await GetTargetAsync(userId, day, ct).ConfigureAwait(false));
     }
 
     private static decimal Total(Dictionary<string, decimal> totals, string nutrientName) =>

@@ -21,6 +21,8 @@
           :label="p.label"
           :value="p.value"
           :target="p.target"
+          :range="p.range"
+          :in-progress="inProgress"
           :unit="p.unit"
           :macro="p.macro"
         />
@@ -188,11 +190,12 @@ import { RouterLink } from 'vue-router'
 import { NAlert, NButton, NCard, NSpace, NTag, NText, useDialog, useMessage } from 'naive-ui'
 import DiaryEntryForm from '@/components/Diary/DiaryEntryForm.vue'
 import DiaryUnresolvedList from '@/components/Diary/DiaryUnresolvedList.vue'
+import { ALL_BARS } from '@/components/Diary/dayMacros'
 import MacroProgress from '@/components/Diary/MacroProgress.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import MeasureInput from '@/components/Measures/MeasureInput.vue'
 import { macroCssColor, type MacroKey } from '@/core/theme/macros'
-import { formatDayLabel, timeKey } from '@/core/utils/dayKey'
+import { formatDayLabel, timeKey, todayKey } from '@/core/utils/dayKey'
 import { formatAmount } from '@/core/utils/formatMeasure'
 import { formatNutrient } from '@/core/utils/formatNutrient'
 import type {
@@ -203,9 +206,6 @@ import type {
 import { useDiary } from '@/modules/diary/composables/useDiary'
 import { useDiaryItems } from '@/modules/diary/composables/useDiaryItems'
 import {
-  GRAM_UNIT,
-  KCAL_UNIT,
-  NUTRIENT_NAMES,
   nutrientIdByName,
   targetKeyForName
 } from '@/modules/diary/diaryAnalysis'
@@ -251,6 +251,7 @@ const {
 const { items, foodOptions, loadItems } = useDiaryItems()
 
 const dayLabel = computed(() => formatDayLabel(day.value))
+const inProgress = computed(() => day.value >= todayKey())
 const hasTarget = computed(() => hasAnyTarget(target.value))
 const timeOf = (entry: DiaryEntryDto): string => timeKey(new Date(entry.eatenAt))
 
@@ -276,7 +277,7 @@ const totalOf = (nutrientId: string): number => dayNutrientTotal(valueMap.value,
 const percentOf = (name: string, nutrientId: string): number | null =>
   targetPercent(name, totalOf(nutrientId), target.value)
 const arrowOf = (name: string, nutrientId: string): string =>
-  targetArrow(name, totalOf(nutrientId), target.value)
+  targetArrow(name, totalOf(nutrientId), target.value, inProgress.value)
 
 // Colore del pallino accanto ai nutrienti con un macro associato
 const macroOf = (name: string): string | undefined => {
@@ -287,24 +288,17 @@ const macroOf = (name: string): string | undefined => {
 }
 
 // ── Barre di progresso sui totali del giorno ────────────────
-const progressItems = computed(() => {
-  const defs = [
-    { label: 'Kcal', name: NUTRIENT_NAMES.energy, key: 'kcal', unit: KCAL_UNIT, macro: 'energy' },
-    { label: 'Carboidrati', name: NUTRIENT_NAMES.carbs, key: 'carbs', unit: GRAM_UNIT, macro: 'carbs' },
-    { label: 'Proteine', name: NUTRIENT_NAMES.protein, key: 'protein', unit: GRAM_UNIT, macro: 'protein' },
-    { label: 'Grassi', name: NUTRIENT_NAMES.fat, key: 'fat', unit: GRAM_UNIT, macro: 'fat' }
-  ] as const
-  return defs.map((d) => {
-    const id = nutrientIdByName(nutrients.value, d.name)
+const progressItems = computed(() =>
+  ALL_BARS.map((bar) => {
+    const id = nutrientIdByName(nutrients.value, bar.name)
     return {
-      label: d.label,
-      macro: d.macro,
-      unit: d.unit,
+      ...bar,
       value: id ? totalOf(id) : 0,
-      target: target.value?.[d.key]
+      target: target.value?.[bar.key],
+      range: target.value?.ranges[bar.key]
     }
   })
-})
+)
 
 // ── Modifica inline ─────────────────────────────────────────
 const editingId = ref<string | null>(null)
@@ -414,7 +408,14 @@ onMounted(async () => {
 
 @media (min-width: 640px) {
   .progress-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Cinque barre su una riga solo dove il testo ci sta */
+@media (min-width: 1280px) {
+  .progress-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 

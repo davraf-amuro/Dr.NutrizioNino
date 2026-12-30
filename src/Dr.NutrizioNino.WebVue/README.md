@@ -47,12 +47,13 @@ Tutte le route richiedono il login, tranne `/login`. Le route sono in `src/route
 | Route | Pagina | Accesso |
 |-------|--------|---------|
 | `/login` | Accesso | Pubblica |
-| `/` | Reindirizza a `/foods` | Utente autenticato |
+| `/` | Reindirizza a `/dashboard` | Utente autenticato |
+| `/dashboard` | Dashboard: riepilogo di oggi, ultimi giorni, grafico delle kcal, pesata rapida | Utente autenticato |
 | `/diary`, `/diary/analysis` | Diario (giornate e dettaglio con barre degli obiettivi), analisi e confronto delle giornate | Utente autenticato |
 | `/foods`, `/recipes`, `/recipes/compare` | Alimenti, ricette, confronto ricette | Utente autenticato |
 | `/daily-simulations` | Simulazioni di giornata | Utente autenticato |
 | `/nutrients`, `/units`, `/brands`, `/supermarkets`, `/categories` | Cataloghi | Utente autenticato |
-| `/profile` | Profilo in due tab: Alimentazione (Misurazione → Scheda Sciaudone → Obiettivo) e Profilo e dispositivi | Utente autenticato |
+| `/profile` | Profilo in tre tab: Alimentazione (Misurazione → Scheda energetica → Obiettivo, con la scheda Sciaudone come confronto), Progressi (pesate e previsione) e Profilo e dispositivi (anche la data di nascita) | Utente autenticato |
 | `/food-issues` | Problemi sugli alimenti | Solo `Admin` |
 | `/section-configs` | Sezioni della simulazione | Solo `Admin` |
 | `/admin/users` | Gestione utenti | Solo `Admin` |
@@ -75,4 +76,4 @@ Il `Dockerfile` costruisce con `node:24-alpine` e serve i file statici con nginx
 
 ---
 
-*Revisione v1.1 — 2026-12-29 18:48 — claude-opus-5-5*
+*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — pagina iniziale /dashboard*

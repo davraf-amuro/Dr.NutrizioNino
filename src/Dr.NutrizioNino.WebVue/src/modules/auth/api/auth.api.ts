@@ -10,5 +10,8 @@ export const authApi = {
   me: () => apiClient.get<MeResponse>('/auth/me').then((r) => r.data),
 
   updateTheme: (theme: string) =>
-    apiClient.patch('/auth/me/theme', { theme })
+    apiClient.patch('/auth/me/theme', { theme }),
+
+  updateBirthdate: (dateOfBirth: string) =>
+    apiClient.patch('/auth/me/birthdate', { dateOfBirth })
 }

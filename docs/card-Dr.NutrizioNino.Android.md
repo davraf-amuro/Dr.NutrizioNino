@@ -60,7 +60,7 @@ Versioni da `gradle/libs.versions.toml`.
 |------|--------|
 | Alimenti | Sola lettura: ricerca per nome o marca, scheda con i nutrienti per 100 g/ml |
 | Ricette | Create dagli alimenti; "Modifica" salva sempre una nuova copia (nome univoco "(copia)", "(copia 2)", ...), i nutrienti li ricalcola il PC; limiti: peso totale al massimo 9999,99 g e al massimo 100 ingredienti; "Elimina dal telefono" per le ricette mai arrivate al PC (da inviare o rifiutate), eseguita fuori da un giro di sincronizzazione (`SyncEngine.exclusive`): se nel frattempo il PC l'ha ricevuta, non viene eliminata e l'app lo segnala; una ricetta rifiutata si può anche correggere e reinviare. Il peso cotto non è gestito dall'app |
-| Diario | Aggiungi, correggi, elimina (anche le voci del web); grammi da 0,1 a 5000 (`GramsRules`, limiti da `Config`); last-write-wins; voce provvisoria a testo libero se manca l'alimento |
+| Diario | Aggiungi, correggi, elimina (anche le voci del web); grammi da 0,1 a 5000 (`GramsRules`, limiti da `Config`); last-write-wins; voce provvisoria a testo libero se manca l'alimento; l'app non registra ricette, e le voci di ricetta registrate dal web compaiono come provvisorie e non entrano nel totale kcal (dedotto dal codice, non provato) |
 | Sezione del pasto | Dedotta dall'orario di inizio delle sezioni, con la stessa regola del server (`domain/SectionPicker.kt` e `Services/SectionClock.cs`) |
 | Visibilità | Tutti gli alimenti e tutte le ricette, anche privati di altri utenti; del diario solo quello dell'utente del token |
 | Sincronizzazione | Ordine: push diario, push ricette, pull lookups, alimenti, ricette, diario. Pull con `since` e cursore keyset `nextCursor`; `serverTime` della prima pagina diventa il `since` successivo a giro finito |
@@ -97,4 +97,4 @@ Requisiti e passi completi: [README dell'app](../src/Dr.NutrizioNino.Android/REA
 - **Ambiente Produzione:** non pubblicato — l'APK di debug si installa a mano sul telefono; nessuna pubblicazione su store
 
 ---
-*Revisione v1.1 — 2026-12-06 21:00 — claude-sonnet-5-5 — versione 1.3.0, elimina dal telefono, test, GramsRules*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — voci di ricetta nel diario del telefono*

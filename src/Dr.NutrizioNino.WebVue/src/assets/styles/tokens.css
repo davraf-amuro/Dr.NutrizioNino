@@ -34,6 +34,7 @@
   --c-nutri-energy: #0b7350;
   --c-nutri-carbs: #946200;
   --c-nutri-protein: #1f6fb2;
+  --c-nutri-fiber: #a8326e;
   --c-nutri-fat: #7a46b8;
   /* Serie dei grafici senza significato di macro (pasti) */
   --c-nutri-series-1: #177a80;
@@ -92,6 +93,7 @@
   --c-nutri-energy: #55d6a5;
   --c-nutri-carbs: #e9b44c;
   --c-nutri-protein: #55a9e8;
+  --c-nutri-fiber: #f08bb8;
   --c-nutri-fat: #b88be8;
   --c-nutri-series-1: #5cc4c9;
   --c-nutri-series-2: #e58f7b;
@@ -133,6 +135,7 @@
     --c-nutri-energy: #55d6a5;
     --c-nutri-carbs: #e9b44c;
     --c-nutri-protein: #55a9e8;
+    --c-nutri-fiber: #f08bb8;
     --c-nutri-fat: #b88be8;
     --c-nutri-series-1: #5cc4c9;
     --c-nutri-series-2: #e58f7b;

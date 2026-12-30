@@ -14,7 +14,7 @@ import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Toolt
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { Bar } from 'vue-chartjs'
 import SectionHeader from '@/components/shared/SectionHeader.vue'
-import { chartAxisColors } from '@/core/theme/chartTheme'
+import { chartAxisColors, dailyTargetLines } from '@/core/theme/chartTheme'
 import { macroColor } from '@/core/theme/macros'
 import type { WeekDay } from '@/modules/dashboard/composables/useDashboard'
 import { KCAL_UNIT, shortDayLabel } from '@/modules/diary/diaryAnalysis'
@@ -23,14 +23,13 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend, annota
 
 const BAR_RADIUS = 6
 const BAR_MAX_WIDTH = 48
-const TARGET_DASH = [6, 4]
 const HEADROOM = 1.1
 
 const props = defineProps<{ days: WeekDay[]; kcalTarget: number | null }>()
 
 const subtitle = computed(() =>
   props.kcalTarget
-    ? `Valori in ${KCAL_UNIT}; linea tratteggiata: obiettivo ${Math.round(props.kcalTarget)} ${KCAL_UNIT}`
+    ? `Valori in ${KCAL_UNIT}; linea tratteggiata: obiettivo (oggi ${Math.round(props.kcalTarget)} ${KCAL_UNIT})`
     : `Valori in ${KCAL_UNIT}`
 )
 
@@ -56,17 +55,8 @@ const chartData = computed(() => ({
 
 const chartOptions = computed(() => {
   const { text, grid, target } = chartAxisColors.value
-  const annotations: Record<string, object> = {}
-  if (props.kcalTarget) {
-    annotations.target = {
-      type: 'line',
-      yMin: props.kcalTarget,
-      yMax: props.kcalTarget,
-      borderColor: target,
-      borderWidth: 2,
-      borderDash: TARGET_DASH
-    }
-  }
+  const highestTarget = Math.max(0, ...props.days.map((d) => d.kcalTarget ?? 0))
+  const annotations = dailyTargetLines(props.days.map((d) => d.kcalTarget), target)
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -78,8 +68,8 @@ const chartOptions = computed(() => {
       x: { ticks: { color: text }, grid: { display: false } },
       y: {
         beginAtZero: true,
-        // La linea dell'obiettivo resta visibile anche se tutti i giorni sono sotto
-        suggestedMax: props.kcalTarget ? props.kcalTarget * HEADROOM : undefined,
+        // Le linee dell'obiettivo restano visibili anche se tutti i giorni sono sotto
+        suggestedMax: highestTarget ? highestTarget * HEADROOM : undefined,
         ticks: { color: text },
         grid: { color: grid }
       }

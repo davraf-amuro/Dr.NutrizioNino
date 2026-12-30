@@ -14,6 +14,8 @@ export interface WeekDay {
   day: string
   /** null = nessuna voce registrata: non equivale a 0 kcal */
   kcal: number | null
+  /** Obiettivo valido in quel giorno; null per i giorni passati senza voci, di cui non è noto */
+  kcalTarget: number | null
 }
 
 export interface RecentDay extends DiaryDaySummaryDto {
@@ -30,7 +32,8 @@ export const useDashboard = () => {
   const week = computed<WeekDay[]>(() =>
     Array.from({ length: DAYS_PER_WEEK_SHORTCUT }, (_, i) => {
       const day = shiftDayKey(today, i - (DAYS_PER_WEEK_SHORTCUT - 1))
-      return { day, kcal: sortedDays.value.find((d) => d.day === day)?.kcal ?? null }
+      const summary = sortedDays.value.find((d) => d.day === day)
+      return { day, kcal: summary?.kcal ?? null, kcalTarget: (day === today ? target.value : summary?.target)?.kcal ?? null }
     })
   )
 
@@ -41,7 +44,7 @@ export const useDashboard = () => {
   const withStatus = computed<RecentDay[]>(() =>
     sortedDays.value.map((d) => ({
       ...d,
-      incomplete: d.day !== today && isProbablyIncomplete(d.kcal, d.mealCount, target.value?.kcal)
+      incomplete: d.day !== today && isProbablyIncomplete(d.kcal, d.mealCount, d.target?.kcal)
     }))
   )
   const recentDays = computed(() => withStatus.value.slice(0, RECENT_DAYS))

@@ -13,7 +13,7 @@
           :key="value.label"
           class="sheet__value"
           :class="{ 'sheet__value--main': value.macro === 'energy' }"
-          :style="{ borderLeftColor: value.macro ? macroCssColor(value.macro) : undefined }"
+          :style="{ borderLeftColor: macroCssColor(value.macro) }"
         >
           <dt>{{ value.label }}</dt>
           <dd class="num">{{ formatNumber(value.amount) }} <small>{{ value.unit }}</small></dd>
@@ -36,7 +36,7 @@
 
       <n-popconfirm positive-text="Usa la scheda" negative-text="Annulla" @positive-click="emit('apply')">
         <template #trigger>
-          <n-button type="primary" ghost block :loading="applying">
+          <n-button secondary block :loading="applying">
             <template #icon><AppIcon name="target" :size="18" /></template>
             Usa la scheda come obiettivo
           </n-button>
@@ -101,8 +101,7 @@ const perKgNote = (value: number | null | undefined): string | undefined =>
 
 interface SheetValue {
   label: string
-  /** Assente per le fibre, che non sono un macro con colore proprio. */
-  macro?: MacroKey
+  macro: MacroKey
   amount: number
   unit: string
   note?: string
@@ -115,10 +114,10 @@ const values = computed<SheetValue[]>(() => {
   const fatShare = card.fatKcalShare == null ? '' : ` · ${Math.round(card.fatKcalShare * PERCENT)}% kcal`
   return [
     { label: 'Calorie', macro: 'energy', amount: card.kcal, unit: 'kcal', note: undefined },
+    { label: 'Carboidrati', macro: 'carbs', amount: carbsForTarget.value, unit: 'g', note: perKgNote(card.carbsGPerKg) },
     { label: 'Proteine', macro: 'protein', amount: card.proteinG, unit: 'g', note: `${formatNumber(card.proteinG / card.idealWeightKg)} g/kg di peso ideale` },
-    { label: 'Grassi', macro: 'fat', amount: card.fatG, unit: 'g', note: (perKgNote(card.fatGPerKg) ?? '') + fatShare },
-    { label: 'Fibre', amount: card.fiberG, unit: 'g', note: undefined },
-    { label: 'Carboidrati', macro: 'carbs', amount: carbsForTarget.value, unit: 'g', note: perKgNote(card.carbsGPerKg) }
+    { label: 'Fibre', macro: 'fiber', amount: card.fiberG, unit: 'g', note: undefined },
+    { label: 'Grassi', macro: 'fat', amount: card.fatG, unit: 'g', note: (perKgNote(card.fatGPerKg) ?? '') + fatShare }
   ]
 })
 

@@ -2,7 +2,7 @@
 
 ## 1. Introduzione
 
-Il gruppo `UserProfile` registra e restituisce le misurazioni antropometriche dell'utente (peso, peso ideale, altezza, sesso, livello di attività) e la scheda Sciaudone calcolata da ciascuna misurazione. Ogni misurazione è una riga storica: l'ultima registrata rappresenta il profilo corrente.
+Il gruppo `UserProfile` registra e restituisce le misurazioni antropometriche dell'utente (peso, peso ideale, altezza, sesso, livello di attività), la **scheda energetica** (calcolo predefinito, con previsione verso il peso ideale) e la scheda Sciaudone, tenuta come confronto. Ogni misurazione è una riga storica: l'ultima registrata rappresenta il profilo corrente.
 
 - **Route base:** `api/v1/users/me/profile`
 - **Tag Scalar:** `UserProfile`
@@ -15,11 +15,14 @@ Il gruppo `UserProfile` registra e restituisce le misurazioni antropometriche de
 |------------|----------------|
 | `UserProfileEndpoints` | Mapping, validazione del corpo, risposte |
 | `AddProfileEntryRequestValidator` | `IValidator<AddProfileEntryRequest>`: dominio dei valori, errori per campo |
-| `UserProfileService` | Storico, misurazione corrente, inserimento di una nuova misurazione (e, se manca, dell'obiettivo dalla scheda) |
+| `AddWeightRequestValidator`, `SetEnergyPaceRequestValidator` | Peso della pesata rapida e ritmo ammesso (`Validators/`) |
+| `UserProfileService` | Storico, misurazione corrente, nuova misurazione e pesata rapida (e, se manca, l'obiettivo dalla scheda energetica) |
+| `EnergyCardService` | Scheda energetica: calcolo, stato corrente con dati mancanti, cambio di ritmo |
+| `EnergyFormula`, `WeightForecast` (`Helpers/`) | Formule della scheda energetica e previsione, calcolo puro |
 | `SciaudoneCardService` | Calcolo e lettura della scheda (corrente e storico) |
 | `SciaudoneFormula` (`Helpers/`) | Formule della scheda, fonte unica |
-| `UserProfileEntry`, `SciaudoneCard` | Entità EF Core |
-| `AddProfileEntryRequest`, `ProfileEntryResponse`, `SciaudoneCardDto` | DTO (`src/Dr.NutrizioNino.Models/Dto/Auth/`) |
+| `UserProfileEntry`, `EnergyCard`, `SciaudoneCard` | Entità EF Core |
+| `AddProfileEntryRequest`, `AddWeightRequest`, `SetEnergyPaceRequest`, `ProfileEntryResponse`, `EnergyCardStateDto`, `EnergyCardDto`, `SciaudoneCardDto` | DTO (`src/Dr.NutrizioNino.Models/Dto/Auth/`) |
 
 Le misurazioni non si aggiornano: ogni variazione produce una nuova riga, così lo storico resta consultabile. L'id utente viene letto dal claim del token; ogni operazione agisce solo sui dati dell'utente autenticato.
 
@@ -30,6 +33,9 @@ Le misurazioni non si aggiornano: ogni variazione produce una nuova riga, così 
 | GET | `/api/v1/users/me/profile` | — | `200` `IList<ProfileEntryResponse>` (dal più recente; elenco vuoto se non ci sono misurazioni) |
 | GET | `/api/v1/users/me/profile/current` | — | `200` `ProfileEntryResponse` · `404` nessuna misurazione |
 | POST | `/api/v1/users/me/profile` | `AddProfileEntryRequest { weightKg?, idealWeightKg?, heightCm?, sex?, job? }` | `201` `ProfileEntryResponse` (con `Location`) · `400` validazione · `401` |
+| POST | `/api/v1/users/me/profile/weight` | `AddWeightRequest { weightKg }` | `201` `ProfileEntryResponse` · `400` validazione · `404` nessuna misurazione precedente |
+| GET | `/api/v1/users/me/profile/energy` | — | `200` `EnergyCardStateDto { card, missing }` (`card` è `null` se mai calcolata) |
+| PUT | `/api/v1/users/me/profile/energy/pace` | `SetEnergyPaceRequest { pace }` | `200` `EnergyCardStateDto` · `400` validazione |
 | GET | `/api/v1/users/me/profile/sciaudone` | — | `200` `SciaudoneCardDto` · `404` nessuna scheda |
 | GET | `/api/v1/users/me/profile/sciaudone/history` | — | `200` `IList<SciaudoneCardDto>` (dalla più recente) |
 
@@ -45,11 +51,53 @@ Il corpo passa da `AddProfileEntryRequestValidator` prima di qualsiasi scrittura
 | `sex` | opzionale; valori ammessi `M`, `F` |
 | `job` | opzionale; valori ammessi `sedentario`, `moderato`, `attivo`, `molto_attivo` |
 
-Tutti i campi sono opzionali: un corpo vuoto `{}` è valido e crea una misurazione senza valori (esito di prodotto: **Da verificare**).
+Negli altri due corpi: `weightKg` di `weight` è obbligatorio e compreso tra 20 e 400 kg; `pace` ammette `slow`, `standard`, `fast`.
+
+Tutti i campi del `POST` sono opzionali: un corpo vuoto `{}` è valido e crea una misurazione senza valori (esito di prodotto: **Da verificare**).
+
+### Scheda energetica
+
+Al `POST`, nella stessa transazione della misurazione, `EnergyCardService` accoda la scheda se ci sono **tutti** i dati: peso attuale, peso ideale, altezza, sesso, livello di attività e data di nascita (gruppo `Auth`, `me/birthdate`) con età tra 18 e 100 anni. Se manca qualcosa la scheda non nasce e `missing` elenca i codici: `Measurement`, `WeightKg`, `IdealWeightKg`, `HeightCm`, `Sex`, `Activity`, `BirthDate` (data mai inserita, `0001-01-01`), `AgeNotSupported`.
+
+| Valore | Formula (`EnergyFormula`, `formulaVersion` 1) |
+|--------|---------|
+| BMR (Mifflin-St Jeor) | 10 × peso attuale + 6,25 × altezza − 5 × età, +5 uomo / −161 donna |
+| Dispendio (`tdeeKcal`) | BMR × attività: `sedentario` 1,2 · `moderato` 1,375 · `attivo` 1,55 · `molto_attivo` 1,725 (allenamenti compresi) |
+| Kcal | dispendio × (1 − deficit) |
+| Proteine (g) | peso ideale × 2 |
+| Grassi (g) | peso ideale × 0,8 |
+| Fibre (g) | kcal / 1000 × 15, minimo 25 |
+| Carboidrati (g) | (kcal − 4 × proteine − 9 × grassi − 2 × fibre) / 4, mai sotto 0 |
+
+Esempio: uomo, 85 kg, ideale 80, 179 cm, 40 anni, `moderato`, −20% → dispendio 2438,9 kcal, obiettivo 1951,1 kcal, carboidrati 169,1 g, proteine 160 g, fibre 29,3 g, grassi 64 g.
+
+- **Ritmo (`pace`)**: `slow` −10%, `standard` −20% (predefinito), `fast` −25%. Una nuova misurazione tiene il ritmo dell'ultima scheda. `PUT energy/pace` crea una scheda nuova sull'ultima misurazione (e l'obiettivo, se l'utente non ne ha uno); se mancano dati non scrive nulla.
+- **Deficit 0** (mantenimento) se il peso attuale è uguale o inferiore all'ideale, o se il peso ideale ha BMI sotto 18,5. L'aumento di peso non è gestito.
+- **Previsione (`forecast`)**: intervallo `earliest`–`latest` dalla data della scheda, con circa 7700 kcal per kg. L'estremo lontano aggiunge il 30%, margine pratico per il calo del dispendio. `null` senza deficit.
+- **Avvisi (`warnings`)**, non bloccanti: `KcalBelowMinimum` (sotto 1200 kcal), `IdealWeightUnderweight` (BMI ideale sotto 18,5).
+- **Storico**: ogni scheda congela dati di partenza e risultati nella tabella `EnergyCards`; quelle salvate non si ricalcolano.
+
+Sono stime generiche, non una prescrizione.
+
+#### Forma delle risposte
+
+`ProfileEntryResponse`: `{ id, recordedAt, weightKg?, idealWeightKg?, heightCm?, sex?, job? }`.
+
+`EnergyCardDto` (campo `card` di `EnergyCardStateDto`):
+
+```
+{ id, computedAt, weightKg, idealWeightKg, ageYears, activityCode, activityFactor,
+  pace, deficitPct, bmrKcal, tdeeKcal, kcal, carbsG, proteinG, fiberG, fatG,
+  forecast: { earliest, latest } | null, warnings: string[] }
+```
+
+### Pesata rapida (`POST weight`)
+
+Crea una misurazione con il peso indicato e copia peso ideale, altezza, sesso e attività dall'ultima. La scheda Sciaudone si genera come per ogni misurazione. La scheda energetica si ricalcola solo se ne esiste già una: la prima richiede una misurazione completa, in cui l'utente conferma il livello di attività. Un obiettivo già presente non cambia mai.
 
 ### Scheda Sciaudone
 
-Al `POST`, nella stessa transazione della misurazione, `SciaudoneCardService` accoda anche la scheda **solo se** sono presenti sia `idealWeightKg` sia `heightCm`; altrimenti salva solo la misurazione e non genera la scheda (lo registra nel log). Il peso attuale non serve al calcolo: se c'è viene copiato nella scheda. Nel form Misurazione la pagina /profile avvisa prima del salvataggio quando mancano peso ideale o altezza.
+Al `POST`, nella stessa transazione della misurazione, `SciaudoneCardService` accoda anche la scheda **solo se** sono presenti sia `idealWeightKg` sia `heightCm`; altrimenti salva solo la misurazione e non genera la scheda (lo registra nel log). Il peso attuale non serve al calcolo: se c'è viene copiato nella scheda. Se la scheda non esiste, il pannello Sciaudone della pagina /profile invita a registrare una misurazione con peso ideale e altezza.
 
 Dalla `formulaVersion` 3 (decisione dell'utente del 2026-12-29, che modifica il brief originale) **tutte le voci si calcolano sul peso ideale**. Formule (`SciaudoneFormula`):
 
@@ -94,7 +142,7 @@ Le schede storiche non vengono ricalcolate: la `formulaVersion` 1 ha `carbsResid
 
 #### Effetto sull'obiettivo nutrizionale
 
-Se la misurazione genera una scheda e l'utente **non ha ancora un obiettivo**, nella stessa `SaveChanges` viene creato l'obiettivo dai valori della scheda (carboidrati a quota residua, `source` = `Card`). Un obiettivo già esistente non viene modificato. Dettaglio e `POST .../nutritional-target/from-card` in `endpoint-nutritional-target.md`.
+La scheda Sciaudone non crea più l'obiettivo da sola. Se una misurazione o un `PUT energy/pace` genera una **scheda energetica** e l'utente **non ha ancora un obiettivo**, nella stessa `SaveChanges` l'obiettivo nasce da quella (`source` = `Energy`). Un obiettivo già esistente non viene modificato. Dettaglio, `from-energy-card` e `from-card` in `endpoint-nutritional-target.md`.
 
 ## 4. Flusso endpoint
 
@@ -105,10 +153,11 @@ flowchart LR
     B -- sì --> V{AddProfileEntryRequestValidator}
     V -- non valido --> X[400 ValidationProblem]
     V -- valido --> E[UserProfileService]
-    E --> S{Peso ideale e altezza presenti}
-    S -- sì --> K[SciaudoneCardService accoda la scheda]
+    E --> K[SciaudoneCardService accoda la scheda<br/>se ci sono peso ideale e altezza]
+    K --> S{Dati completi ed età 18-100}
+    S -- sì --> N[EnergyCardService accoda la scheda energetica]
     S -- no --> F
-    K --> T[NutritionalTargetService: se manca l'obiettivo<br/>lo accoda dalla scheda]
+    N --> T[NutritionalTargetService: se manca l'obiettivo<br/>lo accoda dalla scheda energetica]
     T --> F[(DrNutrizioNinoContext<br/>un solo SaveChanges)]
     F --> G[201 ProfileEntryResponse]
 ```
@@ -118,15 +167,16 @@ flowchart LR
     A[GET /users/me/profile/...] --> B{Token valido}
     B -- no --> C[401]
     B -- sì --> D[GetUserId dal token]
-    D --> E[UserProfileService / SciaudoneCardService]
+    D --> E[UserProfileService / EnergyCardService / SciaudoneCardService]
     E --> F[(DrNutrizioNinoContext)]
     F --> G[200 / 404 su current e sciaudone]
 ```
 
 ## 5. Test ed esempi
 
-- Test: nessun test dedicato a `AddProfileEntryRequestValidator` o al gruppo nel progetto `test/Dr.NutrizioNino.Api.IntegrationTest` (esistono per altri validatori: diario, ricette, segnalazioni).
+- Test (`test/Dr.NutrizioNino.Api.IntegrationTest`): `EnergyFormulaTest` (formule, età, previsione, range, validatori di data di nascita, peso e ritmo) ed `EnergyCardDatabaseTest` (senza data di nascita nessuna scheda, data inserita dopo la misurazione, pesata rapida, obiettivo dei giorni passati). Nessun test dedicato a `AddProfileEntryRequestValidator`.
+- Schema: `schema-migrations/2026-12-30_energy-cards.sql`.
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/UserProfile.http`.
 
 ---
-*Revisione v1.3 — 2026-12-29 18:29 — claude-opus-5-5*
+*Revisione v1.6 — 2026-12-30 15:42 — claude-sonnet-5-6 — avviso del form rimosso, forme delle risposte*

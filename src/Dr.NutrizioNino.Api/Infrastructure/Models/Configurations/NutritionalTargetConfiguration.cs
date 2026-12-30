@@ -15,7 +15,10 @@ public class NutritionalTargetConfiguration : IEntityTypeConfiguration<Nutrition
         entity.Property(e => e.KcalTarget).HasColumnType("decimal(6,1)");
         entity.Property(e => e.CarbsTarget).HasColumnType("decimal(6,1)");
         entity.Property(e => e.ProteinTarget).HasColumnType("decimal(6,1)");
+        entity.Property(e => e.FiberTarget).HasColumnType("decimal(6,1)");
         entity.Property(e => e.FatTarget).HasColumnType("decimal(6,1)");
+        entity.Property(e => e.IdealWeightKg).HasColumnType("numeric(5,2)");
+        entity.Property(e => e.ValidFrom).HasColumnType("date");
         entity.Property(e => e.Source).IsRequired().HasMaxLength(10).HasDefaultValue(NutritionalTargetSource.Manual);
         entity.Property(e => e.UpdatedAt).HasColumnType("datetime2");
 
@@ -32,6 +35,12 @@ public class NutritionalTargetConfiguration : IEntityTypeConfiguration<Nutrition
               .OnDelete(DeleteBehavior.NoAction)
               .HasConstraintName("FK_NutritionalTargets_SourceCard");
 
-        entity.HasIndex(e => e.UserId).IsUnique().HasDatabaseName("UQ_NutritionalTargets_UserId");
+        entity.HasOne<EnergyCard>()
+              .WithMany()
+              .HasForeignKey(e => e.SourceEnergyCardId)
+              .OnDelete(DeleteBehavior.NoAction)
+              .HasConstraintName("FK_NutritionalTargets_SourceEnergyCard");
+
+        entity.HasIndex(e => new { e.UserId, e.ValidFrom }).IsUnique().HasDatabaseName("UQ_NutritionalTargets_UserId_ValidFrom");
     }
 }

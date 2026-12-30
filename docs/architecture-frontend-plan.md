@@ -1,5 +1,7 @@
 # Frontend Architecture — Piano interventi
 
+> **Documento storico**: analisi dell'aprile 2026 con verifica al 2026-12-02 (e note puntuali successive). Non descrive lo stato attuale: vedi [architettura.md](architettura.md).
+
 ## Obiettivi
 
 - Risolvere il watcher deep nei form Foods.
@@ -129,4 +131,4 @@ Il backlog sopra è storico (2026-04-04) e viene conservato com'è. Stato di ogn
 4. **FW-03**: decidere se estendere la cache ai moduli che ne sono privi.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — avviso di documento storico*

@@ -24,11 +24,11 @@ Il gruppo `Admin` espone la gestione degli utenti riservata agli amministratori:
 | Metodo | URL | Body | Risposta |
 |--------|-----|------|----------|
 | GET | `/api/v1/admin/users` | — | `200` `IList<UserListItem { id, userName, email, dateOfBirth, role }>` |
-| POST | `/api/v1/admin/users` | `CreateUserRequest { userName, email, password, dateOfBirth, role = "User" }` | `201` (senza corpo) · `400` |
+| POST | `/api/v1/admin/users` | `CreateUserRequest { userName, email, password, dateOfBirth, role = "User" }` | `201` (senza corpo) · `400` · `500` ruolo non valido |
 | GET | `/api/v1/admin/users/{id}` | — | `200` `UserListItem` · `404` |
 | PUT | `/api/v1/admin/users/{id}` | `UpdateUserRequest { userName, email, dateOfBirth }` | `204` · `400` (anche utente inesistente) |
 | DELETE | `/api/v1/admin/users/{id}` | — | `204` · `400` (anche utente inesistente) |
-| PATCH | `/api/v1/admin/users/{id}/role` | `ChangeRoleRequest { role }` | `204` · `400` (anche utente inesistente) |
+| PATCH | `/api/v1/admin/users/{id}/role` | `ChangeRoleRequest { role }` | `204` · `400` (anche utente inesistente) · `500` ruolo non valido |
 
 **Autenticazione:** l'intero gruppo richiede la policy `AdminOnly` (`RequireAuthorization("AdminOnly")` sul `MapGroup`, ruolo `Admin`). Senza token `401`; con token di un utente non Admin `403`. Il parametro `{id}` è vincolato a `Guid` (`{id:guid}`): altri valori non corrispondono alla route (`404`).
 
@@ -36,11 +36,11 @@ Il gruppo `Admin` espone la gestione degli utenti riservata agli amministratori:
 
 ### Validazioni e casi d'errore reali
 
-- **Errori Identity (`400`)**: gli errori restituiti da Identity (password sotto 8 caratteri, email o nome utente già in uso, ruolo inesistente) sono uniti con `; ` nel campo `detail` di un `ProblemDetails` `400`.
-- **Creazione**: assicura prima l'esistenza dei ruoli `User` e `Admin`; se `role` è vuoto usa `User`. Un ruolo diverso da `User`/`Admin` fa fallire l'assegnazione (`400`) **dopo** che l'utente è già stato creato: l'utente resta senza ruolo (il codice non annulla la creazione). La risposta `201` non ha `Location` né corpo.
+- **Errori Identity (`400`)**: gli errori restituiti da Identity (password sotto 8 caratteri o priva di una cifra o di una lettera minuscola, email o nome utente già in uso) sono uniti con `; ` nel campo `detail` di un `ProblemDetails` `400`.
+- **Creazione**: assicura prima l'esistenza dei ruoli `User` e `Admin`; se `role` è vuoto usa `User`. Un ruolo diverso da `User`/`Admin` (i soli creati da `EnsureRolesExistAsync`) fa fallire l'assegnazione con un errore non gestito (`500`, dedotto dal codice, non provato) **dopo** che l'utente è già stato creato: l'utente resta senza ruolo e non compare nell'elenco (il codice non annulla la creazione). La risposta `201` non ha `Location` né corpo.
 - **Aggiornamento**: sovrascrive nome utente, email e data di nascita; un utente inesistente produce `400` "Utente non trovato." (non `404`).
 - **Eliminazione**: un utente inesistente produce `400`. Il codice non impedisce a un amministratore di eliminare se stesso o l'ultimo amministratore: **Da verificare** se serve una protezione.
-- **Cambio ruolo**: rimuove tutti i ruoli attuali e poi assegna il nuovo; un ruolo non valido dà `400` ma i ruoli precedenti sono già stati rimossi (non è una transazione): l'utente può restare senza ruolo (in tal caso `GET` lo mostra come `User`). Anche qui nessuna protezione contro l'auto-declassamento.
+- **Cambio ruolo**: rimuove tutti i ruoli attuali e poi assegna il nuovo; un ruolo non valido dà `500` (dedotto dal codice, non provato) quando i ruoli precedenti sono già stati rimossi (non è una transazione): l'utente può restare senza ruolo (in tal caso `GET {id}` lo mostra come `User`, ma non compare nell'elenco `GET /admin/users`). Anche qui nessuna protezione contro l'auto-declassamento.
 - **Elenco**: unisce gli utenti dei ruoli `Admin` e `User`; un utente senza alcun ruolo non compare nell'elenco.
 
 ## 4. Flusso endpoint
@@ -56,6 +56,7 @@ flowchart LR
     G --> H[(DrNutrizioNinoContext)]
     H --> I[200 / 201 / 204]
     G -.errore Identity o utente non trovato.-> J[400 ProblemDetails]
+    G -.ruolo non valido.-> K[500]
 ```
 
 > Il gruppo non usa `IValidator<T>`: non ci sono controlli inline sull'input oltre a quelli di Identity, tradotti in `400 ProblemDetails`.
@@ -66,4 +67,4 @@ flowchart LR
 - Nessun file `.http` dedicato a questo gruppo.
 
 ---
-*Revisione v1.1 — 2026-12-02 03:50 — claude-sonnet-5-5*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — ruolo non valido, regole password*

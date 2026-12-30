@@ -16,6 +16,10 @@ services:
     environment:
       # Vince su env_file: in container l'ambiente è sempre Production (niente Scalar/OpenAPI).
       - ASPNETCORE_ENVIRONMENT=Production
+      # Due porte interne: 8080 per sito, app Android e dr-photodrop; 8082 solo per il server MCP.
+      - ASPNETCORE_HTTP_PORTS=8080;8082
+      # /mcp risponde solo su questa porta: sulla 8080 (pubblicata in LAN come 5076) dà 404.
+      - Mcp__Port=8082
       # Serilog legge la configurazione: appsettings.local.json non entra nell'immagine, quindi la sink va qui.
       - Serilog__Using__0=Serilog.Sinks.Console
       - Serilog__MinimumLevel__Default=Information
@@ -24,12 +28,12 @@ services:
       - Serilog__WriteTo__0__Name=Console
       # Same-origin tramite il container fe: CORS non coinvolto, ma la lista non resta quella di sviluppo.
       - AllowedOrigins__0=http://nutrizionino.spectre.local
-    # Il browser passa da nginx-proxy → fe → api su spectre-net. L'unica porta pubblicata serve al server MCP
-    # (/mcp, chiave X-Api-Key) ed è legata a 127.0.0.1: raggiungibile solo da questo PC (Claude Code).
+    # Il browser passa da nginx-proxy → fe → api su spectre-net. La 5070 serve al server MCP (/mcp, chiave X-Api-Key)
+    # ed è legata a 127.0.0.1: raggiungibile solo da questo PC (Claude Code).
     # Seconda porta per l'app Android sulla Wi-Fi di casa: http://<ip-pc>:5076 (firewall: solo profilo Privato).
     # Gli endpoint sync/* richiedono il token del dispositivo (X-Device-Key), gli altri il JWT come sempre.
     ports:
-      - "127.0.0.1:5070:8080"
+      - "127.0.0.1:5070:8082"
       - "5076:8080"
     networks:
       - spectre-net

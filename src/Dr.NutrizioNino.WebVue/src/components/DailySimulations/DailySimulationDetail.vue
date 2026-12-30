@@ -69,6 +69,7 @@
           :label="m.label"
           :value="m.value"
           :target="m.target"
+          :range="m.range"
           :unit="m.unit"
           :macro="m.macro"
         />
@@ -215,12 +216,12 @@ import type { AddSimulationEntryRequest } from '@/Interfaces/dailySimulations/Da
 import type { FoodDashboardDto } from '@/Interfaces/foods/FoodDashboardDto'
 import type { NutritionalTargetDto } from '@/Interfaces/nutritionalTarget/NutritionalTargetDto'
 import { getMyNutritionalTarget } from '@/modules/nutritionalTarget/api/nutritionalTarget.api'
-import { getTargetValue } from '@/modules/nutritionalTarget/targetMapping'
+import { getTargetRange, getTargetValue } from '@/modules/nutritionalTarget/targetMapping'
 import { sortNutrients } from '@/core/utils/sortNutrients'
 import { useSectionConfigs } from '@/modules/sectionConfigs/composables/useSectionConfigs'
+import { ALL_BARS } from '@/components/Diary/dayMacros'
 import MacroProgress from '@/components/Diary/MacroProgress.vue'
-import type { MacroKey } from '@/core/theme/macros'
-import { GRAM_UNIT, KCAL_UNIT, NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
+import { classifyAgainstRange } from '@/modules/diary/diaryAnalysis'
 import DailySimulationChart from './DailySimulationChart.vue'
 
 const props = defineProps<{ simulation: DailySimulationDetailDto }>()
@@ -382,27 +383,25 @@ const targetPercent = (nutrientName: string): number | null => {
 }
 
 // Energia e macro in evidenza: stessi totali e stesso fabbisogno della tabella
-const MACROS: { macro: MacroKey; name: string; label: string; unit: string }[] = [
-  { macro: 'energy', name: NUTRIENT_NAMES.energy, label: 'Kcal', unit: KCAL_UNIT },
-  { macro: 'carbs', name: NUTRIENT_NAMES.carbs, label: 'Carboidrati', unit: GRAM_UNIT },
-  { macro: 'protein', name: NUTRIENT_NAMES.protein, label: 'Proteine', unit: GRAM_UNIT },
-  { macro: 'fat', name: NUTRIENT_NAMES.fat, label: 'Grassi', unit: GRAM_UNIT }
-]
 const macroTotals = computed(() =>
-  MACROS.map((m) => ({
+  ALL_BARS.map((m) => ({
     ...m,
     value: dailyNutrientTotal(m.name),
-    target: getTargetValue(target.value, m.name)
+    target: getTargetValue(target.value, m.name),
+    range: getTargetRange(target.value, m.name)
   }))
 )
 
 // Freccia neutra (non colorata) per enfatizzare scostamenti marcati, senza semantica di allarme
 const targetArrow = (nutrientName: string): string => {
-  const pct = targetPercent(nutrientName)
-  if (pct === null) return ''
-  if (pct > 110) return '▲'
-  if (pct < 90) return '▼'
-  return ''
+  switch (classifyAgainstRange(dailyNutrientTotal(nutrientName), getTargetRange(target.value, nutrientName))) {
+    case 'above':
+      return '▲'
+    case 'below':
+      return '▼'
+    default:
+      return ''
+  }
 }
 
 // ── Handlers entry ────────────────────────────────────────────

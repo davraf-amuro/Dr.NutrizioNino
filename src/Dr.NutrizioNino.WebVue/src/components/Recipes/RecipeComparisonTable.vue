@@ -39,7 +39,8 @@ import { computed, h } from 'vue'
 import { NCard, NDataTable, NText, type DataTableColumns } from 'naive-ui'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import StatCard from '@/components/shared/StatCard.vue'
-import { macroCssColor, type MacroKey } from '@/core/theme/macros'
+import { DAY_MACROS } from '@/components/Diary/dayMacros'
+import { macroCssColor } from '@/core/theme/macros'
 import { GRAM_UNIT, KCAL_UNIT, NUTRIENT_NAMES } from '@/modules/diary/diaryAnalysis'
 import type { ComparisonColumn, ComparisonRow } from '@/modules/recipes/composables/useRecipeComparison'
 
@@ -51,12 +52,6 @@ const props = defineProps<{
 const nutrientColumnWidth = 180
 const recipeColumnWidth = 150
 
-const MACROS: { name: string; macro: MacroKey }[] = [
-  { name: NUTRIENT_NAMES.carbs, macro: 'carbs' },
-  { name: NUTRIENT_NAMES.protein, macro: 'protein' },
-  { name: NUTRIENT_NAMES.fat, macro: 'fat' }
-]
-
 // Energia e macro in evidenza: gli stessi valori della tabella, senza nuovi calcoli
 const valueOf = (nutrientName: string, recipeId: string): number | null =>
   props.rows.find((row) => row.name === nutrientName)?.values[recipeId] ?? null
@@ -66,7 +61,7 @@ const summaries = computed(() =>
     ? props.columns.map((column) => ({
         ...column,
         energy: valueOf(NUTRIENT_NAMES.energy, column.recipeId),
-        macros: MACROS.map((m) => ({ ...m, value: valueOf(m.name, column.recipeId) }))
+        macros: DAY_MACROS.map((m) => ({ ...m, value: valueOf(m.name, column.recipeId) }))
       }))
     : []
 )

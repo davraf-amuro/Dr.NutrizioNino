@@ -19,10 +19,17 @@
 
     <n-space vertical size="small">
       <div class="day-card__progress">
-        <MacroProgress label="Kcal" :value="summary.kcal" :target="target?.kcal" :unit="KCAL_UNIT" macro="energy" />
-        <MacroProgress label="Carboidrati" :value="summary.carbs" :target="target?.carbs" :unit="GRAM_UNIT" macro="carbs" />
-        <MacroProgress label="Proteine" :value="summary.protein" :target="target?.protein" :unit="GRAM_UNIT" macro="protein" />
-        <MacroProgress label="Grassi" :value="summary.fat" :target="target?.fat" :unit="GRAM_UNIT" macro="fat" />
+        <MacroProgress
+          v-for="m in ALL_BARS"
+          :key="m.key"
+          :label="m.label"
+          :value="summary[m.key]"
+          :target="summary.target?.[m.key]"
+          :range="summary.target?.ranges[m.key]"
+          :in-progress="inProgress"
+          :unit="m.unit"
+          :macro="m.macro"
+        />
       </div>
 
       <div class="day-card__macros">
@@ -36,7 +43,6 @@
       </div>
 
       <div class="day-card__extra">
-        <n-text depth="3">Fibre {{ formatNumber(summary.fiber) }} g</n-text>
         <n-text depth="3">Zuccheri {{ formatNumber(summary.sugars) }} g</n-text>
         <n-text depth="3">Sale {{ formatNumber(summary.salt) }} g</n-text>
         <n-text v-if="proteinDensity !== null" depth="3">
@@ -61,13 +67,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NCard, NCheckbox, NSpace, NTag, NText } from 'naive-ui'
+import { ALL_BARS } from '@/components/Diary/dayMacros'
 import MacroProgress from '@/components/Diary/MacroProgress.vue'
+import { todayKey } from '@/core/utils/dayKey'
 import type { DiaryDaySummaryDto } from '@/Interfaces/diary/DiaryAnalysisDto'
-import type { DiaryTargetDto } from '@/Interfaces/diary/DiaryDto'
 import {
   formatNumber,
-  GRAM_UNIT,
-  KCAL_UNIT,
   longDayLabel,
   macroPercents,
   proteinPer100Kcal
@@ -76,12 +81,12 @@ import {
 
 const props = defineProps<{
   summary: DiaryDaySummaryDto
-  target: DiaryTargetDto | null
   selected: boolean
 }>()
 
 const emit = defineEmits<{ toggle: [day: string] }>()
 
+const inProgress = computed(() => props.summary.day >= todayKey())
 const dayLabel = computed(() => longDayLabel(props.summary.day))
 const proteinDensity = computed(() => proteinPer100Kcal(props.summary.protein, props.summary.kcal))
 const percents = computed(() =>
@@ -89,8 +94,8 @@ const percents = computed(() =>
 )
 
 const macros = computed(() => [
-  { label: 'Proteine', grams: props.summary.protein, percent: percents.value?.protein ?? null },
   { label: 'Carboidrati', grams: props.summary.carbs, percent: percents.value?.carbs ?? null },
+  { label: 'Proteine', grams: props.summary.protein, percent: percents.value?.protein ?? null },
   { label: 'Grassi', grams: props.summary.fat, percent: percents.value?.fat ?? null }
 ])
 </script>

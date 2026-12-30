@@ -3,7 +3,7 @@ import type {
   DiaryEntryNutrientValueDto,
   DiaryTargetDto
 } from '@/Interfaces/diary/DiaryDto'
-import { classifyAgainstTarget, percentOfTarget, targetKeyForName } from '@/modules/diary/diaryAnalysis'
+import { classifyAgainstRange, percentOfTarget, targetKeyForName } from '@/modules/diary/diaryAnalysis'
 
 export const NO_SECTION_LABEL = 'Senza sezione'
 
@@ -63,14 +63,14 @@ export const dayNutrientTotal = (
   nutrientId: string
 ): number => groups.reduce((sum, g) => sum + sectionNutrientTotal(map, g.entries, nutrientId), 0)
 
-// Fabbisogno del nutriente (solo kcal, P, C, G); null se non mappato o non impostato
+// Fabbisogno del nutriente (kcal, carboidrati, proteine, fibre, grassi); null se non mappato o non impostato
 export const targetFor = (nutrientName: string, target: DiaryTargetDto | null): number | null => {
   const key = targetKeyForName(nutrientName)
   return key && target ? (target[key] ?? null) : null
 }
 
 export const hasAnyTarget = (target: DiaryTargetDto | null): boolean =>
-  !!target && Object.values(target).some((v) => !!v)
+  !!target && [target.kcal, target.carbs, target.protein, target.fiber, target.fat].some((v) => !!v)
 
 export const targetPercent = (
   nutrientName: string,
@@ -78,14 +78,16 @@ export const targetPercent = (
   target: DiaryTargetDto | null
 ): number | null => percentOfTarget(total, targetFor(nutrientName, target))
 
-// Freccia neutra (non colorata) per scostamenti oltre la fascia ±10%
+// Freccia neutra (non colorata) fuori dal range; «sotto» solo a giornata conclusa
 export const targetArrow = (
   nutrientName: string,
   total: number,
-  target: DiaryTargetDto | null
+  target: DiaryTargetDto | null,
+  inProgress: boolean
 ): string => {
-  const status = classifyAgainstTarget(total, targetFor(nutrientName, target))
+  const key = targetKeyForName(nutrientName)
+  const status = classifyAgainstRange(total, key ? target?.ranges[key] : null)
   if (status === 'above') return '▲'
-  if (status === 'below') return '▼'
+  if (status === 'below' && !inProgress) return '▼'
   return ''
 }

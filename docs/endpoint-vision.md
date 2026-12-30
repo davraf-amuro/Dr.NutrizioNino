@@ -21,7 +21,7 @@ Il gruppo `Vision` espone l'elenco dei provider LLM registrati per l'estrazione 
 | `AzureVisionProvider` | Azure AI Foundry |
 | `VisionProviderInfo` | DTO di risposta: `key` ed `label` |
 
-I provider sono registrati come singleton in `Program.cs`: `OllamaVisionProvider` usa un `SemaphoreSlim` per serializzare le richieste al modello locale. L'elenco riporta i provider **registrati**, non verifica che siano configurati o raggiungibili: la loro configurazione sta nella sezione `Vision` di `appsettings`. Da verificare cosa risponde un provider registrato ma non configurato quando viene chiamato.
+I provider sono registrati come singleton in `Program.cs`: `OllamaVisionProvider` usa un `SemaphoreSlim` per serializzare le richieste al modello locale. L'elenco riporta i provider **registrati**, non verifica che siano configurati o raggiungibili: la loro configurazione sta nella sezione `Vision` di `appsettings`. Un provider non configurato o non raggiungibile non dà un errore proprio: Claude senza chiave e Azure con configurazione incompleta restituiscono una risposta vuota, Ollama usa i valori predefiniti e l'errore di connessione è intercettato. In questi casi `POST foods/extract-nutrients` risponde `422`, salvo un'estrazione già in cache (`200`). Il timeout del provider non è intercettato e dà un errore non gestito (`500`). Vedi `endpoint-foods.md`; dedotto dal codice, non provato.
 
 ## 3. Descrizione endpoint
 
@@ -54,4 +54,4 @@ L'endpoint non accede al database: legge solo i provider registrati nel containe
 Per i casi d'uso dell'estrazione vera e propria fare riferimento a `src/Dr.NutrizioNino.Api/FoodVision.http`.
 
 ---
-*Revisione v1.3 — 2026-12-10 20:56 — claude-opus-5-5 — 400 di `extract-nutrients` come `ValidationProblem`, tetto di circa 10 MB*
+*Revisione v1.4 — 2026-12-30 15:43 — claude-sonnet-5-6 — esito di un provider non configurato: `422`*

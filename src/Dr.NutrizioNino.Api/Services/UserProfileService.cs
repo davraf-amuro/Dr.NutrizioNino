@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dr.NutrizioNino.Api.Services;
 
-public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardService sciaudoneCards, NutritionalTargetService targets)
+public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardService sciaudoneCards, EnergyCardService energyCards, NutritionalTargetService targets)
 {
     public async Task<IList<ProfileEntryResponse>> GetHistoryAsync(Guid userId, CancellationToken ct = default)
     {
@@ -25,8 +25,8 @@ public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardServ
     }
 
     /// <summary>
-    /// Registra una misurazione e, se i dati bastano, la relativa scheda Sciaudone nella stessa transazione;
-    /// se l'utente non ha ancora un obiettivo giornaliero, lo crea copiando la scheda.
+    /// Registra una misurazione e, se i dati bastano, la scheda energetica e quella Sciaudone (confronto) nella stessa
+    /// transazione; se l'utente non ha ancora un obiettivo giornaliero, lo crea copiando la scheda energetica.
     /// </summary>
     public async Task<ProfileEntryResponse> AddEntryAsync(Guid userId, AddProfileEntryRequest request, CancellationToken ct = default)
     {
@@ -42,18 +42,57 @@ public class UserProfileService(DrNutrizioNinoContext context, SciaudoneCardServ
             Job = request.Job
         };
 
-        context.UserProfileEntries.Add(entry);
+        return await SaveEntryAsync(entry, withEnergyCard: true, ct);
+    }
 
-        // Accodo anche la scheda calcolata: resta null se peso ideale o altezza mancano
-        var card = sciaudoneCards.StageForEntry(entry);
-
-        // Prima scheda senza obiettivo: l'obiettivo nasce dalla scheda, nella stessa transazione
-        if (card is not null)
+    /// <summary>
+    /// Pesata rapida: nuova misurazione con il solo peso cambiato, il resto copiato dall'ultima. Null se non ce n'è una.
+    /// La scheda energetica si ricalcola solo se ne esiste già una (livello di attività già confermato con le nuove
+    /// descrizioni); l'obiettivo giornaliero non cambia mai da solo.
+    /// </summary>
+    public async Task<ProfileEntryResponse?> AddWeightAsync(Guid userId, decimal weightKg, CancellationToken ct = default)
+    {
+        // Leggo da DB l'ultima misurazione da cui copiare gli altri dati
+        var last = await context.UserProfileEntries
+            .AsNoTracking()
+            .Where(e => e.UserId == userId)
+            .OrderByDescending(e => e.RecordedAt)
+            .FirstOrDefaultAsync(ct);
+        if (last is null)
         {
-            await targets.StageFromCardIfMissingAsync(userId, card, ct);
+            return null;
         }
 
-        // Scrivo su DB misurazione e scheda in un'unica SaveChanges
+        var entry = new UserProfileEntry
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            RecordedAt = DateTime.UtcNow,
+            WeightKg = weightKg,
+            IdealWeightKg = last.IdealWeightKg,
+            HeightCm = last.HeightCm,
+            Sex = last.Sex,
+            Job = last.Job
+        };
+
+        return await SaveEntryAsync(entry, await energyCards.GetLatestAsync(userId, ct) is not null, ct);
+    }
+
+    private async Task<ProfileEntryResponse> SaveEntryAsync(UserProfileEntry entry, bool withEnergyCard, CancellationToken ct)
+    {
+        context.UserProfileEntries.Add(entry);
+
+        // Accodo le schede calcolate: restano null se mancano dati
+        sciaudoneCards.StageForEntry(entry);
+        var energyCard = withEnergyCard ? await energyCards.StageForEntryAsync(entry, pace: null, ct) : null;
+
+        // Prima scheda senza obiettivo: l'obiettivo nasce dalla scheda, nella stessa transazione
+        if (energyCard is not null)
+        {
+            await targets.StageFromEnergyCardIfMissingAsync(entry.UserId, energyCard, ct);
+        }
+
+        // Scrivo su DB misurazione e schede in un'unica SaveChanges
         await context.SaveChangesAsync(ct);
 
         return new ProfileEntryResponse(entry.Id, entry.RecordedAt, entry.WeightKg, entry.IdealWeightKg, entry.HeightCm, entry.Sex, entry.Job);

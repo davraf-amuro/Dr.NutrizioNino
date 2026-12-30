@@ -73,7 +73,7 @@ Eseguite per prime, prima di leggere i dati; errore → `400` `ValidationProblem
 - **Nome duplicato (`409`).** Titolo `Nome duplicato`, "Esiste già una misura con questo nome.". Il nome è unico per alimento o ricetta; il confronto avviene sul nome dopo il trim. In `PUT` la misura stessa è esclusa dal confronto.
 - **Modificare i grammi non riscrive il passato.** Le voci del diario già registrate con quella misura tengono i grammi, l'etichetta e lo snapshot dei nutrienti di allora.
 - **Cancellare una misura.** Le voci del diario che la usavano restano con grammi, `measureLabel` e `measureQuantity`; si azzera solo il collegamento (`measureId` diventa `null`) e il loro `UpdatedAt` si aggiorna, così il telefono le riallinea. Lo fa il repository prima di cancellare, perché SQL Server non ammette `ON DELETE SET NULL` su quel percorso a cascata.
-- **Sincronizzazione.** Le misure **non** sono sincronizzate con l'app Android (fase 2 del progetto). La creazione e la modifica di una misura aggiornano `UpdatedAt` di alimento o ricetta (`SyncTimestampInterceptor`); la cancellazione no (`ExecuteDelete` non passa dall'interceptor), così il telefono riceve comunque la sorgente nel pull.
+- **Sincronizzazione.** Le misure **non** sono sincronizzate con l'app Android (fase 2 del progetto). La creazione e la modifica di una misura aggiornano `UpdatedAt` di alimento o ricetta (`SyncTimestampInterceptor`), quindi la sorgente rientra nel pull; la cancellazione no (`ExecuteDelete` non passa dall'interceptor) e aggiorna solo le voci di diario collegate.
 
 ## 4. Flusso endpoint
 
@@ -134,4 +134,4 @@ Nome già presente sullo stesso alimento → `409` con titolo `Nome duplicato`. 
 `PortionMeasureValidatorTest` (validatore, test unitario). Con database, in `DiarySnapshotDatabaseTest`: `Measures_Authorization_DuplicatesAndDeleteAsync` (proprietario, nome duplicato, cancellazione) e `DeleteMeasure_KeepsDiaryEntryWithLabelAndQuantityAsync` (la voce resta con etichetta e quantità).
 
 ---
-*Revisione v1.1 — 2026-12-10 22:06 — claude-opus-5-5 — precisato quali scritture aggiornano UpdatedAt della sorgente*
+*Revisione v1.2 — 2026-12-30 15:42 — claude-sonnet-5-6 — la cancellazione non rimanda la sorgente nel pull*

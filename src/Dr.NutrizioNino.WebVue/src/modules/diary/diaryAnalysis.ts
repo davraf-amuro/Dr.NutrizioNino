@@ -4,6 +4,7 @@ import type {
   DiaryAnalysisDto,
   DiaryAnalysisNutrientDto
 } from '@/Interfaces/diary/DiaryAnalysisDto'
+import type { TargetRangeDto } from '@/Interfaces/nutritionalTarget/NutritionalTargetDto'
 
 // Nomi in anagrafica dei nutrienti chiave: fonte unica nel frontend (usata anche da diaryTotals.ts), come
 // FoodDraftCalculator.NutrientNames nel backend
@@ -20,17 +21,11 @@ export const NUTRIENT_NAMES = {
 // Fattori energetici per grammo (Reg. UE 1169/2011): proteine 4, carboidrati 4, grassi 9 kcal/g
 export const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const
 
-// Fascia di tolleranza attorno al obiettivo impostato per "dentro" (±10%)
-export const TARGET_BAND = 0.1
-
-// Barre di progresso verso l'obiettivo: tetto della barra (%), altezze in px, unità delle kcal
-export const PROGRESS_MAX_PERCENT = 100
+// Barre di progresso: scala fino al 150% dell'obiettivo (che cade a due terzi), altezze in px, unità
+export const PROGRESS_SCALE_PERCENT = 150
 export const PROGRESS_HEIGHT_PX = { compact: 6, regular: 8 } as const
 export const KCAL_UNIT = 'kcal'
 export const GRAM_UNIT = 'g'
-
-// Fascia ±TARGET_BAND sulla barra, in % della sua lunghezza: parte da 90% e oltre il 100% viene tagliata
-export const BAND_START_PERCENT = (1 - TARGET_BAND) * 100
 
 // Sotto questa quota dell'obiettivo kcal un giorno è "probabilmente incompleto"
 export const INCOMPLETE_KCAL_RATIO = 0.5
@@ -43,7 +38,7 @@ export const DEFAULT_RANGE_DAYS = 30
 
 export type TargetStatus = 'within' | 'below' | 'above'
 
-export type TargetKey = keyof DiaryTargetDto
+export type TargetKey = Exclude<keyof DiaryTargetDto, 'ranges'>
 
 export interface MacroPercents {
   protein: number
@@ -77,14 +72,14 @@ export const proteinPer100Kcal = (protein: number, kcal: number): number | null 
 export const percentOfTarget = (value: number, target: number | null | undefined): number | null =>
   target ? Math.round((value / target) * 100) : null
 
-// Dentro/sotto/sopra con fascia ±TARGET_BAND; null se l'obiettivo non è impostato
-export const classifyAgainstTarget = (
+// Dentro/sotto/sopra il range calcolato dal server; null se la voce non ha un obiettivo
+export const classifyAgainstRange = (
   value: number,
-  target: number | null | undefined
+  range: TargetRangeDto | null | undefined
 ): TargetStatus | null => {
-  if (!target) return null
-  if (value < target * (1 - TARGET_BAND)) return 'below'
-  if (value > target * (1 + TARGET_BAND)) return 'above'
+  if (!range) return null
+  if (value < range.min) return 'below'
+  if (range.max !== null && value > range.max) return 'above'
   return 'within'
 }
 
@@ -119,7 +114,7 @@ export const sectionTotal = (
 
 export const isEmptyDay = (day: DiaryAnalysisDayDto): boolean => day.entryCount <= 0
 
-// Chiave dell'obiettivo per i nutrienti che lo prevedono (solo kcal, P, C, G)
+// Chiave dell'obiettivo per i nutrienti che lo prevedono (kcal, carboidrati, proteine, fibre, grassi)
 export const targetKeyForName = (name: string): TargetKey | null => {
   switch (name) {
     case NUTRIENT_NAMES.energy:
@@ -128,6 +123,8 @@ export const targetKeyForName = (name: string): TargetKey | null => {
       return 'protein'
     case NUTRIENT_NAMES.carbs:
       return 'carbs'
+    case NUTRIENT_NAMES.fiber:
+      return 'fiber'
     case NUTRIENT_NAMES.fat:
       return 'fat'
     default:
@@ -143,6 +140,8 @@ export interface ComparisonDay {
   mealCount: number
   /** nutrientId → totale */
   values: Record<string, number>
+  /** Obiettivo valido in quel giorno */
+  target: DiaryTargetDto | null
 }
 
 export const buildComparisonDays = (
@@ -150,7 +149,6 @@ export const buildComparisonDays = (
   nutrients: DiaryAnalysisNutrientDto[] = analysis.nutrients
 ): ComparisonDay[] => {
   const energyId = nutrientIdByName(nutrients, NUTRIENT_NAMES.energy)
-  const targetKcal = analysis.target?.kcal ?? null
   return [...analysis.days]
     .sort((a, b) => a.day.localeCompare(b.day))
     .map((d) => {
@@ -161,10 +159,11 @@ export const buildComparisonDays = (
       return {
         day: d.day,
         empty,
-        incomplete: !empty && isProbablyIncomplete(kcal, d.sections.length, targetKcal),
+        incomplete: !empty && isProbablyIncomplete(kcal, d.sections.length, d.target?.kcal),
         unresolvedCount: d.unresolvedCount,
         mealCount: d.sections.length,
-        values
+        values,
+        target: d.target
       }
     })
 }
@@ -183,21 +182,20 @@ export interface TargetTally {
   evaluated: number
 }
 
-// Conteggio dei giorni dentro/sotto/sopra l'obiettivo; null se l'obiettivo non è impostato
+// Conteggio dei giorni dentro/sotto/sopra il range di quel giorno; null se nessun giorno ha un obiettivo
 export const tallyAgainstTarget = (
   days: ComparisonDay[],
   nutrientId: string,
-  target: number | null | undefined
+  key: TargetKey
 ): TargetTally | null => {
-  if (!target) return null
   const tally: TargetTally = { within: 0, below: 0, above: 0, evaluated: 0 }
   for (const d of days) {
-    const status = classifyAgainstTarget(d.values[nutrientId] ?? 0, target)
+    const status = classifyAgainstRange(d.values[nutrientId] ?? 0, d.target?.ranges[key])
     if (!status) continue
     tally[status] += 1
     tally.evaluated += 1
   }
-  return tally
+  return tally.evaluated ? tally : null
 }
 
 export const statusLabel = (status: TargetStatus): string => {

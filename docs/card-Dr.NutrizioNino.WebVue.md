@@ -7,7 +7,7 @@
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Frontend SPA
 - **Pattern Architetturale:** Vue 3 Composition API + moduli per dominio (`api/` + `composables/`)
-- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.4.0`
+- **Versione Corrente:** 0.0.0 (`package.json`); ultimo tag del repository `v1.5.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -49,22 +49,27 @@ Intervalli dichiarati in `package.json`.
 
 | Cartella | Contenuto |
 |----------|-----------|
-| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Diary, DiaryAnalysis, FoodIssues, Foods, Measures, Nutrients, Recipes, Supermarkets, Units, UserProfile, icons |
+| `src/components/<Dominio>/` | Componenti UI per dominio: Admin, Brands, Categories, DailySimulations, Dashboard, Diary, DiaryAnalysis, FoodIssues, Foods, Measures, Nutrients, Recipes, Supermarkets, Units, UserProfile, layout, shared, icons |
 | `src/modules/<feature>/api/` | Chiamate HTTP verso il backend, una cartella per feature (admin, auth, brands, categories, dailySimulations, deviceTokens, diary, foodIssues, foods, measures, nutrients, nutritionalTarget, recipes, sectionConfigs, supermarkets, units, userPreferences, userProfile) |
 | `src/modules/<feature>/composables/` | Stato e logica riusabile della feature |
 | `src/Interfaces/<dominio>/` | Tipi TypeScript allineati ai DTO del backend |
 | `src/core/http/` | `apiClient` Axios, interceptor, `ApiError`, `tokenStorage` |
-| `src/core/composables/` | Composable trasversali (`useAsyncState`, `useListDetail`, `useRecipeCalculator`, `useTableSearch`) |
+| `src/core/composables/` | Composable trasversali (`useAsyncState`, `useListDetail`, `useMediaQuery`, `useRecipeCalculator`, `useTableSearch`) |
+| `src/core/theme/` | Tema di Naive UI e dei grafici, colori dei macronutrienti; i token di design stanno in `src/assets/styles/tokens.css` |
 | `src/core/utils/` | Helper generici |
 | `src/views/` | Pagine associate alle route |
 | `src/router/` | Definizione route e navigation guard |
 | `nginx/` | Template di configurazione nginx del container `fe` |
 
-Il router ha 17 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
+Il router ha 18 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pagina Problemi), `/section-configs` e `/admin/users`. L'elenco completo è nel [README del frontend](../src/Dr.NutrizioNino.WebVue/README.md).
 
-**Diario.** `/diary` mostra la griglia delle giornate (`DiaryDaysList.vue`) e, scelto un giorno, il dettaglio con i nutrienti (`DiaryDayDetail.vue`), come la pagina Simulazioni. Le barre di avanzamento verso l'obiettivo sono `components/Diary/MacroProgress.vue`. Il form di inserimento (`DiaryEntryForm.vue`, `ItemPicker.vue`) accetta alimenti e ricette, in grammi o in una misura casalinga. `/diary/analysis` (`DiaryAnalysisView.vue`, `components/DiaryAnalysis/`) confronta da 1 a 8 giorni e mostra l'analisi per pasto. Le misure di alimenti e ricette si gestiscono da `components/Measures/MeasuresEditor.vue` (modulo `modules/measures/`).
+**Dashboard e navigazione.** `/dashboard` è la pagina iniziale (`DashboardView.vue`, `components/Dashboard/`, `modules/dashboard/`). Il menu laterale è comprimibile e diventa a cassetto su smartphone (`components/layout/`); sugli schermi stretti le tabelle che usano `components/shared/ResponsiveTable.vue` diventano card.
 
-**Profilo.** `/profile` (`UserProfileView.vue`) ha due tab. **Alimentazione** guida tre passi in ordine, perché ciascuno dipende dal precedente: Misurazione → Scheda Sciaudone → Obiettivo giornaliero. La scheda si calcola sul peso ideale e richiede peso ideale e altezza (`SciaudoneCardPanel.vue`, con l'avviso sotto 1200 kcal); l'obiettivo si copia dalla scheda o si inserisce a mano. **Profilo e dispositivi** contiene il nome utente, il tema dell'interfaccia e il pannello **Dispositivi** (`components/UserProfile/DeviceTokensPanel.vue`, modulo `modules/deviceTokens/`): genera, elenca e revoca i token `X-Device-Key` dell'app Android tramite `api/v1/device-tokens`. Il token in chiaro compare una sola volta, alla generazione. La pagina `/section-configs` (solo `Admin`) gestisce anche l'orario di inizio di ogni sezione del pasto, che l'API e l'app Android usano per proporre la sezione di un pasto. Nel builder delle ricette (`components/Recipes/RecipeBuilder.vue`) il campo facoltativo **Peso cotto (g)** (0,01-9999,99) si affianca al peso crudo; se gli ingredienti cambiano dopo averlo impostato compare un avviso. `RecipeDetail.vue` mostra il totale crudo e, se presente, la riga "Peso cotto"; la somma dei crudi e i decimali dei pesi stanno in `modules/recipes/recipeWeight.ts`. Il frontend non è un client dell'API `api/v1/sync/*`: la usa solo l'app Android ([card](card-Dr.NutrizioNino.Android.md)).
+**Griglie di alimenti e ricette.** Sono paginate nel backend, 15 righe per pagina, con filtri (`GET foods/dashboard/page`, `recipes/dashboard/page`).
+
+**Diario.** `/diary` mostra la griglia delle giornate (`DiaryDaysList.vue`) e, scelto un giorno, il dettaglio con i nutrienti (`DiaryDayDetail.vue`), come la pagina Simulazioni. Le barre di avanzamento (`components/Diary/MacroProgress.vue`, `components/shared/ProgressBar.vue`) mostrano, nell'ordine, kcal, carboidrati, proteine, fibre e grassi, con le tacche del range corretto calcolato dal backend; «sotto» compare solo per i giorni conclusi. Il form di inserimento (`DiaryEntryForm.vue`, `ItemPicker.vue`) accetta alimenti e ricette, in grammi o in una misura casalinga. `/diary/analysis` (`DiaryAnalysisView.vue`, `components/DiaryAnalysis/`) confronta da 1 a 8 giorni e mostra l'analisi per pasto. Le misure di alimenti e ricette si gestiscono da `components/Measures/MeasuresEditor.vue` (modulo `modules/measures/`).
+
+**Profilo.** `/profile` (`UserProfileView.vue`) ha tre tab. **Alimentazione** guida tre passi in ordine: Misurazione → Scheda energetica → Obiettivo giornaliero. La scheda (`EnergyCardPanel.vue`) usa peso attuale, altezza, sesso, età e livello di attività (`ActivityLevelPicker.vue`, allenamenti compresi) e applica il ritmo scelto (−10, −20 o −25%); l'obiettivo si prende dalla scheda o si inserisce a mano e vale da oggi in poi. La scheda Sciaudone (`SciaudoneCardPanel.vue`) sta nel riquadro richiudibile «Confronta con la scheda Sciaudone». **Progressi** (`WeightProgressPanel.vue`) mostra pesate, media a 7 giorni e previsione verso il peso ideale; la pesata rapida (`QuickWeightForm.vue`) è anche nella dashboard. **Profilo e dispositivi** contiene il nome utente, la data di nascita (`BirthdateForm.vue`), il tema dell'interfaccia e il pannello **Dispositivi** (`components/UserProfile/DeviceTokensPanel.vue`, modulo `modules/deviceTokens/`): genera, elenca e revoca i token `X-Device-Key` dell'app Android tramite `api/v1/device-tokens`. Il token in chiaro compare una sola volta, alla generazione. La pagina `/section-configs` (solo `Admin`) gestisce anche l'orario di inizio di ogni sezione del pasto, che l'API e l'app Android usano per proporre la sezione di un pasto. Nel builder delle ricette (`components/Recipes/RecipeBuilder.vue`) il campo facoltativo **Peso cotto (g)** (0,01-9999,99) si affianca al peso crudo; se gli ingredienti cambiano dopo averlo impostato compare un avviso. `RecipeDetail.vue` mostra il totale crudo e, se presente, la riga "Peso cotto"; la somma dei crudi e i decimali dei pesi stanno in `modules/recipes/recipeWeight.ts`. Il frontend non è un client dell'API `api/v1/sync/*`: la usa solo l'app Android ([card](card-Dr.NutrizioNino.Android.md)).
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -91,4 +96,4 @@ Il router ha 17 route, di cui tre riservate al ruolo `Admin`: `/food-issues` (pa
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`), raggiunto dal browser tramite nginx-proxy; ambiente dedicato: Da verificare
 
 ---
-*Revisione v1.4 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: pagina Diario e analisi, misure, profilo in due tab, 17 route*
+*Revisione v1.6 — 2026-12-30 15:42 — claude-sonnet-5-6 — tag v1.5.0, cartelle mancanti, dashboard, menu, griglie paginate*

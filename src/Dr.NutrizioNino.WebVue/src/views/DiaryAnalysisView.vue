@@ -28,7 +28,6 @@ const {
   from,
   to,
   summaries,
-  target,
   selected,
   analysis,
   limitMessage,
@@ -111,7 +110,6 @@ onMounted(loadDays)
             <n-gi v-for="s in summaries" :key="s.day" span="3 m:1">
               <DayCard
                 :summary="s"
-                :target="target"
                 :selected="selected.includes(s.day)"
                 @toggle="toggleDay"
               />

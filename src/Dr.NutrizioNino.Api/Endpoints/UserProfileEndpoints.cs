@@ -57,9 +57,54 @@ public static class UserProfileEndpoints
         })
         .WithName("AddProfileEntry")
         .WithSummary("Add a measurement (weight, ideal weight, height, sex, activity)")
-        .WithDescription("Records a measurement and, when ideal weight and height are present, calculates and saves the matching Sciaudone card (all values on the ideal weight). 400 when the body is not valid. Requires JWT Bearer.")
+        .WithDescription("Records a measurement, then calculates and saves the energy card when all data and the date of birth are present, and the Sciaudone comparison card when ideal weight and height are present. The first energy card also sets the daily target when the user has none. 400 when the body is not valid. Requires JWT Bearer.")
         .Produces<ProfileEntryResponse>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest);
+
+        group.MapPost("weight", async (UserProfileService service, IValidator<AddWeightRequest> validator, ClaimsPrincipal user, [FromBody] AddWeightRequest request, CancellationToken ct) =>
+        {
+            // Valido il body prima di qualsiasi scrittura
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            var entry = await service.AddWeightAsync(GetUserId(user), request.WeightKg!.Value, ct);
+            return entry is null
+                ? Results.Problem("Registra prima una misurazione completa.", statusCode: StatusCodes.Status404NotFound)
+                : Results.Created($"api/v1/users/me/profile/{entry.Id}", entry);
+        })
+        .WithName("AddProfileWeight")
+        .WithSummary("Quick weigh-in")
+        .WithDescription("Records a new measurement with only the weight: the other data are copied from the latest measurement. An existing daily target never changes. 400 when the weight is not valid, 404 when there is no previous measurement. Requires JWT Bearer.")
+        .Produces<ProfileEntryResponse>(StatusCodes.Status201Created)
+        .ProducesValidationProblem()
+        .ProducesDefaultProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("energy", async (EnergyCardService service, ClaimsPrincipal user, CancellationToken ct) =>
+            Results.Ok(await service.GetStateAsync(GetUserId(user), ct)))
+        .WithName("GetEnergyCard")
+        .WithSummary("My current energy card")
+        .WithDescription("Returns the latest energy card (Mifflin-St Jeor x activity - deficit) with the forecast window, and the data still missing to calculate one. Values are a generic estimate, not a nutritional prescription. Requires JWT Bearer.")
+        .Produces<EnergyCardStateDto>(StatusCodes.Status200OK);
+
+        group.MapPut("energy/pace", async (EnergyCardService service, IValidator<SetEnergyPaceRequest> validator, ClaimsPrincipal user, [FromBody] SetEnergyPaceRequest request, CancellationToken ct) =>
+        {
+            // Valido il body prima di qualsiasi scrittura
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return Results.ValidationProblem(validation.Errors);
+            }
+
+            return Results.Ok(await service.SetPaceAsync(GetUserId(user), request.Pace!, ct));
+        })
+        .WithName("SetEnergyPace")
+        .WithSummary("Choose the pace of the energy card")
+        .WithDescription("Recalculates the energy card on the latest measurement with the given pace: slow (-10%), standard (-20%) or fast (-25%). An existing daily target does not change; without one it is created from the card. When data are missing nothing is saved and they are listed in the response. Requires JWT Bearer.")
+        .Produces<EnergyCardStateDto>(StatusCodes.Status200OK)
+        .ProducesValidationProblem();
 
         group.MapGet("sciaudone", async (SciaudoneCardService service, ClaimsPrincipal user, CancellationToken ct) =>
         {

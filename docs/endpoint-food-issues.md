@@ -43,7 +43,7 @@ I codici sono il contratto con la skill e con la pagina Problemi.
 |---|---|---|
 | `SAT_GT_FAT` | saturi maggiori dei grassi | warning |
 | `SUGAR_GT_CARB` | zuccheri maggiori dei carboidrati | warning |
-| `MACRO_GT_100` | somma dei macro oltre 100 g su 100 g | warning |
+| `MACRO_GT_100` | somma dei macro oltre 101 g su 100 g (100 + 1 di tolleranza) | warning |
 | `KCAL_MISMATCH` | energia lontana da quella calcolata | warning |
 | `SALT_SODIUM_MISMATCH` | sale diverso da sodio × 2,5 | warning |
 | `UNCERTAIN_VALUE` | valore marcato `uncertain` (con nutriente) | warning |
@@ -56,7 +56,7 @@ I codici sono il contratto con la skill e con la pagina Problemi.
 - `create_food` / `update_food` salvano i warning della preview con `source = mcp` e il `batchId` dato. Il messaggio è troncato a 400 caratteri.
 - Un problema aperto è unico per (alimento, codice, nutriente): salvare di nuovo lo stesso warning non lo duplica (si aggiorna solo il testo).
 - `update_food` chiude (`resolvedBy = system`) i problemi `mcp` che non compaiono più fra i warning. Quelli `skill` e `manual` si chiudono solo dalla pagina Problemi.
-- `report_food_issue` è idempotente: con lo stesso (alimento, codice, nutriente) già aperto restituisce quello esistente con `created: false`. Validazione: `foodId` non vuoto; `code` in maiuscolo con underscore (`A-Z`, `0-9`, `_`), 2-40 caratteri; `message` 1-400 caratteri; `severity` `info`/`warning`/`error`; `nutrient` al massimo 100 caratteri; `batchId` non vuoto se presente. Alimento inesistente → errore del tool (`Food <id> not found.`); nutriente non risolto da nome, alias o id → errore del tool (`Unknown nutrient '<testo>'. Check names with get_catalogs.`).
+- `report_food_issue` è idempotente: con lo stesso (alimento, codice, nutriente) già aperto restituisce quello esistente con `created: false`. Validazione: `foodId` non vuoto; `code` in maiuscolo con underscore (`A-Z`, `0-9`, `_`), che inizia con una lettera, 2-40 caratteri; `message` 1-400 caratteri; `severity` `info`/`warning`/`error`; `nutrient` al massimo 100 caratteri; `batchId` non vuoto se presente. Alimento inesistente → errore del tool (`Food <id> not found.`); nutriente non risolto da nome, alias o id → errore del tool (`Unknown nutrient '<testo>'. Check names with get_catalogs.`).
 - Se il salvataggio dell'alimento riesce ma quello dei problemi fallisce, la risposta lo dice: l'alimento resta salvato.
 
 ```mermaid
@@ -76,4 +76,4 @@ flowchart LR
 `FoodDraftCalculatorTest` (codici dei warning), `ReportFoodIssueValidatorTest`, `ServiceAndDiaryAuthorizationTest` (`401` senza token).
 
 ---
-*Revisione v1.1 — 2026-12-02 03:43 — claude-sonnet-5-5 — allineamento al codice: 401/403 AdminOnly, validazioni di report_food_issue, limiti dell'elenco, regole di chiusura*
+*Revisione v1.2 — 2026-12-30 15:43 — claude-sonnet-5-6 — il `code` inizia con una lettera, soglia macro 101 g*

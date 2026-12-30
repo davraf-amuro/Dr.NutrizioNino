@@ -1,3 +1,5 @@
+using Dr.NutrizioNino.Models.Dto;
+
 namespace Dr.NutrizioNino.Api.Models;
 
 /// <summary>
@@ -54,7 +56,7 @@ public sealed record DiaryEntryCreatedDto(Guid Id, bool Created);
 public sealed record DiaryTotalDto(Guid NutrientId, string Name, string Unit, decimal Total);
 
 /// <summary>Fabbisogno dell'utente per il confronto con i totali.</summary>
-public sealed record DiaryTargetDto(decimal? Kcal, decimal? Carbs, decimal? Protein, decimal? Fat);
+public sealed record DiaryTargetDto(decimal? Kcal, decimal? Carbs, decimal? Protein, decimal? Fiber, decimal? Fat, TargetRangesDto Ranges);
 
 /// <summary>Totali del giorno e fabbisogno (nullo se l'utente non l'ha impostato).</summary>
 public sealed record DiaryTotalsDto(DateOnly Day, IList<DiaryTotalDto> Totals, DiaryTargetDto? Target);
@@ -78,9 +80,10 @@ public sealed record DiaryDaySummaryDto(
     decimal Fat,
     decimal Fiber,
     decimal Sugars,
-    decimal Salt);
+    decimal Salt,
+    DiaryTargetDto? Target);
 
-/// <summary>Risposta di GET diary/days: giorni con voci (dal più recente) e fabbisogno dell'utente.</summary>
+/// <summary>Risposta di GET diary/days: giorni con voci (dal più recente, ognuno con il proprio obiettivo) e obiettivo valido oggi.</summary>
 public sealed record DiaryDaysDto(IList<DiaryDaySummaryDto> Days, DiaryTargetDto? Target);
 
 /// <summary>Query di GET diary/analysis: da 1 a 8 giorni distinti.</summary>
@@ -101,9 +104,10 @@ public sealed record DiaryAnalysisDayDto(
     int EntryCount,
     int UnresolvedCount,
     IList<DiaryAnalysisSectionDto> Sections,
-    IList<DiaryNutrientValueDto> Totals);
+    IList<DiaryNutrientValueDto> Totals,
+    DiaryTargetDto? Target);
 
-/// <summary>Risposta di GET diary/analysis: nutrienti presenti, fabbisogno e giorni richiesti in ordine cronologico.</summary>
+/// <summary>Risposta di GET diary/analysis: nutrienti presenti, obiettivo valido oggi e giorni richiesti in ordine cronologico, ognuno con il proprio.</summary>
 public sealed record DiaryAnalysisDto(
     IList<DiaryAnalysisNutrientDto> Nutrients,
     DiaryTargetDto? Target,

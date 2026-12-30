@@ -13,6 +13,8 @@ export interface DiaryDaySummaryDto {
   fiber: number
   sugars: number
   salt: number
+  /** Obiettivo valido in quel giorno */
+  target: DiaryTargetDto | null
 }
 
 export interface DiaryDaysDto {
@@ -47,6 +49,8 @@ export interface DiaryAnalysisDayDto {
   unresolvedCount: number
   sections: DiaryAnalysisSectionDto[]
   totals: DiaryNutrientValueDto[]
+  /** Obiettivo valido in quel giorno */
+  target: DiaryTargetDto | null
 }
 
 export interface DiaryAnalysisDto {

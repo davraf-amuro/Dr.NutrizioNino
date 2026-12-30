@@ -19,6 +19,7 @@ public class SetNutritionalTargetDtoValidator : IValidator<SetNutritionalTargetD
         AddIfOutOfRange(errors, "kcalTarget", input.KcalTarget, MaxKcal, "kcal");
         AddIfOutOfRange(errors, "carbsTarget", input.CarbsTarget, MaxGrams, "g");
         AddIfOutOfRange(errors, "proteinTarget", input.ProteinTarget, MaxGrams, "g");
+        AddIfOutOfRange(errors, "fiberTarget", input.FiberTarget, MaxGrams, "g");
         AddIfOutOfRange(errors, "fatTarget", input.FatTarget, MaxGrams, "g");
 
         return errors.Count == 0

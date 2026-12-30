@@ -1,6 +1,6 @@
 # Card: Dr.NutrizioNino.Api
 
-**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM, un server MCP per caricare alimenti dalle foto e comporre ricette e la sincronizzazione offline-first con l'app Android.
+**Minimal API** che espone il diario alimentare Dr.NutrizioNino: alimenti, nutrienti, ricette, simulazioni giornaliere, diario, profilo con scheda energetica e obiettivo giornaliero, problemi sugli alimenti, estrazione nutrienti da foto di etichette tramite provider LLM, un server MCP per caricare alimenti dalle foto e comporre ricette e la sincronizzazione offline-first con l'app Android.
 Espone 22 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units Of Measures`, `Supermarkets`, `Categories`, `Auth`, `Admin`, `UserProfile`, `Users`, `NutritionalTarget`, `DailySimulations`, `Sections`, `Diary`, `Measures`, `FoodIssues`, `Service`, `DeviceTokens`, `Sync`, `Vision`, `Status`) più l'endpoint MCP `/mcp`.
 
 ## Identificazione
@@ -10,7 +10,7 @@ Espone 22 endpoint group REST (`Foods`, `Recipes`, `Brands`, `Nutrients`, `Units
 - **Repository:** https://github.com/davraf-amuro/Dr.NutrizioNino
 - **Tipo Applicazione:** Minimal API (.NET 11)
 - **Pattern Architetturale:** Minimal API + Service + Repository + Scalar
-- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.4.0`
+- **Versione Corrente:** v1 (API version); ultimo tag del repository `v1.5.0`
 - **Owner/Team:**
 - **Referente:** Davide Raffagli
 - **Contatto Supporto:**
@@ -80,7 +80,7 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 |-----------------------|---------------|------|-------------|----------|--------------|
 | `ConnectionStrings:DrNutrizioNinoSql` | `DrNutrizioNino` | SQL Server 2025 | da `appsettings.local.json` o `.env` | da `appsettings.local.json` o `.env` | EF Core 11 |
 
-> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>` con `EnableRetryOnFailure` (6 tentativi, attesa massima 30 s, costanti in `Infrastructure/SqlResilience.cs`): le transazioni manuali stanno dentro la execution strategy. `EnableSensitiveDataLogging`, `EnableDetailedErrors` e il log SQL su console sono attivi solo in Development, perché stampano i valori dei parametri. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF (ultimi: `2026-12-06_recipe-cooked-weight`, `2026-12-10_portion-measures-diary-snapshot`, `2026-12-29_sciaudone-weight-nullable`, `2026-12-29_target-source-formula-version`). `Recipes.CookedWeightGrams` (nullable) conserva il peso cotto facoltativo delle ricette. Tabelle recenti: `FoodIssues`, `FoodDiaryEntries`, `DiaryEntryNutrients` (snapshot dei nutrienti di ogni voce), `PortionMeasures` (misure casalinghe), `DeviceTokens` e la vista `vw_DiaryDailyTotals`, che somma gli snapshot. `NutritionalTargets` ha `Source` e `SourceCardId` (obiettivo manuale o copiato dalla scheda); `SciaudoneCards` ha `IdealWeightKg`, `WeightKg` facoltativo, `CarbsResidualG` e `FormulaVersion` (3 = calcolo sul peso ideale). `Foods`, `Recipes` e `FoodDiaryEntries` hanno `UpdatedAt` e `IsDeleted` (cancellazione logica con filtro globale EF): `SyncTimestampInterceptor` aggiorna `UpdatedAt` a ogni salvataggio, anche sul padre quando cambia una riga figlia.
+> Il `DbContext` è registrato via `AddDbContextFactory<DrNutrizioNinoContext>` con `EnableRetryOnFailure` (6 tentativi, attesa massima 30 s, costanti in `Infrastructure/SqlResilience.cs`): le transazioni manuali stanno dentro la execution strategy. `EnableSensitiveDataLogging`, `EnableDetailedErrors` e il log SQL su console sono attivi solo in Development, perché stampano i valori dei parametri. Lo schema evolve con script SQL in `schema-migrations/` applicati con `sqlcmd`, non con migration EF (ultimi: `2026-12-06_recipe-cooked-weight`, `2026-12-10_portion-measures-diary-snapshot`, `2026-12-29_sciaudone-weight-nullable`, `2026-12-29_target-source-formula-version`, `2026-12-30_energy-cards`, `2026-12-30_target-history-fiber`). `Recipes.CookedWeightGrams` (nullable) conserva il peso cotto facoltativo delle ricette. Tabelle recenti: `FoodIssues`, `FoodDiaryEntries`, `DiaryEntryNutrients` (snapshot dei nutrienti di ogni voce), `PortionMeasures` (misure casalinghe), `DeviceTokens` e la vista `vw_DiaryDailyTotals`, che somma gli snapshot. `NutritionalTargets` è storicizzata per giorno (`ValidFrom`, unico su `UserId, ValidFrom`) e ha le fibre, `IdealWeightKg`, `Source` (`Manual`, `Card`, `Energy`), `SourceCardId` e `SourceEnergyCardId`; `EnergyCards` conserva le schede energetiche; `SciaudoneCards` ha `IdealWeightKg`, `WeightKg` facoltativo, `CarbsResidualG` e `FormulaVersion` (3 = calcolo sul peso ideale). `Foods`, `Recipes` e `FoodDiaryEntries` hanno `UpdatedAt` e `IsDeleted` (cancellazione logica con filtro globale EF): `SyncTimestampInterceptor` aggiorna `UpdatedAt` a ogni salvataggio, anche sul padre quando cambia una riga figlia.
 
 ## Servizi Esterni
 | Tipo | Nome/Endpoint | Protocollo | Autenticazione | Scopo/Descrizione |
@@ -95,16 +95,16 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 | Frontend `Dr.NutrizioNino.WebVue` | JWT Bearer | Backoffice e app web |
 | App Android dr-photodrop | header `X-Service-Key`, policy `ServiceOnly` | Endpoint `api/v1/service/*`: elenchi di scelta e voci di diario |
 | App Android Dr.NutrizioNino ([card](card-Dr.NutrizioNino.Android.md)) | header `X-Device-Key`, policy `DeviceOnly` | Endpoint `api/v1/sync/*`, in LAN sulla porta `5076`; il token si genera dalla pagina profilo (`api/v1/device-tokens`, JWT) |
-| Claude Code (skill `dr-inbox-alimenti`, server MCP `nutrizionino`) | header `X-Api-Key`, policy `McpApiKey` | Endpoint `/mcp`, solo da `127.0.0.1` |
+| Claude Code (skill `dr-inbox-alimenti`, server MCP `nutrizionino`) | header `X-Api-Key`, policy `McpApiKey` | Endpoint `/mcp`, solo da `127.0.0.1:5070` |
 
 ## Configurazione e Hosting
 - **Entrypoint:** `src/Dr.NutrizioNino.Api/Program.cs`
-- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porta 8080), servizio `api` di `docker-compose.yml`; nel container l'ambiente è `Production`
-- **Porte pubblicate:** `127.0.0.1:5070` → `8080` (solo da questo PC, usata dal server MCP) e `5076` → `8080` in LAN per il telefono, con regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato
+- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porte interne 8080 e, per `/mcp`, 8082), servizio `api` di `docker-compose.yml`; nel container l'ambiente è `Production`
+- **Porte pubblicate:** `127.0.0.1:5070` → `8082` (solo da questo PC, per il server MCP) e `5076` → `8080` in LAN per il telefono, con regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato. Sulla 5076 `/mcp` dà `404` (`McpPortMiddleware`)
 - **Ambiente Test:** non pubblicato
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`, accesso dal browser tramite il container `fe` di nginx); ambiente dedicato: Da verificare
 - **URL Scalar (dev):** `http://localhost:5083/scalar` (profilo `http`), `https://localhost:7048` (profilo `https`)
-- **MCP (Docker):** `http://localhost:5070/mcp`, porta pubblicata solo su `127.0.0.1`
+- **MCP (Docker):** `http://localhost:5070/mcp`, solo da questo PC
 - **Configurazione:** `appsettings.json` (segnaposto), `appsettings.local.json` e variabili d'ambiente; segreti in `.env` per Docker (modello `.env.example`)
 
 ## Documentazione API
@@ -118,11 +118,11 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **Autenticazione dispositivi (app Android):** schema `DeviceKey`, header `X-Device-Key`; il token (256 bit casuali, Base64Url) è confrontato per hash SHA-256 con la tabella `DeviceTokens` (nel DB non c'è mai il token in chiaro); un token revocato o sconosciuto non autentica; il claim `NameIdentifier` è l'utente del token, mai un `userId` del body. Dettagli in [authentication.md](authentication.md)
 - **Autenticazione di servizio:** schema `ServiceApiKey`, header `X-Service-Key`, chiave `Service:ApiKey` e utente `Service:OwnerId`; senza uno dei due gli endpoint `service/*` rispondono `401`
 - **Autorizzazione:** policy `AdminOnly` (ruolo `Admin`), `McpApiKey`, `ServiceOnly`, `DeviceOnly`; ruoli seedati all'avvio. Le scritture dei cataloghi richiedono autenticazione
-- **Validazione input:** validatori espliciti `IValidator<T>` in `Validators/` (diario e analisi del diario, misure, obiettivo nutrizionale, problemi, ricette, bozza alimento, estrazione Vision, confronto ricette, profilo, nome del dispositivo, query e batch di sincronizzazione)
+- **Validazione input:** validatori espliciti `IValidator<T>` in `Validators/` (diario e analisi del diario, misure, obiettivo nutrizionale, problemi, ricette, bozza alimento, estrazione Vision, confronto ricette, profilo, data di nascita, pesata rapida, ritmo della scheda energetica, filtri e pagina delle griglie, nome del dispositivo, query e batch di sincronizzazione)
 - **CORS:** policy `permitGetPost`, origini da `AllowedOrigins`, credenziali ammesse
 - **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min, `mcp` 60 req/min; rifiuto con `429`. Gli endpoint `sync/*` non hanno un limite dedicato
 - **Avvio degradato:** se il database non è raggiungibile l'API parte comunque; stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`
-- **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi
+- **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi; controlla solo il codice 200; il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato
 
 ---
-*Revisione v1.6 — 2026-12-29 18:50 — claude-sonnet-5-5 — release v1.4.0: ultimo tag, gruppo Measures (22 gruppi), migrazioni, tabelle del diario e della scheda*
+*Revisione v1.8 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, healthcheck corretto*
