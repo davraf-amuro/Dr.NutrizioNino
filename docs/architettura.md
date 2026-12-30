@@ -17,7 +17,7 @@ flowchart LR
     fe -->|"/api/ (JWT)"| api
     android["App Android<br/>Dr.NutrizioNino"] -->|"api/v1/sync (X-Device-Key)<br/>porta LAN 5076"| api
     photodrop["App dr-photodrop<br/>(repository separato)"] -->|"api/v1/service (X-Service-Key)"| api
-    claude["Claude Code<br/>skill dr-inbox-alimenti"] -->|"/mcp (X-Api-Key)<br/>127.0.0.1:5070<br/>(risponde anche su 5076)"| api
+    claude["Claude Code<br/>skill dr-inbox-alimenti"] -->|"/mcp (X-Api-Key)<br/>127.0.0.1:5070"| api
     api["api<br/>Dr.NutrizioNino.Api"] --> models["Dr.NutrizioNino.Models<br/>(DTO condivisi)"]
     api --> sql[("SQL Server 2025<br/>DrNutrizioNino")]
     api -->|"estrazione da immagine"| llm["Provider LLM<br/>Ollama, Claude, Azure"]
@@ -35,7 +35,7 @@ flowchart LR
 | `nginx-proxy` | Proxy esterno al repository sulla rete Docker `spectre-net`: inoltra `nutrizionino.spectre.local` al container `fe` |
 | SQL Server 2025 | Database `DrNutrizioNino` sull'host Windows; schema evoluto con script in `schema-migrations/` |
 | Provider LLM | Ollama (locale), Claude, Azure OpenAI: estraggono i nutrienti da un'immagine, scelti dall'utente |
-| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (356 casi da 200 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; quelli con `Category=Unit` (15 file) girano senza database, anche in CI; gli altri richiedono un SQL Server raggiungibile |
+| `Dr.NutrizioNino.Api.IntegrationTest` | Test xUnit (365 casi da 203 metodi; le `Theory` contano un caso per riga di dati) con `WebApplicationFactory<Program>`; quelli con `Category=Unit` (16 file) girano senza database, anche in CI; gli altri richiedono un SQL Server raggiungibile |
 | Browser | Client dell'utente: raggiunge il frontend tramite `nginx-proxy` |
 
 Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Services/`) → `DrRepository` (`Infrastructure/`, diviso in file parziali per dominio) → `DrNutrizioNinoContext`. Alcuni servizi (profilo, schede, obiettivo, avvio del database, conversioni di unità) usano direttamente `DrNutrizioNinoContext`. Il codice di autenticazione per chiave sta in `Mcp/`, `ServiceAuth/` e `DeviceAuth/`.
@@ -63,7 +63,7 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D15 | Problemi sugli alimenti | Tabella `FoodIssues`, salvata dal server in `create_food` e `update_food` e dal tool `report_food_issue`; visibile solo nella pagina Problemi per gli amministratori, mai sul telefono. Piano 2026-12-01-alimenti-foto-e-diario |
 | D16 | Sicurezza delle scritture | Le scritture dei cataloghi richiedono autenticazione; l'accesso di servizio usa una chiave dedicata con permessi minimi. Piano 2026-12-01-alimenti-foto-e-diario |
 | D17 | Conferma degli alimenti nella skill | Conferma cumulativa per lotto, con un solo "ok", poi rilettura dal DB. Piano 2026-12-01-alimenti-foto-e-diario, decisione 1 |
-| D18 | Server MCP: esposizione | Nessuna esposizione pubblica: porta `127.0.0.1:5070`, nessuna rotta in nginx-proxy. Il server MCP è una superficie dell'API, non un repository dedicato (deroga motivata nel piano). Piano 2026-11-26-mcp-alimenti-da-etichetta. **Oggi l'accesso solo locale non è rispettato sulla porta 5076** (vedi sezione 11) |
+| D18 | Server MCP: esposizione | Nessuna esposizione pubblica: porta `127.0.0.1:5070`, nessuna rotta in nginx-proxy. Il server MCP è una superficie dell'API, non un repository dedicato (deroga motivata nel piano). Piano 2026-11-26-mcp-alimenti-da-etichetta. L'accesso solo locale è garantito da D33 |
 | D19 | Ricette: modifica e clonazione | Modifica completa sempre consentita al proprietario, con avviso sull'uso nelle simulazioni; pulsante Clona. Piano 2026-12-02-ricette-modifica-clona |
 | D20 | Dish → Recipe | Rotta `api/v1/dishes` rinominata `api/v1/recipes` senza alias; schema rinominato con `sp_rename`. Piano 2026-08-15-dish-to-recipe-rename |
 | D21 | Confronto ricette | Da 2 a 3 ricette, sola lettura, solo valori assoluti; il limite sta nel validatore. Piano 2026-08-16-confronto-ricette |
@@ -78,6 +78,7 @@ Dentro l'API la struttura è a livelli: endpoint (`Endpoints/`) → servizi (`Se
 | D30 | Diario: dashboard e analisi | Due endpoint di sola lettura (`diary/days`, `diary/analysis`) sommano gli snapshot delle voci; l'analisi confronta da 1 a 8 giorni e li scompone per pasto. Nel frontend la pagina Diario ha la stessa forma delle Simulazioni (griglia delle giornate + dettaglio con nutrienti) e usa barre di avanzamento verso l'obiettivo (`MacroProgress`). Piani 2026-12-15-diario-analisi, 2026-12-15-diario-come-simulazioni e 2026-12-29-obiettivi-macro-profilo |
 | D31 | Scheda energetica predefinita | Tabella `EnergyCards`: Mifflin-St Jeor sul peso attuale × livello di attività (allenamenti compresi) − deficit scelto (10, 20 o 25%), con previsione a intervallo verso il peso ideale. Serve la data di nascita (18–100 anni). La scheda Sciaudone resta come confronto e il suo storico non cambia. La pesata rapida (`POST users/me/profile/weight`) non modifica l'obiettivo. Piano 2026-12-30-scheda-energetica-progressi |
 | D32 | Obiettivo storicizzato, fibre e range | `NutritionalTargets.ValidFrom`: ogni giorno del diario si confronta con l'obiettivo valido allora. Le fibre entrano nell'obiettivo. Il backend calcola il range corretto di ogni voce (`TargetRangeCalculator`); le barre lo mostrano con tacche su una scala 0–150%, senza semaforo, nell'ordine Kcal, Carboidrati, Proteine, Fibre, Grassi. Piano 2026-12-30-scheda-energetica-progressi |
+| D33 | `/mcp` solo sulla porta locale | L'API ascolta su due porte interne: `8080` (sito, app Android, dr-photodrop) e `8082` (MCP), pubblicata solo come `127.0.0.1:5070`. `McpPortMiddleware` dà `404` a `/mcp` sulle porte diverse da `Mcp:Port`, guardando la porta reale della connessione e non l'header `Host`. HTTP resta: il traffico non esce dal PC. Piano 2026-12-30-mcp-solo-porta-locale |
 
 Decisioni degli altri piani in `.ai/plans/` (correzioni di Vision, aggiornamenti di pacchetti, struttura delle cartelle, migrazione alle linee guida): non ricostruite una per una, Da verificare.
 
@@ -172,7 +173,7 @@ Regole che valgono:
 
 - **La scrittura richiede la conferma.** `create_food` ricalcola il token sulla bozza e rifiuta se è cambiata: nessun alimento nasce senza che l'utente abbia visto il riepilogo.
 - **I valori incerti si segnalano, non si indovinano.** Gli avvisi di coerenza (macro oltre 100 per 100 g, kcal che non tornano con i coefficienti UE di proteine, carboidrati, grassi, fibre, polioli e alcol, sale e sodio) finiscono in `FoodIssues` e nella pagina Problemi del backoffice, mai sul telefono.
-- **L'accesso è protetto da chiave.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri) e il rate limit `mcp` è di 60 richieste al minuto. Claude Code usa `127.0.0.1:5070`, ma `/mcp` risponde anche sulla porta `5076` dalla rete di casa: `docker-compose.yml` pubblica su entrambe la stessa porta interna `8080` e `Program.cs` non filtra porta né host. Lì lo proteggono la chiave, che viaggia in HTTP, e la regola del firewall limitata al profilo Privato. Nessuna rotta in nginx-proxy (dedotto dalla configurazione, non provato a runtime).
+- **L'accesso è locale e protetto da chiave.** `/mcp` usa lo schema `McpApiKey` (header `X-Api-Key`, almeno 32 caratteri) e il rate limit `mcp` è di 60 richieste al minuto. In Docker risponde solo sulla porta interna `8082`, pubblicata come `127.0.0.1:5070`; sulla `5076` della rete di casa dà `404`, anche con la chiave giusta (D33). Nessuna rotta in nginx-proxy.
 - **Il proprietario viene dalla configurazione.** Alimenti, marche e ricette creati via MCP appartengono a `Mcp:OwnerId`.
 - **Le ricette si compongono da alimenti già presenti.** `find_similar_recipes` evita i doppioni, `create_recipe` calcola peso e nutrienti con lo stesso `RecipeService` del REST (nessun token di conferma: nessun valore letto da un'etichetta) e accetta il peso cotto facoltativo; `get_recipe` rilegge il risultato.
 
@@ -243,7 +244,7 @@ flowchart TD
 
 Regole che valgono:
 
-- **Il database non impedisce l'avvio.** Il processo resta vivo e diagnosticabile; il container `api` ha un healthcheck su `GET /api/v1/status`, che controlla solo il codice HTTP 200: il container risulta sano anche a database giù.
+- **Il database non impedisce l'avvio.** Il processo resta vivo e diagnosticabile; il container `api` ha un healthcheck su `GET /api/v1/status`, che controlla solo il codice HTTP 200; il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato.
 - **Il 503 non indica solo un database irraggiungibile.** `DatabaseExceptionHandler` traduce in 503 ogni `SqlException`, anche un errore sui dati (dedotto dal codice, non provato).
 - **Il retry vale anche a runtime.** Le transazioni manuali stanno dentro `Database.CreateExecutionStrategy().ExecuteAsync(...)`, altrimenti EF solleva un'eccezione.
 
@@ -306,7 +307,7 @@ Note su stati e cancellazione:
 
 ## 10. Cosa il sistema non fa
 
-- **Non è esposto su Internet.** L'accesso è nella rete locale (porta 5076 per il telefono, solo profilo di rete Privato) e sul PC (`127.0.0.1:5070` per MCP, che però risponde anche sulla 5076, vedi sezione 11).
+- **Non è esposto su Internet.** L'accesso è nella rete locale (porta 5076 per il telefono, solo profilo di rete Privato) e sul PC (`127.0.0.1:5070` per MCP).
 - **Non usa HTTPS verso il telefono.** Scelta dichiarata del piano per la LAN domestica; HTTPS, mDNS e VPN sono fuori perimetro.
 - **Non pubblica l'app Android su store.** L'APK si installa a mano.
 - **Non permette di modificare gli alimenti dal telefono.** Gli alimenti sono in sola lettura; si caricano dalle foto (skill e MCP) o dal web.
@@ -326,7 +327,6 @@ Note su stati e cancellazione:
 | Orologio del telefono sfasato | "Vince l'ultima modifica" può dare un esito inatteso | L'app usa il massimo fra l'ora del telefono e l'ultima versione nota della voce; resta il limite sul confronto con altri client |
 | HTTP in chiaro in LAN | Il token del dispositivo viaggia senza cifratura nella rete domestica | Rischio accettato nel piano; revoca immediata del token dalla pagina profilo |
 | JWT non revocabile e senza refresh | Un token rubato vale fino a 8 ore; poi serve un nuovo login | Da verificare: nessun rimedio previsto nel codice |
-| `/mcp` risponde anche sulla porta 5076 dalla rete di casa | La chiave `X-Api-Key`, in HTTP, e il firewall sul profilo Privato sono le sole protezioni (dedotto dalla configurazione, non provato a runtime) | Da decidere: filtrare `/mcp` per porta o host, oppure pubblicare per il telefono una porta interna distinta |
 | Sul telefono le voci di diario di una ricetta sono provvisorie | Una voce di ricetta registrata dal web compare come "voce provvisoria" e non entra nel totale kcal (dedotto dal codice, non provato) | Fase 2 (app Android) |
 | Nessun rate limit su `sync/*` e su `/login` | Un client in LAN o un attaccante può fare molte richieste | Da verificare: non previsto |
 | I test di integrazione non girano in CI | Una regressione che tocca il database non è intercettata dalla pipeline | Eseguire `dotnet test` in locale prima della push; per la CI servirebbe un SQL Server di servizio |
@@ -343,4 +343,4 @@ Note su stati e cancellazione:
 | Indirizzo LAN predefinito nell'app scritto in `gradle.properties` | Se cambia l'IP del PC l'app non si connette | Correggere l'indirizzo nelle Impostazioni dell'app o in `gradle.properties` prima della build |
 
 ---
-*Revisione v1.8 — 2026-12-30 15:42 — claude-sonnet-5-6 — esposizione di /mcp, healthcheck e 503, TTL cache Vision, app Android e voci di ricetta, conteggio test*
+*Revisione v1.9 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale (D33), healthcheck corretto, conteggio test*

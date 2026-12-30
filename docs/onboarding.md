@@ -101,11 +101,11 @@ docker compose up -d --build
 | Container | `api` (`dr-nutrizionino-api`) e `fe` (`dr-nutrizionino-fe`, nginx) |
 | Rete | `spectre-net`, esterna: deve esistere prima dell'avvio |
 | Accesso browser | `http://nutrizionino.spectre.local`, tramite nginx-proxy sulla rete `spectre-net`; il container `fe` inoltra `/api/` all'`api` |
-| Porte pubblicate | `127.0.0.1:5070` → `8080` dell'`api`, usata da questo PC per il server MCP (`http://localhost:5070/mcp`); `5076` → `8080` in LAN per l'app Android, con una regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato (comando nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md)). La porta interna è la stessa: `/mcp` risponde anche sulla 5076 dalla rete di casa, protetto dalla chiave `X-Api-Key` in HTTP |
+| Porte pubblicate | `127.0.0.1:5070` → `8082` dell'`api`, solo da questo PC, per il server MCP (`http://localhost:5070/mcp`); `5076` → `8080` in LAN per l'app Android, con una regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato (comando nel [README dell'app](../src/Dr.NutrizioNino.Android/README.md)). Sulla 5076 `/mcp` dà `404` (`Mcp__Port` in `docker-compose.yml`) |
 | Ambiente | sempre `Production` nel container: niente Scalar né OpenAPI |
 | SQL Server | sull'host, raggiunto come `host.docker.internal` (login SQL, non Integrated Security) |
 | Segreti | nel `.env`, non committato; modello in `.env.example` |
-| Healthcheck API | `GET /api/v1/status`; controlla solo il codice 200, quindi il container risulta sano anche a database giù |
+| Healthcheck API | `GET /api/v1/status`; controlla solo il codice 200; il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato |
 
 Dopo `docker compose up --build` può capitare che la porta 80 dell'host arrivi al container sbagliato (Docker Desktop): rimedio `docker restart nginx-proxy`.
 
@@ -144,7 +144,7 @@ Dr.NutrizioNino/
 | `Services/` | Logica applicativa, una classe per dominio (tra cui `SyncService`, `SectionClock`, la regola unica della sezione del pasto, `ItemNutrientCalculator` per i nutrienti delle voci di diario, `PortionMeasureService` per le misure, `EnergyCardService` per la scheda energetica e `SciaudoneCardService`). Gli handler iniettano il Service, mai il livello dati |
 | `Services/Vision/` | `IVisionProvider` e le tre implementazioni (Ollama, Claude, Azure) più la factory |
 | `Validators/` | `IValidator<T>` e un validatore esplicito per ogni body o query che lo richiede (diario e analisi del diario, misure, obiettivo, problemi, ricette, bozza alimento, estrazione Vision, profilo) |
-| `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool: alimenti, anagrafiche, problemi e, per le ricette, `find_similar_recipes`, `get_recipe`, `create_recipe`), autenticazione `X-Api-Key`, opzioni |
+| `Mcp/` | Server MCP: `NutrizioNinoTools` (13 tool: alimenti, anagrafiche, problemi e, per le ricette, `find_similar_recipes`, `get_recipe`, `create_recipe`), autenticazione `X-Api-Key`, opzioni; filtro della porta (`McpPortMiddleware`) |
 | `ServiceAuth/` | Autenticazione `X-Service-Key` per gli endpoint `service/*` (app dr-photodrop) |
 | `DeviceAuth/` | Autenticazione `X-Device-Key` per gli endpoint `sync/*` (app Android): token per dispositivo, hash SHA-256 in `DeviceTokens` |
 | `Models/` | Modelli propri dell'API (diario, problemi, bozza alimento, contratto di sincronizzazione, cursore keyset) |
@@ -181,7 +181,7 @@ Dr.NutrizioNino/
 
 | Progetto | Test | Cosa copre |
 |----------|------|------------|
-| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 356 casi da 200 metodi xUnit (157 `Fact`, 43 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, data di nascita, pesata, ritmo, estrazione Vision), scheda energetica, range e previsione, bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
+| `test/Dr.NutrizioNino.Api.IntegrationTest/` | 365 casi da 203 metodi xUnit (158 `Fact`, 45 `Theory`; `dotnet test` conta un caso per ogni riga di dati delle `Theory`) | Validatori (anche ricette, peso cotto, misure, analisi del diario, obiettivo, data di nascita, pesata, ritmo, estrazione Vision), scheda energetica, range e previsione, bozza alimento, autorizzazione di servizio, diario con snapshot, analisi e dettaglio del giorno, correzioni delle voci, calcolo dei nutrienti per voce, sync, cursore keyset e `serverTime` con margine, scritture dei cataloghi, `SectionClock`, `SqlResilience`. I test con `Category=Unit` girano anche in CI. Alcuni chiamano endpoint reali con `WebApplicationFactory<Program>` e richiedono un SQL Server raggiungibile |
 | `src/Dr.NutrizioNino.Android/app/src/test/` | 50 JUnit | Regole di dominio e di sincronizzazione (`.\gradlew.bat testDebugUnitTest`) |
 
 ## 5. Convenzioni obbligatorie
@@ -282,4 +282,4 @@ Regole complete in `.github/instructions/sensitive-data.instructions.md`.
 Le domande sul dominio nutrizionale (formule, categorie, correttezza dei dati) hanno una skill dedicata: `/nutrizionista`.
 
 ---
-*Revisione v2.9 — 2026-12-30 15:42 — claude-sonnet-5-6 — ordine degli script, database nuovo, /mcp, healthcheck, convenzioni, tag v1.5.0*
+*Revisione v2.10 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, healthcheck corretto, conteggio test*

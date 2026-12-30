@@ -33,7 +33,7 @@ Entrambi gli endpoint sono dichiarati `AllowAnonymous()`: l'autenticazione dipen
 - `POST retry-database` esegue `TryInitializeAsync`: connessione più seed dei ruoli `User` e `Admin`. In caso di fallimento il `detail` del `503` contiene il messaggio generico `Il database non è raggiungibile.`.
 - **Esposizione dell'errore**: `lastError` e il `detail` del `503` riportano sempre il messaggio generico `Il database non è raggiungibile.`, mai il testo dell'eccezione (che può contenere nomi di server o database). L'eccezione completa è solo nel log strutturato (`ExceptionType`, stack trace).
 - **Nessun limite di frequenza** sull'endpoint di retry: il rate limiter definisce solo le policy `vision`, `aliases`, `food-search`, `mcp`.
-- Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Lo script controlla solo il codice HTTP `200`, non `databaseReady`: il container risulta sano anche con il database non raggiungibile.
+- Non esiste un endpoint `/health` dedicato: l'`healthcheck` del container in `docker-compose.yml` interroga `GET /api/v1/status` con il solo `bash` (l'immagine non ha `curl` né `wget`). Lo script controlla solo il codice HTTP `200`, non `databaseReady`. In pratica il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato (tempo misurato con un database irraggiungibile).
 
 ## 4. Flusso endpoint
 
@@ -61,4 +61,4 @@ Allo startup `Program.cs` invoca `TryInitializeAsync`: in caso di esito negativo
 - Esempi di chiamata: `src/Dr.NutrizioNino.Api/Health.http`.
 
 ---
-*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — 503 per gli errori SQL, criterio dell'healthcheck*
+*Revisione v1.4 — 2026-12-30 15:59 — claude-opus-5-6 — criterio dell'healthcheck corretto dopo una prova*

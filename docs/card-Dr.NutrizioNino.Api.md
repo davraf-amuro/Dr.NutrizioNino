@@ -95,16 +95,16 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 | Frontend `Dr.NutrizioNino.WebVue` | JWT Bearer | Backoffice e app web |
 | App Android dr-photodrop | header `X-Service-Key`, policy `ServiceOnly` | Endpoint `api/v1/service/*`: elenchi di scelta e voci di diario |
 | App Android Dr.NutrizioNino ([card](card-Dr.NutrizioNino.Android.md)) | header `X-Device-Key`, policy `DeviceOnly` | Endpoint `api/v1/sync/*`, in LAN sulla porta `5076`; il token si genera dalla pagina profilo (`api/v1/device-tokens`, JWT) |
-| Claude Code (skill `dr-inbox-alimenti`, server MCP `nutrizionino`) | header `X-Api-Key`, policy `McpApiKey` | Endpoint `/mcp`, usato su `127.0.0.1:5070`; risponde anche sulla porta `5076` in LAN |
+| Claude Code (skill `dr-inbox-alimenti`, server MCP `nutrizionino`) | header `X-Api-Key`, policy `McpApiKey` | Endpoint `/mcp`, solo da `127.0.0.1:5070` |
 
 ## Configurazione e Hosting
 - **Entrypoint:** `src/Dr.NutrizioNino.Api/Program.cs`
-- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porta 8080), servizio `api` di `docker-compose.yml`; nel container l'ambiente è `Production`
-- **Porte pubblicate:** `127.0.0.1:5070` → `8080` (da questo PC, usata dal server MCP) e `5076` → `8080` in LAN per il telefono, con regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato. La porta interna è la stessa: `/mcp` risponde anche sulla 5076, protetto dalla chiave `X-Api-Key` in HTTP (dedotto dalla configurazione, non provato a runtime)
+- **Container:** `src/Dr.NutrizioNino.Api/Dockerfile` (immagine `mcr.microsoft.com/dotnet/aspnet:11.0`, porte interne 8080 e, per `/mcp`, 8082), servizio `api` di `docker-compose.yml`; nel container l'ambiente è `Production`
+- **Porte pubblicate:** `127.0.0.1:5070` → `8082` (solo da questo PC, per il server MCP) e `5076` → `8080` in LAN per il telefono, con regola del firewall di Windows in ingresso TCP 5076 limitata al profilo Privato. Sulla 5076 `/mcp` dà `404` (`McpPortMiddleware`)
 - **Ambiente Test:** non pubblicato
 - **Ambiente Produzione:** container Docker sul PC di sviluppo (rete `spectre-net`, accesso dal browser tramite il container `fe` di nginx); ambiente dedicato: Da verificare
 - **URL Scalar (dev):** `http://localhost:5083/scalar` (profilo `http`), `https://localhost:7048` (profilo `https`)
-- **MCP (Docker):** `http://localhost:5070/mcp`; la porta 5070 è pubblicata solo su `127.0.0.1`, ma `/mcp` risponde anche sulla 5076 in LAN
+- **MCP (Docker):** `http://localhost:5070/mcp`, solo da questo PC
 - **Configurazione:** `appsettings.json` (segnaposto), `appsettings.local.json` e variabili d'ambiente; segreti in `.env` per Docker (modello `.env.example`)
 
 ## Documentazione API
@@ -122,7 +122,7 @@ I tool MCP sono: `get_catalogs`, `find_similar_foods`, `get_food`, `preview_food
 - **CORS:** policy `permitGetPost`, origini da `AllowedOrigins`, credenziali ammesse
 - **Rate limiting:** sliding window — `vision` 3 req/min, `aliases` 10 req/min, `food-search` 30 req/min, `mcp` 60 req/min; rifiuto con `429`. Gli endpoint `sync/*` non hanno un limite dedicato
 - **Avvio degradato:** se il database non è raggiungibile l'API parte comunque; stato su `GET api/v1/status`, retry su `POST api/v1/status/retry-database`
-- **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi; controlla solo il codice 200, quindi il container risulta sano anche a database giù
+- **Healthcheck container:** richiesta a `GET /api/v1/status` ogni 30 secondi; controlla solo il codice 200; il controllo aspetta 5 secondi, mentre a database irraggiungibile la risposta arriva dopo circa 15 secondi: il container risulta quindi non sano, ma non viene riavviato
 
 ---
-*Revisione v1.7 — 2026-12-30 15:42 — claude-sonnet-5-6 — tag v1.5.0, script e tabelle nuovi, obiettivo storicizzato, validatori, /mcp, healthcheck*
+*Revisione v1.8 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, healthcheck corretto*

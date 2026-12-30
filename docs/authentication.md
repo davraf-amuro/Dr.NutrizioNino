@@ -252,6 +252,7 @@ Le operazioni protette dichiarano anche la risposta `401`; quelle `AdminOnly` an
 | `AllowedOrigins` | Array origini CORS (es. `http://localhost:5173`) | No |
 | `ConnectionStrings:DrNutrizioNinoSql` | Connection string SQL Server | **Sì** |
 | `Mcp:ApiKey`, `Mcp:OwnerId` | Chiave (min. 32 caratteri) e utente proprietario per `/mcp` | **Sì** |
+| `Mcp:Port` | Unica porta su cui risponde `/mcp` (in `docker-compose.yml`) | No |
 | `Service:ApiKey`, `Service:OwnerId` | Chiave (min. 32 caratteri) e utente per `api/v1/service/*` | **Sì** |
 
 Il file `appsettings.local.json` non viene committato. Con `docker compose` le stesse chiavi stanno nel `.env` (non committato) con il separatore `__`, per esempio `Jwt__Secret`; il modello è `.env.example`.
@@ -334,11 +335,11 @@ L'endpoint `/mcp` non usa il JWT degli utenti ma lo schema `McpApiKey`, con l'om
 | Configurazione | `Mcp:ApiKey` (`Mcp__ApiKey` nel `.env`, almeno 32 caratteri) e `Mcp:OwnerId` (`Mcp__OwnerId`, Id `AspNetUsers`) |
 | Chiave mancante | `/mcp` rifiuta ogni richiesta; sotto i 32 caratteri l'avvio fallisce |
 | Identità | claim `NameIdentifier` = `Mcp:OwnerId`: alimenti, marche e ricette creati via MCP appartengono a quell'utente |
-| Rete | in Docker la porta `5070` è pubblicata solo su `127.0.0.1`, ma la stessa API risponde anche sulla porta `5076` in LAN (app Android): `/mcp` è quindi raggiungibile dalla rete di casa, protetto dalla chiave `X-Api-Key` in HTTP e dal firewall limitato al profilo Privato |
+| Rete | in Docker `/mcp` risponde solo sulla porta interna `8082` (`Mcp:Port`), pubblicata come `127.0.0.1:5070`: raggiungibile solo da questo PC. Sulla `5076` in LAN dà `404`, anche con la chiave giusta |
 | Limite | rate limiting `mcp`: 60 richieste al minuto, oltre `429` |
 
 Dettagli dei tool: [endpoint-mcp.md](endpoint-mcp.md).
 
 ---
 
-*Revisione v1.3 — 2026-12-30 15:42 — claude-sonnet-5-6 — token scaduto, endpoint pubblici e JWT, `VITE_API_BASE_URL`, esposizione di `/mcp`*
+*Revisione v1.4 — 2026-12-30 15:59 — claude-opus-5-6 — /mcp solo sulla porta locale, `Mcp:Port`*

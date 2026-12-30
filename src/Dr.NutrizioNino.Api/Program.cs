@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Serilog;
@@ -159,6 +160,7 @@ try
         .Bind(builder.Configuration.GetSection(McpOptions.SectionName))
         .Validate(o => !o.IsEnabled || o.ApiKey!.Length >= McpOptions.MinApiKeyLength,
             $"Mcp:ApiKey must be at least {McpOptions.MinApiKeyLength} characters.")
+        .Validate(o => o.Port is null or (> 0 and <= ushort.MaxValue), $"Mcp:Port must be between 1 and {ushort.MaxValue}.")
         .ValidateOnStart();
     builder.Services.AddMcpServer(options => options.ServerInstructions = NutrizioNinoTools.ServerInstructions)
         .WithHttpTransport(options => options.Stateless = true)
@@ -306,6 +308,8 @@ try
         });
     }
 
+    // Prima di tutto il resto: sulle porte diverse da Mcp:Port l'endpoint MCP non esiste, nemmeno con la chiave giusta.
+    app.UseMiddleware<McpPortMiddleware>();
     app.UseCors(permitGetPost);
     app.UseRateLimiter();
     app.UseHttpsRedirection();
@@ -341,8 +345,14 @@ try
     app.MapSyncEndpoints(versionSet);
     app.MapHealthEndpoints(versionSet);
 
-    // Endpoint MCP: raggiungibile solo da 127.0.0.1 (porta pubblicata in docker-compose), chiave X-Api-Key.
-    app.MapMcp("/mcp")
+    // Endpoint MCP, chiave X-Api-Key. In Docker risponde solo sulla porta Mcp:Port, pubblicata su 127.0.0.1 (McpPortMiddleware).
+    var mcpOptions = app.Services.GetRequiredService<IOptions<McpOptions>>().Value;
+    if (mcpOptions is { IsEnabled: true, Port: null } && !app.Environment.IsDevelopment())
+    {
+        Log.Warning("Mcp:Port is not set: the MCP endpoint answers on every published port");
+    }
+
+    app.MapMcp(McpOptions.EndpointPath)
         .RequireAuthorization(McpApiKeyAuthenticationHandler.PolicyName)
         .RequireRateLimiting("mcp");
 

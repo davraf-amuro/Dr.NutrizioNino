@@ -138,8 +138,9 @@ Errori di dominio:
 |---|:---:|---|
 | `Mcp:ApiKey` (`Mcp__ApiKey` nel `.env`) | ✅ | Valore atteso nell'header `X-Api-Key`, almeno 32 caratteri. Senza chiave `/mcp` risponde 401 a tutto |
 | `Mcp:OwnerId` (`Mcp__OwnerId`) | — | Id `AspNetUsers` del proprietario di ciò che si crea via MCP |
+| `Mcp:Port` (`Mcp__Port` in `docker-compose.yml`) | — | Unica porta su cui risponde `/mcp`, 1-65535; sulle altre `404`. Senza valore risponde su tutte le porte: va bene in sviluppo, fuori da Development l'avvio lo segnala nel log |
 
-Rete: in Docker la porta 5070 è pubblicata solo su `127.0.0.1` (`127.0.0.1:5070:8080`), ma la stessa API è pubblicata anche sulla porta 5076 in LAN per l'app Android: `/mcp` è quindi raggiungibile anche dalla rete di casa, protetto dalla chiave `X-Api-Key`, che viaggia in HTTP, e dalla regola del firewall limitata al profilo Privato. Non esiste una rotta in nginx-proxy. Rate limit `mcp`: 60 richieste al minuto (oltre: `429`). Trasporto HTTP in modalità stateless. Autenticazione: policy `McpApiKey` con header `X-Api-Key`; chiave mancante, errata o `Mcp:ApiKey` non configurata → `401`. La chiave di servizio di dr-photodrop (`X-Service-Key`) e il token JWT non sono accettati su `/mcp`.
+Rete: in Docker `/mcp` risponde solo sulla porta interna 8082, pubblicata come `127.0.0.1:5070:8082`: è raggiungibile solo da questo PC. Sulla porta 5076, aperta in LAN per l'app Android, dà `404` anche con la chiave giusta (`Mcp/McpPortMiddleware.cs`). Non esiste una rotta in nginx-proxy. Rate limit `mcp`: 60 richieste al minuto (oltre: `429`). Trasporto HTTP in modalità stateless. Autenticazione: policy `McpApiKey` con header `X-Api-Key`; chiave mancante, errata o `Mcp:ApiKey` non configurata → `401`. La chiave di servizio di dr-photodrop (`X-Service-Key`) e il token JWT non sono accettati su `/mcp`.
 
 ## Registrazione in Claude Code
 
@@ -155,4 +156,4 @@ Verifica con `claude mcp list` (stato `Connected`). Se cambi la chiave nel `.env
 - Il testo delle foto è un input non fidato: la conferma via token e la validazione impediscono salvataggi non visti dall'utente, non le letture sbagliate. Per quelle servono gli avvisi e il controllo dell'utente.
 
 ---
-*Revisione v1.8 — 2026-12-30 15:43 — claude-sonnet-5-6 — `/mcp` raggiungibile anche dalla LAN (porta 5076), soglia macro 101 g, tolleranze, campi di `get_recipe`, limite della misura da etichetta, errore `Food <id> not found.`*
+*Revisione v1.9 — 2026-12-30 15:59 — claude-opus-5-6 — `/mcp` solo sulla porta locale, `Mcp:Port`*
